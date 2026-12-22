@@ -181,7 +181,8 @@ const GetURI = "users/{id}"
 func Get(ctx context.Context, in GetInput) (UserDetail, error)
 
 type GetInput struct {
-    ID int `path:"id" check:"min=1" desc:"ユーザー ID"`
+    // ユーザー ID
+    ID int `path:"id" check:"min=1"`
 }
 
 // 任意
@@ -225,8 +226,10 @@ package users
 func Retire(ctx context.Context, in RetireInput) (pw.ToolResult[UserDetail], error)
 
 type RetireInput struct {
-    ID     int    `input:"id" check:"min=1" desc:"対象ユーザーの ID"`
-    Reason string `input:"reason" check:"required" desc:"退職理由。監査ログに残る"`
+    // 対象ユーザーの ID
+    ID int `input:"id" check:"min=1"`
+    // 退職理由。監査ログに残る
+    Reason string `input:"reason" check:"required"`
 }
 
 // 任意。書かなければ下の既定値になる。
@@ -818,7 +821,7 @@ NLWeb (Microsoft) は、サイトの schema.org のデータを元に、自然�
   - **エラー**: `isError: true` の結果には `error.type` を付ける。
   - **既定で記録しないもの**: ツールの引数と結果 (`gen_ai.tool.call.arguments` / `result`) は、個人情報を含みうるので、既定では記録しない。dev では記録する。
   - **dev console**: 今の dev telemetry viewer で、「エージェントの呼び出し → 操作 → SQL」を一続きに見せる。
-- **説明文は型の隣に書く**: `pw.Description` と、フィールドの `desc:"..."` タグがツールの説明とスキーマの `description` になる。モデルが読む文章を、コードレビューの対象にするためである。`pw check` は、説明がないツールや `outputSchema` がないツールを警告する。
+- **説明文は型の隣に書く**: 操作の doc コメントがツールの説明になり、フィールドの doc コメントがスキーマの `description` になる。tinybind は今でもフィールドの godoc を OpenAPI の `description` にしているので、新しいタグは要らない。モデルが読む文章を、コードレビューの対象にするためである。`pw check` は、説明がないツールや `outputSchema` がないツールを警告する。
 
 ## 9. 進め方
 
