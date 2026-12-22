@@ -1,0 +1,55 @@
+package pwmcp
+
+import (
+	"errors"
+	"io"
+	"net/http"
+)
+
+// MaxBodyBytes bounds the body of one request. A JSON-RPC request names a
+// tool and its arguments. Large data reaches a tool as a signed upload URL, not
+// inline, so a few megabytes covers every legitimate request and refuses the
+// rest before they are buffered.
+const MaxBodyBytes = 4 << 20
+
+// HTTPHandler serves the MCP endpoint over net/http. It only reads the request
+// and writes the response. Every decision is Serve's, so the fasthttp
+// transport, which wraps Serve the same way, answers identically.
+//
+// Origin validation is not here. Which origins are allowed is deployment
+// configuration, and the framework's endpoint middleware checks it before this
+// handler runs.
+func (s *Server) HTTPHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body []byte
+		if r.Method == http.MethodPost {
+			read, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBodyBytes))
+			if err != nil {
+				var tooLarge *http.MaxBytesError
+				if errors.As(err, &tooLarge) {
+					w.WriteHeader(http.StatusRequestEntityTooLarge)
+					return
+				}
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			body = read
+		}
+		response := s.Serve(r.Context(), Request{Method: r.Method, Header: r.Header.Get, Body: body})
+		WriteHTTP(w, response)
+	})
+}
+
+// WriteHTTP writes a Response to a net/http ResponseWriter.
+func WriteHTTP(w http.ResponseWriter, response Response) {
+	if response.ContentType != "" {
+		w.Header().Set("Content-Type", response.ContentType)
+	}
+	if response.Allow != "" {
+		w.Header().Set("Allow", response.Allow)
+	}
+	w.WriteHeader(response.Status)
+	if len(response.Body) > 0 {
+		_, _ = w.Write(response.Body)
+	}
+}
