@@ -509,6 +509,22 @@ View を iframe に入れず、同じ window で postMessage を受ける案も�
 - `pw generate` が種類を判定し、`pw check` と dev console が、各 View がどちらで描かれるかを表示する。
 - 宣言的 View でも、あえて隔離したいとき (利用者が入力した HTML を描くなど) は `isolate` を付けて iframe にできる。逆方向 (スクリプト View をインラインにする) の指定は用意しない。
 
+#### アクセシビリティツリーもエージェントのインタフェースである
+
+画面を操作するエージェント (computer use、ブラウザに組み込まれたエージェント) の多くは、DOM そのものではなく、アクセシビリティツリーを読んで操作する。意味の通る HTML は、人間の支援技術とエージェントの両方に効く。そこで、`pw generate` と `pw check` が、ページのテンプレートを次のように検査する。
+
+- **エラーにするもの** (`server-action` のフォームの中):
+  - ラベルのない入力欄 (`<label>`、`aria-label`、`aria-labelledby` のどれもない)。
+  - 名前のないボタン (`<button>` の中身が空で、`aria-label` もない)。
+  - `server-action` のフォームの外に置かれた送信ボタン。
+- **自動で付けるもの**:
+  - 入力の検証に失敗して描き直すとき、該当する入力欄に `aria-invalid="true"` を付ける。エラーの文言を `aria-describedby` で結ぶ。フォームの先頭に `role="alert"` の要約を出す。
+  - 入力スキーマの `check` タグから、`required`、`min`、`max`、`pattern`、`type` などの HTML の属性を出す。エージェントは、送信する前に制約を読める。
+  - `destructiveHint` のツールを呼ぶボタンには、確認の画面へ進むことを `aria-describedby` で示す。
+- **警告にするもの**: レイアウトに `<main>` や `<nav>` のランドマークがない。見出しの階層が飛んでいる。
+
+この検査は、§4 (E) の WebMCP の宣言的な形 (フォームの属性) が標準になったときの準備にもなる。
+
 ### (D) MCP 拡張: Tasks / Skills / Events
 
 三つの拡張は、それぞれこの設計の穴を埋める。三つとも、ディレクトリ規約 (discovered) で書けるようにする。そうすると、アプリの形は次の五つのツリーにそろう。
@@ -557,6 +573,51 @@ View を iframe に入れず、同じ window で postMessage を受ける案も�
 - 認可は、購読の時点と配送の時点の両方で `pw.Authorize` を通す。トークンが取り消されたら、購読を終わらせる (§5.5 の取り消し画面と連動する)。
 - **`Invalidates` との関係**: `Invalidates` (画面の再描画、`notifications/resources/updated`) はペイロードのない「変わった」という知らせで、接続中の画面向けである。Events はペイロード付きで、ユーザーがいないときにエージェントが反応するためのものである。内部では、操作が出したイベントから両方を導く。
 - ペイロードは、クライアントにとって信頼できない入力である (仕様の注意どおり)。そのため、ペイロードに利用者の自由記述を含むイベントには、`pw check` が注意を出す。
+
+### (E) WebMCP: ブラウザのエージェント
+
+**WebMCP** は、ページが JavaScript でツールを登録し、ブラウザに組み込まれたエージェントがそれを呼ぶ仕組みである ([基準線](./mcp-spec-baseline.md) §8.1)。仕様は W3C の CG の draft で、Chrome 149 と Edge 150 で origin trial になっている。ChatGPT Desktop と Opera も対応している。
+
+これで、利用者が四種類になる。
+
+| 利用者 | 入口 |
+| --- | --- |
+| MCP クライアント | `/mcp` (§4 (A)) |
+| チャットの中の人間 | MCP Apps の View (§4 (B)) |
+| ブラウザの人間 | ページ (§4 (C)) |
+| **ブラウザのエージェント** | **ページが登録する WebMCP のツール** |
+
+この設計では、ページがどの Resource を `load` し、どのツールを `server-action` で呼ぶかを、生成時に知っている。だから、ページを開いたときに、**そのページに関係するツールだけを自動で登録**できる。アプリを書く人の追加の手間はない。
+
+```js
+// pw generate が出す、ページごとのブート (概略)
+if ("toolManager" in window) {
+  const ac = new AbortController();           // ページを離れるときに abort → 登録解除
+  toolManager.registerTool({
+    name: "users.retire",                     // 操作 ID をそのまま使う (名前の規則は MCP と同じ)
+    naturalLanguageProperties: {
+      title: "退職扱いにする",
+      description: "…",                        // 操作の doc コメント
+      inputSchema: {/* 生成 */}, outputSchema: {/* 生成 */},
+      annotations: { consequentialHint: true },  // destructive の操作
+    },
+    execute: (input, { signal }) => pwhost.callTool("users.retire", input, { signal }),
+  }, { signal: ac.signal });
+}
+```
+
+- **登録するもの**:
+  - そのページが `load` している Resource の対の読み取りツール。`readOnlyHint: true` を付ける。
+  - そのページの `server-action` が呼ぶ操作。`destructiveHint` の操作には `consequentialHint: true` を付ける。
+  - そのページの View が使う app 専用ツールは登録しない。
+  
+  ページ単位の小さな集合なので、§3.7 の予算は問題にならない。束ねもしない。
+- **`untrustedContentHint`**: 利用者の自由記述 (コメント、プロフィールの文章) を出力に含む Resource とツールに付ける。プロンプトインジェクションへの注意を、エージェントに伝えるためである。Resource の出力型のフィールドに `pw:"untrusted"` タグを付けると、生成時にこのヒントが伝わる。
+- **実行の経路**: `execute` は、`pwhost.js` の転送と同じ道を通る。つまり、同じオリジンの `/mcp` に、Cookie と CSRF トークンを付けて `tools/call` を送る。ブラウザの人間が操作したときと同じ認可・同じ確認・同じ `Invalidates` が働き、ページも同じように再描画される。
+- **確認**: WebMCP の仕様には確認の API がない。そのため、`destructiveHint` の操作を `execute` で呼んだときは、`pwhost.js` がページの中に確認のダイアログを出す。その場には人間がいるからである。人間が承認するまで、`execute` の Promise は解決しない。
+- **iframe**: WebMCP は、既定ではトップレベルと同じオリジンの iframe でしか動かない。sandbox のオリジンの View (§4 (C)) からは登録しない。
+- **設定**: `[webmcp] enabled = true` と、origin trial のトークン (`origin_trial_token`) を `popcornweb.toml` に書く。トークンがあれば、ページの `<head>` に `<meta http-equiv="origin-trial">` を出す。API がないブラウザでは、何もしない。
+- **宣言的な形**: フォームに `toolname` / `tooldescription` を書く宣言的な形は、まだ仕様に入っていない (explainer の段階)。標準になったら、`<form server-action>` の生成に属性を足すだけで対応できる。それまでは命令的な API だけを使う。
 
 ## 5. 認証認可
 
@@ -688,7 +749,51 @@ SEO は、AI クローラーにとっても主要なインタフェースであ�
 - 同じ URL に対して、内容交渉で表現を選ぶ。`Vary: Accept` を付けて、レンダーキャッシュとも整合させる。
 - ページの HTML と、Resource の JSON / Markdown / MCP は、同じ Resource の出力から作られる。だから、「クローラーに見せる内容」と「エージェントに見せる内容」がずれない。
 - 認証が必要な Resource は、どの表現でも同じ認可を通る。sitemap と llms.txt には載せない。
-- クローラーの区別と制限には、既存の `internal/botdetect` と `pwratelimit` を使う。
+- クローラーの区別と制限には、既存の `internal/botdetect` と `pwratelimit` を使う。下の Web Bot Auth で、署名で身元を確かめられるクローラーを区別する。
+
+### 7.1 利用条件の表明 (IETF AI Preferences)
+
+`Content-Usage` で、「AI の学習に使ってよいか」「AI の利用 (回答の生成など) に使ってよいか」「検索に使ってよいか」を表明する ([基準線](./mcp-spec-baseline.md) §8.3)。
+
+```toml
+[crawler]
+content_usage = "train-ai=n, search=y"     # サイト全体の既定。書かなければ何も出さない
+
+[[crawler.content_usage_paths]]
+path = "/docs/"
+usage = "train-ai=y"
+```
+
+- `pw build` は、この設定から `robots.txt` に `Content-Usage:` の行を出す。ページの応答には、`Content-Usage` ヘッダーを付ける。ページの `page.go` の `Options` で、ページごとに上書きできる。
+- 既定では何も出さない。どうするかはサイトの持ち主が決めることなので、`pw init` で尋ねる。
+- 語彙の draft は、まだワーキンググループの合意を反映していない、と自ら書いている。そこで、設定の値は文字列のまま出力するだけにし、語彙を型に固めない。
+- 仕様の言うとおり、これは安全のための仕組みではない。守らないクローラーへの対策は、Web Bot Auth と rate limit で行う。
+
+### 7.2 クローラーとエージェントの身元 (Web Bot Auth)
+
+User-Agent の文字列は、誰でも名乗れる。Web Bot Auth は、クローラーやエージェントが、HTTP Message Signatures (RFC 9421) でリクエストに署名する仕組みである ([基準線](./mcp-spec-baseline.md) §8.2)。
+
+- **検証**: `internal/botdetect` に、署名の検証を足す。
+  1. `Signature-Agent` の URL から `/.well-known/http-message-signatures-directory` を取り、JWKS (Ed25519) をキャッシュする。
+  2. `Signature-Input` の `tag="web-bot-auth"`、`created` / `expires` (24 時間以内)、`keyid` (JWK の thumbprint) を確かめる。
+  3. 署名の対象に `@authority` か `@target-uri` が含まれているかを確かめる。
+  4. 署名を検証する。
+  
+  成功したら、`pw.Agent(ctx)` に、検証済みのエージェントの URL を載せる。
+- `Signature-Agent` の書き方は、WG の draft (辞書の形) と Cloudflare の実装 (ただの文字列) で食い違っている。両方を受け付ける。
+- **使い道**: 検証済みのエージェントごとに、`pwratelimit` の上限を変えたり、許可の一覧を作ったりする。署名が示すのは「どの運営者のエージェントか」だけであり、ユーザーの認可ではない。データへの認可は、これまでどおり OAuth (§5) で行う。
+- **送る側にもなる**: アプリ自身も、外へ取りに行くことがある (CIMD のクライアントのメタデータ、Events の webhook の配送先の確認)。その要求に Web Bot Auth で署名し、`/.well-known/http-message-signatures-directory` で自分の公開鍵を配る。これは任意の機能とし、鍵は `[auth]` の署名鍵とは分ける。
+
+### 7.3 schema.org と NLWeb
+
+NLWeb (Microsoft) は、サイトの schema.org のデータを元に、自然言語の窓口 (`/ask`) と MCP の窓口 (`/mcp`) を作る仕組みである ([基準線](./mcp-spec-baseline.md) §8.4)。参照実装は Python で、標準化の団体はない。
+
+- **NLWeb のプロトコルそのものは実装しない**。この設計の `/mcp` が、すでに同じ役目 (構造化データをエージェントに渡す) を果たしているからである。自然言語の検索窓口 (`/ask`) が欲しいアプリは、それを一つの Resource (`search{?q}`) として書けばよい。
+- **取り入れるのは、前提の方である**。NLWeb が頼っているのは、schema.org の JSON-LD の質である。そこで、`pw.SchemaOrg` の対応付けを、Resource の出力型に対して次のように丁寧に行う。
+  - 一覧の Resource は `ItemList` にする。各要素に `url` (そのページの canonical URL) を付ける。
+  - 出力型のフィールドに `schema:"name"` のようなタグを付けると、JSON-LD の項目に対応付けられる。
+  - `pw check` は、公開の Resource で schema.org の型が付いていないものを知らせる。
+- NLWeb が標準化の道に乗ったら、`/ask` の互換の窓口を、Resource の上の薄いアダプタとして足すことを考える。
 
 ## 8. 開発体験 (AI 中心)
 
@@ -696,9 +801,21 @@ SEO は、AI クローラーにとっても主要なインタフェースであ�
 - **dev console に MCP Inspector を入れる**: Capability の一覧、モデルに見える `tools/list` とその推定トークン数、スキーマ、各ホストでの View のプレビュー (Claude / ChatGPT / ブラウザを並べて表示)、ツール呼び出しの履歴をまとめて見られるようにする。
 - **コーディングエージェントが自分のアプリを使って検証する**: 開発中のアプリの `/mcp` を、そのアプリを書いているエージェントの MCP サーバーとして登録できる。これで「ツールを足し、呼び、結果を見る」を一つのループで回せる。`pw init` がその設定 (`.mcp.json`) も書き出す。
 - **テスト**: `pwtest` に二つの視点を用意する。
-  - `pwtest.Agent(t).Call("retire_user", ...)` は MCP として呼ぶ。
+  - `pwtest.Agent(t).Call("users.retire", ...)` は MCP として呼ぶ。
   - `pwtest.Browser(t).Submit(...)` はフォームとして呼ぶ。
   - 両者が同じ結果と同じ認可判定になることを、生成テストで保証する。
+- **トレース (OpenTelemetry)**: エージェントのどの判断が、どのツールの呼び出しになり、どの SQL になったかを、一本のトレースで追えるようにする。OpenTelemetry の MCP の規約は、まだ Development の段階である ([基準線](./mcp-spec-baseline.md) §8.5)。そこで、規約の版を固定し、`pwobservability` の中のアダプタに閉じ込める。
+  - **親の受け取り**: `/mcp` のリクエストの `params._meta` の `traceparent` / `tracestate` / `baggage` (接頭辞なし) を取り出し、MCP のサーバーのスパンの親にする。HTTP のヘッダーから来た文脈は、リンクとして付ける。
+  - **スパン**: `tools/call users.write` (kind は SERVER) を作り、次の属性を付ける。
+    - `mcp.method.name`、`gen_ai.operation.name=execute_tool`、`gen_ai.tool.name`、`jsonrpc.request.id`、`mcp.protocol.version`
+    - `network.transport=tcp`、`network.protocol.name=http`
+    - 束ねたツールでは、`gen_ai.tool.name` は公開ツールの名前 (`users.write`) になる。そこで、操作の ID を `pw.operation.id=users.retire` として別に付ける。
+  - `mcp.session.id` は付けない。2026-07-28 にはセッションがないからである。
+  - **Resource の読み取り**: `resources/read` のスパンを作る。URI はそのまま付けると値の種類が増えすぎるので、テンプレート (`users/{id}`) を `pw.resource.id` に付ける。
+  - **入口をそろえる**: 同じ操作は、MCP・`server-action`・WebMCP・View のどこから呼ばれても、同じ名前のスパンになる。違いは `pw.surface` (`mcp` / `browser` / `webmcp` / `view`) で区別する。その下に、今の SQL のスパンが続く。
+  - **エラー**: `isError: true` の結果には `error.type` を付ける。
+  - **既定で記録しないもの**: ツールの引数と結果 (`gen_ai.tool.call.arguments` / `result`) は、個人情報を含みうるので、既定では記録しない。dev では記録する。
+  - **dev console**: 今の dev telemetry viewer で、「エージェントの呼び出し → 操作 → SQL」を一続きに見せる。
 - **説明文は型の隣に書く**: `pw.Description` と、フィールドの `desc:"..."` タグがツールの説明とスキーマの `description` になる。モデルが読む文章を、コードレビューの対象にするためである。`pw check` は、説明がないツールや `outputSchema` がないツールを警告する。
 
 ## 9. 進め方
@@ -706,11 +823,11 @@ SEO は、AI クローラーにとっても主要なインタフェースであ�
 | Phase | 内容 | 完了条件 |
 | --- | --- | --- |
 | 0 | 仕様の固定 (**済**: [mcp-spec-baseline.md](./mcp-spec-baseline.md))。残りは実機での確認 (基準線 §7) | 基準線の §7 の各項目に答えが出る |
-| 1 | Capability Registry、`generate.resources` / `generate.tools` のツリーの探索と Options の解析、対の読み取りツール、`GET /_r/…`、スキーマ生成、`/mcp` (認証なし、dev 限定)、`skills/` の配信 | Claude Code から `tools/call` と `resources/read` が通り、アプリの Skill を読める |
+| 1 | OpenTelemetry の MCP のスパン、Capability Registry、`generate.resources` / `generate.tools` のツリーの探索と Options の解析、対の読み取りツール、`GET /_r/…`、スキーマ生成、`/mcp` (認証なし、dev 限定)、`skills/` の配信 | Claude Code から `tools/call` と `resources/read` が通り、アプリの Skill を読める |
 | 2 | リソースサーバー化 (RFC 9728、audience 検証)、内蔵の認可サーバー、ブラウザの BFF、`[auth]` の一本化、devidp の連携 | 同じ `[auth]` の設定のまま、Claude / ChatGPT のコネクタとブラウザの両方で同じユーザーとしてログインできる |
 | 3 | View → `ui://` へのビルド、公式 SDK の上の `pwbrowser` 便利層 | 同じ View が Claude と ChatGPT の中で動く |
-| 4 | ブラウザホスト `pwhost.js` (sandbox 用の別オリジン、iframe、postMessage → `/mcp` 転送、SSR で埋め込んだ初回データ)、`<form server-action>`、ページの `load` から Resource、`server-action` から Tool への参照 | `examples/todo` を書き直し、ブラウザとチャットの両方で同じコードで動かす |
-| 4.5 | クローラー向け表現 (JSON-LD、Markdown、sitemap、llms.txt) | 公開 Resource の HTML / Markdown / MCP の内容が一致することを生成テストで確認する |
+| 4 | WebMCP の自動登録 (§4 (E))、アクセシビリティの検査 (§4 (C))、ブラウザホスト `pwhost.js` (sandbox 用の別オリジン、iframe、postMessage → `/mcp` 転送、SSR で埋め込んだ初回データ)、`<form server-action>`、ページの `load` から Resource、`server-action` から Tool への参照 | `examples/todo` を書き直し、ブラウザとチャットの両方で同じコードで動かす |
+| 4.5 | クローラー向け表現 (JSON-LD と schema.org の対応付け、Markdown、sitemap、llms.txt)、`Content-Usage`、Web Bot Auth の検証 | 公開 Resource の HTML / Markdown / MCP の内容が一致することを生成テストで確認する |
 | 5 | `Invalidates` / subscribe と partial update / live の統合、Tasks (`pw.Ask` による確認を含む)、Events (poll) とアウトボックス | 一方の画面でした変更が他方に反映される。長い操作がブラウザとエージェントの両方で再開できる |
 | 5.5 | Events の webhook (署名、配送先の確認、SSRF 対策)、push | ChatGPT が webhook でイベントを受け取れる |
 | 6 | 古い API (`ServerAction(fn)`、`Load(w, r)`、`auth.mode`、UI 用の POST ハンドラ) の削除。docs・tutorial・skill・`examples/` の全面改訂 | 古い API への参照がリポジトリから消え、tutorial が `resources/` と `tools/` から始まる |

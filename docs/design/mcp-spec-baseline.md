@@ -276,3 +276,89 @@ Status: 調査結果 (2026-12-22)
 4. 主要なクライアントのうち、どれが 2026-07-28 を話し、どれが 2025-11-25 のままか。互換の層をいつまで持つかは、これで決まる。
 5. ツールのアノテーションの既定値が、2026-07-28 で変わっていないか (スキーマで確かめる)。
 6. CIMD の優先順と、Enterprise-managed authorization の拡張の中身。
+
+## 8. MCP 以外のウェブの標準
+
+設計 §4 (E)・§7・§8 が前提にする標準である。どれもまだ draft か Development の段階なので、版を記録しておく。
+
+### 8.1 WebMCP
+
+- 状態: W3C Web Machine Learning CG の「Draft Community Group Report, 18 December 2026」である。W3C の標準化の道には乗っていない。
+- 実装:
+  - Chrome 149 と Edge 150 で origin trial。手元では `chrome://flags/#enable-webmcp-testing` で有効になる。
+  - ChatGPT Desktop と Opera (Opera AI、Neon) が対応している。
+  - Brave は 1.102.2 (2027-01-05 予定) で対応する。
+  - Firefox と Safari は、標準化への立場の issue だけがある。
+- API:
+  - `window.toolManager.registerTool(tool, {signal, exposedTo})` で登録する。登録の解除は `signal` を abort して行う。`updateTool` はない。
+  - tool には、`name` (1〜128 文字、`A-Za-z0-9_-.`、MCP と同じ規則)、`execute(input, {signal})`、`naturalLanguageProperties` を書く。`naturalLanguageProperties` の中身は、`description`、`inputSchema`、`outputSchema`、`title`、`annotations` である。`naturalLanguageProperties` のないツールは、エージェントに見えない。
+  - annotations は `readOnlyHint`、`untrustedContentHint`、`consequentialHint`、`debugging` で、すべて既定は `false` である。
+  - ページの中から使う側の API は `document.modelContext.getTools({fromOrigins})` で、イベントは `toolchange`、`toolactivated`、`toolcancel` である。
+- 安全:
+  - 既定では、トップレベルと同じオリジンの iframe でだけ動く。別オリジンの iframe では `allow="tools"` が要る。
+  - オリジンをまたいで使うには、両側の同意 (`exposedTo` と `fromOrigins`) が要る。
+  - annotations はヒントであり、守らせるのはエージェントの側である。
+  - 確認の API は、仕様に見当たらなかった。
+- 宣言的な形 (`<form toolname tooldescription toolautosubmit>`、`SubmitEvent#respondWith()`) は、explainer の段階で、仕様にはない。
+- **[未確認]**:
+  - Gemini in Chrome が使うかどうか (Chrome のページは「テスト用の拡張機能は Gemini in Chrome とは別」とだけ書いている)。
+  - 仕様の後半。
+  - Chrome の宣言的 API のページ。
+
+出典: https://webmachinelearning.github.io/webmcp/ 、https://github.com/webmachinelearning/webmcp (README、implementation-status.md、declarative-api-explainer.md)、https://developer.chrome.com/docs/ai/webmcp
+
+### 8.2 Web Bot Auth
+
+- 状態: IETF の webbotauth WG (Active) がある。プロトコルは draft-ietf-webbotauth-httpsig-protocol-01 (2026-10-29 更新、Standards Track を目指す) である。
+- 仕組み:
+  - RFC 9421 の `Signature` / `Signature-Input` / `Signature-Agent` を使う。
+  - `tag` は `web-bot-auth` で、`created`、`expires`、`keyid` が必須である。`expires` は 24 時間以内が推奨である。
+  - 署名の対象に、`@authority` か `@target-uri` の少なくとも一つを含める。
+  - `keyid` は JWK の thumbprint である。nonce の追加の要件はなく、再利用への対策は短い `expires` で行う。
+- 鍵の配布: `/.well-known/http-message-signatures-directory` で、`application/http-message-signatures-directory+json` の JWKS として配る。Cloudflare が受けるのは Ed25519 だけである。鍵の一覧の応答そのものにも署名する。
+- 検証する側の規則: 鍵を解決して検証するまでは、方針 (上限・許可) を結び付けてはならない。署名は、「誰がそのエージェントを運営しているか」の証明ではない。
+- 食い違い: `Signature-Agent` の書き方が違う。WG の draft (-01) は辞書の形を MUST にしている。Cloudflare の実装は、ただの文字列だけを受ける。
+- **[未確認]**: OpenAI、Anthropic、Google の署名の対応状況。
+
+出典: https://datatracker.ietf.org/wg/webbotauth/about/ 、https://datatracker.ietf.org/doc/draft-ietf-webbotauth-httpsig-protocol/ 、https://developers.cloudflare.com/bots/concepts/bot/verified-bots/web-bot-auth/ 、https://blog.cloudflare.com/verified-bots-with-cryptography
+
+### 8.3 IETF AI Preferences (aipref)
+
+- 状態:
+  - 語彙は draft-ietf-aipref-vocab-09 (2026-12-14 更新) である。この draft は、内容が「ワーキンググループの合意を反映していない」と自ら書いている。
+  - 付け方は draft-ietf-aipref-attach-05 (2026-08-18 更新) で、RFC 9309 (robots.txt) を更新する。
+- 語彙: `train-ai` (学習)、`ai-use` (AI での利用)、`search` (検索) で、値は `y` / `n` である。Structured Fields の辞書で、たとえば `train-ai=y, search=n` と書く。一つでも `n` があれば、`n` になる。`search` は、ほかの分類より優先される。
+- 付け方:
+  - HTTP ヘッダーでは `Content-Usage: train-ai=n` と書く。
+  - robots.txt では、グループの中に `Content-Usage: train-ai=n` や `Content-Usage: /ai-ok/ train-ai=y` と書く。
+  - 適用されるのは、Allow / Disallow でクロールしてよいパスだけである。
+- 「安全のための仕組みではない」と明記されている。
+
+出典: https://datatracker.ietf.org/wg/aipref/about/ 、https://datatracker.ietf.org/doc/draft-ietf-aipref-vocab/ 、https://datatracker.ietf.org/doc/draft-ietf-aipref-attach/
+
+### 8.4 NLWeb
+
+- 状態: Microsoft による MIT ライセンスの Python の参照実装で、標準化の団体はない。GitHub の星は約 6.3k である。
+- プロトコル:
+  - `/ask` は `query` (必須) を受け、`site`、`prev`、`mode` (`list` / `summarize` / `generate`)、`streaming` を指定できる。結果は `url`、`name`、`score`、`schema_object` などの配列で、schema.org の `ItemList` に移る予定である。
+  - サーバー側に状態は持たない。
+  - どの NLWeb のインスタンスも、MCP サーバー (`/mcp`) として動く。
+- サイトに求めるのは、schema.org と RSS の既存のマークアップと、検索の基盤 (ベクトル DB など) である。
+- **[未確認]**: https://nlweb.ai/spec は TLS のエラーで読めなかった。
+
+出典: https://github.com/nlweb-ai/NLWeb 、docs/nlweb-rest-api.md
+
+### 8.5 OpenTelemetry の GenAI / MCP の規約
+
+- 状態: 規約は、専用のリポジトリ `open-telemetry/semantic-conventions-genai` に移った。MCP の規約も `execute_tool` の規約も、**Development** の段階である。
+- MCP のスパン:
+  - 名前は `"{mcp.method.name} {対象}"` (例 `tools/call get-weather`) で、kind はサーバー側が SERVER である。
+  - 属性は `mcp.method.name`、`gen_ai.tool.name`、`gen_ai.operation.name=execute_tool`、`jsonrpc.request.id`、`mcp.session.id`、`mcp.protocol.version`、`network.transport` (HTTP なら `tcp`)、`network.protocol.name=http` である。
+  - 引数と結果 (`gen_ai.tool.call.arguments` / `result`) は opt-in である。
+  - `isError: true` には `error.type` を付ける。
+- 文脈の伝播:
+  - `params._meta` に、接頭辞なしの `traceparent` / `tracestate` / `baggage` を入れる (SEP-414)。
+  - サーバーは、これを MCP のサーバーのスパンの親にし (SHOULD)、まわりの文脈はリンクとして付ける。
+- **[未確認]**: resource の読み取りのスパンと、それに付ける属性。
+
+出典: https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/mcp/README.md 、docs/gen-ai/execute-tool.md
