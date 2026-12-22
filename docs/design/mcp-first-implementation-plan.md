@@ -47,12 +47,20 @@ Status: Draft (2026-12-22)
 
 | ID | 依頼 | 使う場所 | 必要になる時期 |
 | --- | --- | --- | --- |
-| **U1** | **型の成果物の API**: 名前付きの型 (操作の入力と出力) を渡すと、次のものを返す。<br>・jsonbind のコーデック<br>・JSON Schema 2020-12 (`check` / `enum` / `default` / `desc` タグを反映)<br>・JSON オブジェクトから入力 struct への、検証付きの bind (MCP の `arguments` 用)<br>・フォームから入力 struct への bind (今の httpbind を流用)<br>呼び出し箇所の解析ではなく、型を直接指定する形にする。 | W3 | M1 |
+| **U1** (**実装済み、未リリース**) | **型の成果物の API**: 名前付きの型 (操作の入力と出力) を渡すと、次のものを返す。<br>・jsonbind のコーデック<br>・JSON Schema 2020-12 (`check` / `enum` / `default` タグと、フィールドの doc コメントを反映)<br>・JSON オブジェクトから入力 struct への、検証付きの bind (MCP の `arguments` 用)<br>・フォームから入力 struct への bind (今の httpbind を流用)<br>呼び出し箇所の解析ではなく、型を直接指定する形にする。 | W3 | M1 |
 | **U2** | **テンプレート言語の拡張**:<br>・`import` (別のパッケージの参照)<br>・`load <名前> = <pkg>.<Name>(<引数>)`<br>・`server-action="<操作 ID>"` (別のパッケージの操作を指し、入力スキーマとフォームのフィールドを照合する)<br>・`external` を同じパッケージの純粋な関数に限るモード<br>・ページの「参照している Resource / Tool の一覧」をメタデータとして出すこと | W4、W6、W8 (WebMCP) | M3 |
 | U3 | フォームの検査と属性の生成: `check` タグから HTML の属性を出す。ラベルのない入力欄と名前のないボタンを検出する。検証エラーの描き直しで `aria-*` を付ける | W8 | M6 |
 | U4 | routetree: ページの Resource の参照から、`Invalidates` の対象 (ページのパス) を解決する | W4、W5 | M3 |
 
-U1 は M1 の律速なので、最初の週に依頼を出す。U1 が届くまでは、W3 の生成器を、「自前の go/ast で関数の形を調べ、コーデックは手書きのものを差し込む」仮の形で進める。
+U1 は、tinybind 側で実装された (2026-12-23 時点で未コミット、未リリース)。依頼からの変更点と、それを受けたこちらの判断は次のとおり。
+
+- **成果物の種類**: コーデック、フォームの binder、`BindObject<Type>` は、型を宣言したファイルの通常の `ArtifactBinding` に入る。独立の成果物になったのはスキーマ (`ArtifactTypeSchema`、`const <Type>Schema`) だけである。→ `generationPurposes.keeps` で、`resources` / `tools` の目的に `ArtifactBinding` と `ArtifactTypeSchema` を残す。
+- **名前**: `generator.ObjectBindFuncName` と `generator.SchemaConstName` で決まる。→ 登録表の生成器は、名前を自分で組み立てずに、この関数を使う。
+- **`BindObject` は `path` / `query` などのフィールドを拒む**。→ Resource の入力を `input` タグで書き、値を JSON オブジェクトに集めてから bind する形にした (設計 §3.2)。追加の依頼は要らない。
+- **スキーマは向きで一つに決まる**。入力は binder が読む名前で、出力は encoder が書く名前で描かれる。両方で読みが食い違う型は拒まれる。
+- **`GeneratePackage` は `Types` を拒む**。→ `pw generate` が使っている `GenerateArtifactsWithRoutes` が `Types` を受けるかを確かめる。受けなければ、`Options.TypeRequests` を使う。
+
+リリース (タグ) を待つ間は、手元の `go.work` で tinybind の作業ツリーを参照して、W3 を進める。`go.work` はコミットしない。
 
 ## 3. マイルストーン
 
