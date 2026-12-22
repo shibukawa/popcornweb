@@ -177,8 +177,8 @@ github.com/shibukawa/dbtestify v0.5.0 h1:Fay1k+5iQVtLqUPbepMU/j2SZtD8RG15LG2XIX8
 github.com/shibukawa/dbtestify v0.5.0/go.mod h1:ZYHV3hcW8E6456hg3DUByd5y3WlW2kV34awn7V6AAqs=
 github.com/shibukawa/localotelviewer v1.0.4 h1:FbNZ46dm+N/pGelKYbAzBf5FWhU8FR8Zsoy2go6oIPc=
 github.com/shibukawa/localotelviewer v1.0.4/go.mod h1:4uHkRUebfefDmDaY1xgu4ZRpe+TVxbdDerJrFXImD4o=
-github.com/shibukawa/tinybind-go v0.6.0 h1:Jjwl1NUJnzUWENzuE4LXie+pCRDSuMV99UwQTe+waLQ=
-github.com/shibukawa/tinybind-go v0.6.0/go.mod h1:9mt5GNZs5iou9nYs8boV1NshCZuSNTM0KiKsJHeY578=
+github.com/shibukawa/tinybind-go v0.6.1 h1:s3Pvf3Oqa5c8InNAOS+Y+LJTeJP1LUKniBkJEWcIdgE=
+github.com/shibukawa/tinybind-go v0.6.1/go.mod h1:9mt5GNZs5iou9nYs8boV1NshCZuSNTM0KiKsJHeY578=
 github.com/shibukawa/tinygodriver v1.3.8 h1:FLB1iWJImSfyN4QfRZcL1l1IaInxZGMttnpKWElaMVk=
 github.com/shibukawa/tinygodriver v1.3.8/go.mod h1:wCcrdtPHO4kv68Jt8SgI/Zm4wuh9D6Qcokdc0kID/U4=
 github.com/shirou/gopsutil/v4 v4.26.9 h1:CaBo/hBFqvlJoLvAQEKdHdf5GD97/MN2ACfyv63+2Ig=
