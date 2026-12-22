@@ -11,6 +11,7 @@ import (
 
 	"github.com/shibukawa/popcornweb/middlewares"
 	"github.com/shibukawa/popcornweb/pwconfig"
+	"github.com/shibukawa/popcornweb/pwmcp"
 	"github.com/shibukawa/popcornweb/pwruntime"
 )
 
@@ -124,8 +125,17 @@ func buildRuntimeHandler(handler http.Handler, server ServerConfig, security Sec
 	if err != nil {
 		return nil, err
 	}
+	// The MCP endpoint answers from the same frame as the API description,
+	// beneath the guard, for the same reason: it is a map of the application
+	// and its operations, and it belongs behind whatever protects the routes.
+	mcp, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{
+		Path: server.MCP, Origin: server.MCPOrigin, Info: pwmcp.ProgramInfo(),
+	})
+	if err != nil {
+		return nil, err
+	}
 	frames = append(frames, chainFrame{slot: SlotAPIDoc, name: "apidoc", middleware: func(next http.Handler) http.Handler {
-		return documentationEndpoints(next, server, catalog)
+		return documentationEndpoints(next, server, catalog, mcp)
 	}})
 	// Extensions see the same resources the request handler will, so a
 	// disabled or misconfigured capability fails during startup rather than on
@@ -193,13 +203,20 @@ func operationalEndpoints(next http.Handler, config ServerConfig, resources pwru
 //
 // A configuration that serves neither returns the handler unchanged, so the
 // common case adds no frame to the chain.
-func documentationEndpoints(next http.Handler, config ServerConfig, catalog pwruntime.ResolvedAPICatalog) http.Handler {
+func documentationEndpoints(next http.Handler, config ServerConfig, catalog pwruntime.ResolvedAPICatalog, mcp *pwmcp.Endpoint) http.Handler {
 	apiDoc := apiDocUI(config.APIDoc, config.OpenAPI)
-	if config.OpenAPI == "" && apiDoc == nil && !catalog.Enabled() {
+	if config.OpenAPI == "" && apiDoc == nil && !catalog.Enabled() && mcp == nil {
 		return next
+	}
+	var mcpHandler http.Handler
+	if mcp != nil {
+		mcpHandler = mcp.HTTPHandler()
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
+		case mcp != nil && r.URL.Path == mcp.Path():
+			mcpHandler.ServeHTTP(w, r)
+			return
 		case catalog.Enabled() && r.URL.Path == pwruntime.APICatalogPath:
 			if !operationalMethod(w, r) {
 				return

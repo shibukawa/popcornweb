@@ -77,6 +77,18 @@ type ServerConfig struct {
 	// the caller's own Host: see the note on pwruntime.buildAPICatalog.
 	APICatalog       bool   `help:"answer /.well-known/api-catalog with an RFC 9727 API catalog"`
 	APICatalogOrigin string `dependon:".api_catalog" help:"absolute origin the API catalog's links are built from, e.g. https://api.example.com; unset writes them relative"`
+	// MCP is the path the Model Context Protocol endpoint answers on. Like
+	// the paths above it has no default, so that an endpoint agents can call
+	// is never running without a file that names it.
+	//
+	// MCPOrigin is the absolute origin this deployment is reached at. MCP
+	// resource URIs are built from it, and it is the only browser Origin the
+	// endpoint admits, which is the protocol's defense against DNS rebinding.
+	// Unlike APICatalogOrigin it cannot be left unset: a relative resource URI
+	// means nothing, and an Origin check against a guess from the caller's
+	// own Host header would admit the caller.
+	MCP       string `key:"mcp" help:"MCP endpoint path, e.g. /mcp; unset serves none"`
+	MCPOrigin string `key:"mcp_origin" dependon:".mcp" help:"absolute origin this deployment is reached at, e.g. https://app.example.com; required with server.mcp"`
 	// Public serves the application's embedded static assets.
 	Public PublicConfig `help:"framework-owned static asset endpoint"`
 }

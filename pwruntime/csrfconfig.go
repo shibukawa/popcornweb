@@ -31,6 +31,27 @@ type CSRFConfig struct {
 	TTL time.Duration `default:"12h" dependon:".enabled" help:"lifetime of the companion token cookie"`
 }
 
+// ExcludingFrameworkEndpoints returns the configuration with framework-owned
+// endpoints that defend themselves added to Exclude. Empty paths are skipped.
+//
+// The MCP endpoint is the one today. The synchronizer token is a defense for
+// cookie-authenticated browser forms. An MCP client is not a browser and holds
+// no session to bind a token to, so under the include-everything default the
+// check would refuse every call. The endpoint instead refuses any browser
+// Origin but the deployment's own, which is the defense the protocol requires
+// and the one that fits a JSON-RPC POST. Both transports exclude through
+// this, so they cover the same paths.
+func (c CSRFConfig) ExcludingFrameworkEndpoints(paths ...string) CSRFConfig {
+	exclude := append([]string(nil), c.Exclude...)
+	for _, path := range paths {
+		if path != "" {
+			exclude = append(exclude, path)
+		}
+	}
+	c.Exclude = exclude
+	return c
+}
+
 // DefaultCSRF returns the shipped defaults: off, and covering everything once
 // turned on.
 func DefaultCSRF() CSRFConfig {

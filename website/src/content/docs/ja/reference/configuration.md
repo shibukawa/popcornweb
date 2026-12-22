@@ -95,6 +95,8 @@ Popcorn Web は次の順に読みます。
 | `api_doc_path` | `"/docs"` | その UI のマウント先 |
 | `api_catalog` | `false` | `/.well-known/api-catalog`で[RFC 9727のカタログ](/ja/appendix/web-standards/#apiディスカバリ)を返す |
 | `api_catalog_origin` | *(空)* | カタログのリンクを組み立てる絶対オリジン。空なら相対参照で書く |
+| `mcp` | *(空)* | Model Context Protocol エンドポイントのパス。例 `/mcp` |
+| `mcp_origin` | *(空)* | このデプロイメントに到達する絶対オリジン。例 `https://app.example.com`。`mcp` を設定したら必須 |
 | `public.enabled` | `true` | 埋め込み静的アセットを配信する |
 | `public.mount` | `"/public"` | そのマウント先 |
 | `public.read_local` | `false` | 埋め込みツリーではなくディスクから読む |
@@ -122,6 +124,18 @@ Popcorn Web は次の順に読みます。
 オリジンを推測することはありません。呼び出し側が選ぶヘッダから推測した絶対 URL は残り続け、
 自分の持たないホストを指しうるからです。開発環境以外での未設定は、`pw doctor` が
 PW0429（note）として報告します。
+
+`mcp_origin` は `api_catalog_origin` と違い、`mcp` を設定したら省略できません。
+MCP のリソース URI は絶対 URI でなければなりません。またエンドポイントは、この
+オリジン以外のブラウザの `Origin` を 403 で拒否します。これは、別のサイトのページが
+訪問者のブラウザを使ってサーバーを操作することへの、プロトコルが定める防御です。
+リクエスト自身の `Host` から推測したオリジンでは、拒否すべき呼び出し側をそのまま
+通してしまいます。開発中の `http://localhost` とループバックアドレスを除き、`https`
+でなければなりません。MCP クライアントはトークンを結び付けるセッションを持たないので、
+エンドポイントは[CSRF チェック](#security)の対象から自動で外れます。現時点で
+エンドポイントが応答するのは `server/discover` です。リソースとツールの一覧には、
+`resources/` と `tools/` のツリーから生成で登録されるものが並びます。その生成は
+まだ開発中です。
 
 ## `[middleware]`
 

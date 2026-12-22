@@ -12,6 +12,7 @@ import (
 	"github.com/shibukawa/popcornweb/internal/apidoc"
 	"github.com/shibukawa/popcornweb/internal/requestorigin"
 	"github.com/shibukawa/popcornweb/middlewares"
+	"github.com/shibukawa/popcornweb/pwmcp"
 	"github.com/shibukawa/popcornweb/pwruntime"
 	"github.com/shibukawa/popcornweb/session"
 	"github.com/shibukawa/tinygodriver/fasthttp"
@@ -304,8 +305,16 @@ func Middlewares(handler fasthttp.RequestHandler, options RuntimeOptions) (fasth
 	if err != nil {
 		return nil, err
 	}
+	// Built from the shared settings by the shared constructor, so this
+	// transport serves and refuses exactly what the other one does.
+	mcp, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{
+		Path: settings.MCP, Origin: settings.MCPOrigin, Info: pwmcp.ProgramInfo(),
+	})
+	if err != nil {
+		return nil, err
+	}
 	frames = append(frames, Frame{Slot: SlotAPIDoc, Name: "apidoc",
-		Middleware: DocumentationEndpoints(settings.OpenAPI, settings.APIDoc, settings.APIDocPath, catalog)})
+		Middleware: DocumentationEndpoints(settings.OpenAPI, settings.APIDoc, settings.APIDocPath, catalog, mcp)})
 	if options.Guard.Protected != nil {
 		frames = append(frames, Frame{Slot: SlotGuard, Name: "guard", Middleware: Guard(options.Guard)})
 	}
@@ -456,14 +465,16 @@ func writeOperationalStatus(r *fasthttp.RequestCtx, healthy bool) {
 // A configuration naming neither returns the handler unchanged, so the common
 // case adds nothing to the chain.
 func DocumentationEndpoints(openAPIPath, docKind, docPath string,
-	catalog pwruntime.ResolvedAPICatalog) Middleware {
+	catalog pwruntime.ResolvedAPICatalog, mcp *pwmcp.Endpoint) Middleware {
 	page, hasPage := apidoc.Build(docKind, openAPIPath)
 	return func(next fasthttp.RequestHandler) fasthttp.RequestHandler {
-		if openAPIPath == "" && !hasPage && !catalog.Enabled() {
+		if openAPIPath == "" && !hasPage && !catalog.Enabled() && mcp == nil {
 			return next
 		}
 		return func(r *fasthttp.RequestCtx) {
 			switch path := string(r.Path()); {
+			case mcp != nil && path == mcp.Path():
+				serveMCP(r, mcp)
 			case catalog.Enabled() && path == pwruntime.APICatalogPath:
 				if !operationalMethod(r) {
 					return

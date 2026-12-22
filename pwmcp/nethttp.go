@@ -1,6 +1,7 @@
 package pwmcp
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -16,10 +17,13 @@ const MaxBodyBytes = 4 << 20
 // and writes the response. Every decision is Serve's, so the fasthttp
 // transport, which wraps Serve the same way, answers identically.
 //
-// Origin validation is not here. Which origins are allowed is deployment
-// configuration, and the framework's endpoint middleware checks it before this
-// handler runs.
+// It does not check the Origin header. Endpoint, which knows the deployment's
+// origin, does; an application serves an Endpoint, not a bare Server.
 func (s *Server) HTTPHandler() http.Handler {
+	return serveOverHTTP(s.Serve)
+}
+
+func serveOverHTTP(serve func(context.Context, Request) Response) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body []byte
 		if r.Method == http.MethodPost {
@@ -35,7 +39,7 @@ func (s *Server) HTTPHandler() http.Handler {
 			}
 			body = read
 		}
-		response := s.Serve(r.Context(), Request{Method: r.Method, Header: r.Header.Get, Body: body})
+		response := serve(r.Context(), Request{Method: r.Method, Header: r.Header.Get, Body: body})
 		WriteHTTP(w, response)
 	})
 }

@@ -101,6 +101,8 @@ environment variable.
 | `api_doc_path` | `"/docs"` | where that UI is mounted |
 | `api_catalog` | `false` | answer `/.well-known/api-catalog` with an [RFC 9727 catalog](/appendix/web-standards/#api-discovery) |
 | `api_catalog_origin` | *(empty)* | absolute origin the catalog's links are built from; empty writes them relative |
+| `mcp` | *(empty)* | Model Context Protocol endpoint path, e.g. `/mcp` |
+| `mcp_origin` | *(empty)* | absolute origin this deployment is reached at, e.g. `https://app.example.com`; required with `mcp` |
 | `public.enabled` | `true` | serve the embedded static assets |
 | `public.mount` | `"/public"` | where they are mounted |
 | `public.read_local` | `false` | read from disk instead of the embedded tree |
@@ -129,6 +131,18 @@ resolves. The framework never infers the origin from the request's `Host`,
 because a guess taken from a header the caller chose is durable and may name a
 host you do not own. `pw doctor` reports the unset key outside development as
 PW0429, a note.
+
+`mcp_origin`, unlike `api_catalog_origin`, cannot be left unset once `mcp` is.
+MCP resource URIs are absolute, and the endpoint refuses any browser `Origin`
+other than this one with a 403, which is the protocol's defense against a page
+on another site driving a visitor's browser at the server. An origin guessed
+from the request's own `Host` would admit exactly the caller it is meant to
+refuse. It must be `https`, except for `http://localhost` and loopback
+addresses during development. The endpoint is excluded from the
+[CSRF check](#security) automatically, because an MCP client holds no
+session to bind a token to. The endpoint answers `server/discover` today, and
+lists the resources and tools that generation will register from the
+`resources/` and `tools/` trees, which is still being built.
 
 ## `[middleware]`
 
