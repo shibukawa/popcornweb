@@ -13,6 +13,7 @@ import (
 	"github.com/shibukawa/popcornweb/internal/requestorigin"
 	"github.com/shibukawa/popcornweb/middlewares"
 	"github.com/shibukawa/popcornweb/pwconfig"
+	"github.com/shibukawa/popcornweb/pwmcp"
 	"github.com/shibukawa/popcornweb/pwobservability"
 	"github.com/shibukawa/popcornweb/pwruntime"
 	"github.com/shibukawa/popcornweb/pwsession"
@@ -324,6 +325,11 @@ func validateServerConfig(config ServerConfig) error {
 	}); err != nil {
 		return err
 	}
+	// Validated by the endpoint's own rules, which the other transport applies
+	// at startup too.
+	if err := pwmcp.ValidateEndpointSettings(config.MCP, config.MCPOrigin); err != nil {
+		return err
+	}
 	seen := map[string]string{}
 	for key, endpoint := range operationalEndpointPaths(config) {
 		if err := validateEndpointPath(key, endpoint); err != nil {
@@ -357,6 +363,7 @@ func operationalEndpointPaths(config ServerConfig) map[string]string {
 		"server.health":    config.Health,
 		"server.readiness": config.Readiness,
 		"server.openapi":   config.OpenAPI,
+		"server.mcp":       config.MCP,
 	} {
 		if endpoint != "" {
 			paths[key] = endpoint

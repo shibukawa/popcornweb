@@ -30,6 +30,7 @@ func setupCSRF(ctx context.Context) (Middleware, error) {
 	if !config.CSRF.Enabled {
 		return nil, nil
 	}
+	config.CSRF = config.CSRF.ExcludingFrameworkEndpoints(ConfigContext[ServerConfig](ctx).MCP)
 	if err := checkCSRFFieldName(config.CSRF.FormField); err != nil {
 		return nil, err
 	}

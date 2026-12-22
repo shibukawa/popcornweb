@@ -53,6 +53,10 @@ type ChainSettings struct {
 	// setting.
 	APICatalog       bool
 	APICatalogOrigin string
+	// MCP and MCPOrigin are the MCP endpoint's path and the deployment's
+	// absolute origin. An empty MCP serves none.
+	MCP       string
+	MCPOrigin string
 	// CSRF is the cross-site check's configuration, carried whole because the
 	// check reads most of it: the scope patterns, the token names, the cookie
 	// name and the lifetime.

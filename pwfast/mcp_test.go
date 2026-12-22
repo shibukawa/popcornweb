@@ -1,0 +1,69 @@
+package pwfast
+
+import (
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/shibukawa/popcornweb/pwruntime"
+	"github.com/shibukawa/tinygodriver/fasthttp"
+)
+
+// The same request and the same expectations as the net/http transport's
+// TestMCPEndpointIsServedWhenConfigured.
+const mcpDiscover = `{"jsonrpc":"2.0","id":1,"method":"server/discover","params":{"_meta":{` +
+	`"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}`
+
+func TestMCPEndpointIsServedWhenConfigured(t *testing.T) {
+	publishChainSettings(t, pwruntime.ChainSettings{MCP: "/mcp", MCPOrigin: "https://app.example.com"})
+	handler, err := Middlewares(func(r *fasthttp.RequestCtx) { r.SetStatusCode(fasthttp.StatusNotFound) }, RuntimeOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	headers := func(origin string) string {
+		h := "MCP-Protocol-Version: 2026-07-28\r\nMcp-Method: server/discover\r\n" +
+			"Content-Type: application/json\r\nContent-Length: " + strconv.Itoa(len(mcpDiscover)) + "\r\n"
+		if origin != "" {
+			h += "Origin: " + origin + "\r\n"
+		}
+		return h
+	}
+	for _, testCase := range []struct {
+		name, method, origin string
+		wantStatus           int
+	}{
+		{"a conforming request", "POST", "", fasthttp.StatusOK},
+		{"from the deployment's own page", "POST", "https://app.example.com", fasthttp.StatusOK},
+		{"from another site's page", "POST", "https://evil.example", fasthttp.StatusForbidden},
+		{"a GET, which has no stream in this revision", "GET", "", fasthttp.StatusMethodNotAllowed},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			body := mcpDiscover
+			if testCase.method == "GET" {
+				body = ""
+			}
+			requestHeaders := headers(testCase.origin)
+			if body == "" {
+				requestHeaders = strings.Replace(requestHeaders, "Content-Length: "+strconv.Itoa(len(mcpDiscover)), "Content-Length: 0", 1)
+			}
+			status, header, responseBody := serveRequest(t, handler, testCase.method, "/mcp", requestHeaders, body)
+			if status != testCase.wantStatus {
+				t.Fatalf("status %d, want %d\n%s", status, testCase.wantStatus, responseBody)
+			}
+			if status == fasthttp.StatusOK && !strings.Contains(responseBody, `"supportedVersions":["2026-07-28"]`) {
+				t.Errorf("body %s", responseBody)
+			}
+			if status == fasthttp.StatusMethodNotAllowed && !strings.Contains(header, "Allow: POST") {
+				t.Errorf("a 405 without Allow: POST:\n%s", header)
+			}
+		})
+	}
+}
+
+func TestMCPEndpointRefusesBadSettingsAtStartup(t *testing.T) {
+	publishChainSettings(t, pwruntime.ChainSettings{MCP: "/mcp"})
+	if _, err := Middlewares(func(*fasthttp.RequestCtx) {}, RuntimeOptions{}); err == nil ||
+		!strings.Contains(err.Error(), "requires server.mcp_origin") {
+		t.Errorf("error %v", err)
+	}
+}

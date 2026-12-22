@@ -1,0 +1,183 @@
+package pwmcp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/shibukawa/popcornweb/pwruntime"
+)
+
+// EndpointSettings are what a deployment configures for its MCP endpoint:
+// server.mcp and server.mcp_origin.
+type EndpointSettings struct {
+	// Path is where the endpoint answers, such as "/mcp". Empty serves none.
+	Path string
+	// Origin is the absolute origin the deployment is reached at, such as
+	// "https://app.example.com", with no path. It does two jobs. Resource URIs
+	// are built from it, because a resource URI is only meaningful as an
+	// absolute one. And it is the one browser Origin the endpoint admits.
+	Origin string
+	// Info names this server in server/discover and on every result.
+	Info Implementation
+	// Capabilities is the table to serve. Nil serves the application's own,
+	// pwruntime.DefaultCapabilities.
+	Capabilities *pwruntime.CapabilitySet
+}
+
+// ResourcePath is where Resources are addressed beneath the origin. It is
+// the framework's own namespace, like /_action/ before it, so it cannot
+// collide with an application's pages.
+const ResourcePath = "/_r/"
+
+// Endpoint is the MCP endpoint as both transports mount it. It adds to Server
+// the one check that belongs to the HTTP surface and not to the protocol: the
+// Origin header.
+type Endpoint struct {
+	path   string
+	origin string
+	server *Server
+}
+
+// NewEndpoint builds the endpoint, or returns nil when Path is empty. The
+// settings are validated here, so both transports refuse the same
+// configuration at startup, for the same reason.
+func NewEndpoint(settings EndpointSettings) (*Endpoint, error) {
+	if settings.Path == "" {
+		return nil, nil
+	}
+	if err := ValidateEndpointSettings(settings.Path, settings.Origin); err != nil {
+		return nil, err
+	}
+	origin := strings.TrimSuffix(settings.Origin, "/")
+	info := settings.Info
+	if info.Name == "" {
+		info.Name = "popcornweb"
+	}
+	if info.Version == "" {
+		// The schema requires a version. A build that carries none (TinyGo
+		// embeds no module information) says so, rather than inventing one.
+		info.Version = "unknown"
+	}
+	capabilities := settings.Capabilities
+	if capabilities == nil {
+		capabilities = pwruntime.DefaultCapabilities
+	}
+	server := NewServer(info)
+	Mount(server, capabilities, MountOptions{ResourceBase: origin + ResourcePath})
+	return &Endpoint{path: settings.Path, origin: origin, server: server}, nil
+}
+
+// ValidateEndpointSettings reports what is wrong with a configured path and
+// origin. The config validator calls it, and so does NewEndpoint.
+func ValidateEndpointSettings(path, origin string) error {
+	if path == "" {
+		return nil
+	}
+	if !strings.HasPrefix(path, "/") {
+		return fmt.Errorf("server.mcp must start with /: %q", path)
+	}
+	if strings.HasPrefix(path+"/", ResourcePath) {
+		return fmt.Errorf("server.mcp may not be inside the framework's resource namespace %s", ResourcePath)
+	}
+	if origin == "" {
+		return errors.New("server.mcp requires server.mcp_origin, the absolute origin this deployment is reached at, e.g. https://app.example.com")
+	}
+	parsed, err := url.Parse(origin)
+	if err != nil || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" ||
+		(parsed.Path != "" && parsed.Path != "/") {
+		return fmt.Errorf("server.mcp_origin must be a scheme and a host, with no path: %q", origin)
+	}
+	switch parsed.Scheme {
+	case "https":
+	case "http":
+		// Plain HTTP is for a development server on this machine. The
+		// authorization the endpoint will carry (milestone M2) must not
+		// travel in the clear anywhere else.
+		if host := parsed.Hostname(); host != "localhost" && host != "127.0.0.1" && host != "::1" {
+			return fmt.Errorf("server.mcp_origin must be https except for localhost: %q", origin)
+		}
+	default:
+		return fmt.Errorf("server.mcp_origin must be https: %q", origin)
+	}
+	return nil
+}
+
+// Path is where the endpoint answers.
+func (e *Endpoint) Path() string { return e.path }
+
+// Server is the protocol server behind the endpoint.
+func (e *Endpoint) Server() *Server { return e.server }
+
+// Serve answers one request to the endpoint. It refuses a browser Origin other
+// than the deployment's own with 403 before the protocol sees the request.
+//
+// The revision requires this check (MUST), as the defense against DNS
+// rebinding. Without it, a page on any site could make a visitor's browser
+// call tools on a server running on their own machine. A request with no
+// Origin is not from a browser page, such as a host calling from its own
+// servers or a CLI, and is passed on. Who may call what is the authorization
+// layer's question, not this one's.
+func (e *Endpoint) Serve(ctx context.Context, request Request) Response {
+	if request.Header != nil {
+		if origin := request.Header("Origin"); origin != "" && !sameOrigin(origin, e.origin) {
+			return Response{Status: http.StatusForbidden}
+		}
+	}
+	return e.server.Serve(ctx, request)
+}
+
+// HTTPHandler serves the endpoint over net/http, with the same body limit as
+// Server.HTTPHandler.
+func (e *Endpoint) HTTPHandler() http.Handler {
+	return serveOverHTTP(e.Serve)
+}
+
+// sameOrigin compares two serialized origins. The scheme and the host are
+// case-insensitive. A default port written out explicitly ("https://a:443")
+// is the same origin as one left implicit.
+func sameOrigin(a, b string) bool {
+	return normalizeOrigin(a) == normalizeOrigin(b)
+}
+
+func normalizeOrigin(origin string) string {
+	parsed, err := url.Parse(origin)
+	if err != nil || parsed.Host == "" {
+		return "\x00" + origin // never equal to a real origin
+	}
+	scheme := strings.ToLower(parsed.Scheme)
+	host := strings.ToLower(parsed.Hostname())
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]" // an IPv6 literal
+	}
+	port := parsed.Port()
+	if (scheme == "https" && port == "443") || (scheme == "http" && port == "80") {
+		port = ""
+	}
+	if port != "" {
+		host += ":" + port
+	}
+	return scheme + "://" + host
+}
+
+// ProgramInfo names this server after its executable and its main module's
+// version. serverInfo identifies the server to a person reading a client's
+// connection list. The executable is the name the deployment already chose,
+// and the main module is the application, not the framework. When either is
+// unavailable (os.Args is empty under some WebAssembly hosts, and TinyGo
+// records no module information), NewEndpoint's fallback applies.
+func ProgramInfo() Implementation {
+	info := Implementation{Version: mainModuleVersion()}
+	if len(os.Args) > 0 {
+		name := filepath.Base(os.Args[0])
+		if name != "" && name != "." && name != string(filepath.Separator) {
+			info.Name = strings.TrimSuffix(name, ".exe")
+		}
+	}
+	return info
+}
