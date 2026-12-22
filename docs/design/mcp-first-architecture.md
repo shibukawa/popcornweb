@@ -181,8 +181,8 @@ const GetURI = "users/{id}"
 func Get(ctx context.Context, in GetInput) (UserDetail, error)
 
 type GetInput struct {
-    // ユーザー ID
-    ID int `path:"id" check:"min=1"`
+    // ユーザー ID。URI テンプレートの {id} と、名前で対応する
+    ID int `input:"id" check:"min=1"`
 }
 
 // 任意
@@ -194,6 +194,14 @@ var GetOptions = pw.ResourceOptions{
 
 - **規則は `tools/` と同じ**にする (§3.3)。ファイル名と同じ名前の exported 関数が Resource になる。ファイル名と対応しない exported 関数はエラーにする。doc コメントが説明になる。
 - **URI テンプレート**: `<関数名>URI` 定数で書く。RFC 6570 なので、一覧や検索も `users{?q,limit,cursor}` のように Resource で書ける。完全な URI は、`[auth] resource` を基点にした `https://app.example.com/_r/users/42` になる。この URL は、そのまま `GET` で JSON を返す HTTP の入口にもなる (Cookie または Bearer で認証する)。Resource の全量を JSON で取りたいスクリプトは、これを使えばよい。
+- **入力の bind は一本にする**: Resource の入力 struct は、`path` / `query` ではなく `input` タグで書く。どの入口から来ても、値は一度 JSON オブジェクトに集めてから、tinybind の `BindObject<Type>` (U1) で bind する。`default` と `check` も、そこで一回だけ働く。
+  - `resources/read`: URI をテンプレートに当てて変数を取り出す。
+  - `GET /_r/…`: パスとクエリから変数を取り出す。
+  - 対のツールの `tools/call`: `arguments` のオブジェクトをそのまま使う。
+  
+  テンプレートの変数とクエリは文字列で届く。そこで、入力スキーマの型 (`integer` / `number` / `boolean` / その配列) を見て JSON の値に直してから、オブジェクトに入れる。直せない文字列 (`id=abc`) は文字列のまま渡す。こうすると、`BindObject` が `Bind[T]` と同じエラーを返す。
+  
+  入力のフィールドに使えるのは、スカラーとスカラーの配列だけである。URI テンプレートでは、入れ子のオブジェクトを運べないからである。tinybind の `BindObject` は `path` / `query` などのフィールドを持つ型を拒むので、この制約は生成時に自然に検査される。
 - **公開されるもの**: 一つの Resource から、次の四つが出る。
   - `resources/templates/list` と `resources/read`。
   - 対の読み取りツール (§2.1)。
@@ -278,7 +286,7 @@ var User = pw.Resource("users/{id}", LoadUser,
 )
 
 type UserRef struct {
-    ID int `path:"id" check:"min=1"`
+    ID int `input:"id" check:"min=1"`
 }
 
 func LoadUser(ctx context.Context, in UserRef) (UserDetail, error) {
