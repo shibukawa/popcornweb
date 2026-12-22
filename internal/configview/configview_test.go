@@ -10,10 +10,10 @@ func TestDSNKeepsTheAddressAndDropsTheCredential(t *testing.T) {
 		"postgres://db.internal:5432/app":                                "postgres://db.internal:5432/app",
 		"postgresql://app@db.internal/app":                               "postgresql://" + Redacted + "@db.internal/app",
 		"mysql://app:s3cret@tcp(db.internal:3306)/app?parseTime=true":    "mysql://" + Redacted + "@db.internal:3306/app",
-		"sqlite://./app.db":                                              "sqlite://./app.db",
-		"sqlite://:memory:":                                              "sqlite://:memory:",
-		"redis://:s3cret@cache.internal:6379/0":                          "redis://" + Redacted + "@cache.internal:6379/0",
-		"rediss://cache.internal:6379/0":                                 "rediss://cache.internal:6379/0",
+		"sqlite://./app.db":                     "sqlite://./app.db",
+		"sqlite://:memory:":                     "sqlite://:memory:",
+		"redis://:s3cret@cache.internal:6379/0": "redis://" + Redacted + "@cache.internal:6379/0",
+		"rediss://cache.internal:6379/0":        "rediss://cache.internal:6379/0",
 		// The file layer expands ${NAME} before this, so an unexpanded one
 		// arrived verbatim from the environment and names a variable rather
 		// than holding a secret. It sits where the credential does either way.
