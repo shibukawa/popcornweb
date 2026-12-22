@@ -1,0 +1,123 @@
+name: CI
+
+# The checks every change has to pass. The release workflow runs go test as
+# well, but only on a tag, so without this a pull request merged untested.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Pinned to the version the examples' devbox.json files pin. The checksum
+  # is the release's own, from sha256sums.txt.
+  TAILWIND_VERSION: 4.2.4
+  TAILWIND_SHA256: cabeef049cdeab61a5fa6b65ea28a3e8e53b8a85e58883947868c730fc48bdec
+
+jobs:
+  lint:
+    name: gofmt and go vet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Every tracked Go file, generated ones included: pw generate writes
+      # formatted code, so an unformatted _pw_gen.go is a generator bug too.
+      # The VS Code extension's wasm module has its own toolchain pin and its
+      # own workflow.
+      - name: gofmt
+        run: |
+          set -euo pipefail
+          unformatted="$(git ls-files '*.go' ':!tools/vscode' | xargs gofmt -l)"
+          if [ -n "$unformatted" ]; then
+            echo "::error::not gofmt-formatted:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: go vet
+        run: go vet ./...
+
+  test:
+    name: go test -race
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # The tests that need a real Redis, PostgreSQL or MySQL skip themselves
+      # without one. scripts/test-*.sh run those against containers.
+      - name: go test
+        run: go test -race ./...
+
+  examples:
+    name: examples
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            examples/**/go.sum
+
+      - name: Install tailwindcss
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/bin/tailwindcss" \
+            "https://github.com/tailwindlabs/tailwindcss/releases/download/v${TAILWIND_VERSION}/tailwindcss-linux-x64"
+          echo "${TAILWIND_SHA256}  $RUNNER_TEMP/bin/tailwindcss" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/tailwindcss"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Generate, vet and test every example
+        run: scripts/test-examples.sh
+
+  tinygo:
+    name: TinyGo build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # The version the supported-platforms guide names.
+      - uses: acifani/setup-tinygo@v3
+        with:
+          tinygo-version: '0.42.0'
+
+      - name: Install tailwindcss
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          curl -fsSL -o "$RUNNER_TEMP/bin/tailwindcss" \
+            "https://github.com/tailwindlabs/tailwindcss/releases/download/v${TAILWIND_VERSION}/tailwindcss-linux-x64"
+          echo "${TAILWIND_SHA256}  $RUNNER_TEMP/bin/tailwindcss" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/bin/tailwindcss"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Build helloworld and the MCP runtime with TinyGo
+        run: scripts/check-tinygo.sh
