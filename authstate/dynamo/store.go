@@ -286,6 +286,49 @@ func (s *Store) Take(ctx context.Context, key string) ([]byte, error) {
 	return payload, nil
 }
 
+// Get reads with ConsistentRead, so a value written a moment ago is seen:
+// a revocation that an eventually consistent read could miss is no
+// revocation.
+func (s *Store) Get(ctx context.Context, key string) ([]byte, error) {
+	if !s.ready() || ctx == nil {
+		return nil, authstate.ErrInvalidOptions
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if key == "" || len(key) > s.maxKeyBytes {
+		return nil, authstate.ErrInvalidKey
+	}
+	client, table, err := s.resolve(ctx)
+	if err != nil {
+		return nil, err
+	}
+	item, err := client.GetItem(ctx, table,
+		dynamodb.Key{keyAttribute: dynamodb.S(s.itemKey(key))},
+		dynamodb.WithConsistentRead(true))
+	if errors.Is(err, dynamodb.ErrItemNotFound) {
+		return nil, authstate.ErrNotFound
+	}
+	if err != nil {
+		return nil, unavailable(ctx, err)
+	}
+	deadline, held := item[deadlineAttribute].AsInt()
+	if !held || deadline <= 0 {
+		return nil, fmt.Errorf("%w: malformed record", authstate.ErrCodec)
+	}
+	if !time.UnixMilli(deadline).After(s.now()) {
+		return nil, authstate.ErrExpired
+	}
+	payload, held := item[payloadAttribute].AsBytes()
+	if !held || len(payload) == 0 {
+		return nil, fmt.Errorf("%w: malformed record", authstate.ErrCodec)
+	}
+	if len(payload) > s.maxValueBytes {
+		return nil, authstate.ErrLimitExceeded
+	}
+	return payload, nil
+}
+
 func (s *Store) ready() bool {
 	return s != nil && s.now != nil && s.table != "" && s.namespace != "" &&
 		s.maxKeyBytes > 0 && s.maxValueBytes > 0

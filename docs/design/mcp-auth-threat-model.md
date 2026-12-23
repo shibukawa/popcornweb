@@ -73,6 +73,7 @@ M2 の完了条件の一つは、この文書の人によるレビューであ�
 | A11 | トークンや認可コードが保存先から漏れる | 認可コードとリフレッシュトークンは、SHA-256 だけを保存する | `tokenHash` | この PR |
 | A12 | 応答がキャッシュされる | トークンの応答、同意のページ、エラーのページ、401 には `Cache-Control: no-store` を付ける | `authserver_flow.go` | この PR |
 | A13 | 開発用の緩和が本番に届く | 署名なしトークンを通すのは `pw dev` (pwdev ビルド) だけで、開発環境かつループバックからのリクエストに限る。コードはビルドタグの裏にあり、ほかのビルドには入っていない。これを開く設定はなく、`auth.server.dev.verify_tokens` は閉じる向きだけ。緩和しても audience と account gate は残し、応答に `X-Pw-Auth-Unverified` を付ける。開発以外では、`auth.server.issuer` と `resources` の平文 http は起動を拒否する | `authserver_dev_pwdev.go`、`strict.go` | この PR |
+| A14 | 漏れたアクセストークン、切断したクライアントのアクセストークンが期限まで使われる | アクセストークンは `jti` と、発行元の系列を `sid` に持つ。系列を取り消すと (`/oauth/revoke` にリフレッシュトークン、または再利用の検知)、その系列のアクセストークンもすぐに使えなくなる。`/oauth/revoke` にアクセストークンを出すと、その `jti` だけを取り消し、系列は残す。どちらも、発行先のクライアントからでなければ効かない。取り消しの記録は `access_token_ttl` の間だけ残す。検証のたびにストアを読み (消費しない `Get`)、ストアが答えられなければ 503 で拒否する | `authserver.go` `isRevoked`・`revoke`、`authserver_flow.go` `handleRevoke`・`revokeFamily`、`authstate.Reader` | この PR |
 
 ### 3.3 ブラウザ (BFF) (予定)
 
@@ -99,5 +100,5 @@ M2 の完了条件の一つは、この文書の人によるレビューであ�
 - `pwmcp/authorization_test.go`: R1、R2 (エンドポイントの側の照合)、R3、R4、R6、メタデータ、設定の検査。
 - `pw/mcp_test.go`、`pwfast/mcp_test.go`: 両方のトランスポートでの R1、R9、R11。
 - `plugin/auth/tokenscopes_test.go`: `scope` / `scp` (文字列と配列) と `aud` (文字列と配列) の読み取り。
-- `plugin/auth/authserver_test.go`: A1〜A6、A9〜A13 (A13 は `authserver_dev_pwdev_test.go`、`authserver_dev_test.go`、`strict_test.go`)。PKCE、クライアントの解決 (SSRF の拒否)、リダイレクト URI の規則、同意の決定の検査、コードの交換、発行したトークンでの認証 (改ざんと停止を含む)、リフレッシュの回転と再利用の検知、取り消し、設定の検査。
+- `plugin/auth/authserver_test.go`: A1〜A6、A9〜A14 (A14 は `authserver_revoke_test.go`、A13 は `authserver_dev_pwdev_test.go`、`authserver_dev_test.go`、`strict_test.go`)。PKCE、クライアントの解決 (SSRF の拒否)、リダイレクト URI の規則、同意の決定の検査、コードの交換、発行したトークンでの認証 (改ざんと停止を含む)、リフレッシュの回転と再利用の検知、取り消し、設定の検査。
 - 未着手: ログインからトークンの取得、MCP エンドポイントの呼び出しまでを、実際のブラウザのセッションで通す結合テスト。

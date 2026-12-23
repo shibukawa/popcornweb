@@ -191,3 +191,27 @@ func TestStoreRejectsUnboundedConfiguration(t *testing.T) {
 		t.Fatalf("oversized MaxKeyBytes error = %v", err)
 	}
 }
+
+func TestStoreGetLeavesTheValue(t *testing.T) {
+	now := time.Unix(100, 0)
+	store, err := NewStore[string](Options{Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := store.Put(ctx, "key", "value", now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if value, err := store.Get(ctx, "key"); err != nil || value != "value" {
+			t.Fatalf("Get = (%q, %v)", value, err)
+		}
+	}
+	now = now.Add(time.Hour)
+	if _, err := store.Get(ctx, "key"); !errors.Is(err, authstate.ErrExpired) {
+		t.Fatalf("Get after expiry = %v", err)
+	}
+	if _, err := store.Get(ctx, "absent"); !errors.Is(err, authstate.ErrNotFound) {
+		t.Fatalf("Get of an absent key = %v", err)
+	}
+}

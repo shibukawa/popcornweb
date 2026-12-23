@@ -22,6 +22,11 @@ type RawStore interface {
 	Take(ctx context.Context, key string) ([]byte, error)
 }
 
+// RawReader is Reader before decoding.
+type RawReader interface {
+	Get(ctx context.Context, key string) ([]byte, error)
+}
+
 // Typed puts the codec back on a RawStore, producing the contract callers use.
 func Typed[T any](raw RawStore, codec Codec[T]) Store[T] {
 	return typedStore[T]{raw: raw, codec: codec}
@@ -49,6 +54,25 @@ func (s typedStore[T]) Take(ctx context.Context, key string) (T, error) {
 		return zero, ErrInvalidOptions
 	}
 	payload, err := s.raw.Take(ctx, key)
+	if err != nil {
+		return zero, err
+	}
+	value, err := s.codec.Decode(payload)
+	if err != nil {
+		return zero, fmt.Errorf("%w: decode", ErrCodec)
+	}
+	return value, nil
+}
+
+// Get reads through the raw store's RawReader. A raw store without one
+// answers ErrInvalidOptions; AsReader reports that before it is called.
+func (s typedStore[T]) Get(ctx context.Context, key string) (T, error) {
+	var zero T
+	reader, ok := s.raw.(RawReader)
+	if !ok || s.codec == nil {
+		return zero, ErrInvalidOptions
+	}
+	payload, err := reader.Get(ctx, key)
 	if err != nil {
 		return zero, err
 	}

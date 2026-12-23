@@ -755,7 +755,7 @@ token endpoint. Clients register through Client ID Metadata Documents:
 a client's ID is the URL of its metadata, which the server fetches with
 SSRF protections, and nothing is registered ahead of time. PKCE with S256 is
 required. A refresh token is rotated on every use, and presenting a rotated
-one again revokes the whole chain. Outside development, `issuer` and
+one again revokes the whole chain, its access tokens included. `/oauth/revoke` ends a grant when given a refresh token, and a single access token, by its `jti`, when given one; either way only the client the token was issued to can revoke it. Every bearer request checks the revocation records, so the auth backend must be one that can read without consuming, which every built-in backend can. Outside development, `issuer` and
 `resources` must be https; plain http on localhost is a development
 convenience only. Pair it with `server.mcp_authorization_servers =
 ["<issuer>"]`, so the MCP endpoint points clients here.

@@ -27,10 +27,13 @@ import (
 // docs/design/mcp-auth-threat-model.md section 3.2 lists what it defends
 // against and where.
 type authServer struct {
-	config    AuthServerConfig
-	issuer    string
-	signer    *tokenSigner
-	store     authstate.Store[serverRecord]
+	config AuthServerConfig
+	issuer string
+	signer *tokenSigner
+	store  authstate.Store[serverRecord]
+	// revoked reads the revocation records without consuming them; Take would
+	// remove the very record that refuses a token.
+	revoked   authstate.Reader[serverRecord]
 	clients   *clientResolver
 	scopes    map[string]bool
 	resources map[string]bool
@@ -64,6 +67,9 @@ const (
 	recordRefresh = "refresh"
 	recordFamily  = "family"
 	recordUsed    = "used"
+	// recordRevoked marks an access token (key jti:<id>) or a whole grant
+	// (key sid:<family>) as withdrawn until every token it covers has expired.
+	recordRevoked = "revoked"
 )
 
 type serverRecordCodec struct{}
@@ -95,9 +101,13 @@ func newAuthServer(ctx context.Context, rt *runtime, config Config) (*authServer
 	if err != nil {
 		return nil, err
 	}
+	revoked, ok := authstate.AsReader(store)
+	if !ok {
+		return nil, errors.New("auth.server needs a state backend that can read a record without consuming it, which access-token revocation checks on every request; this backend cannot")
+	}
 	issuer := strings.TrimSuffix(server.Issuer, "/")
 	s := &authServer{
-		config: server, issuer: issuer, signer: signer, store: store,
+		config: server, issuer: issuer, signer: signer, store: store, revoked: revoked,
 		clients:   newClientResolver(pwconfig.Development()),
 		scopes:    map[string]bool{},
 		resources: map[string]bool{},
@@ -256,6 +266,20 @@ func (s *authServer) authenticateBearer(rt *runtime, x Exchange) (handled bool, 
 		refuse(ErrInvalidToken)
 		return true, false
 	}
+	// A revoked token, or one from a revoked grant, is refused until it would
+	// have expired anyway. A store that cannot answer is not an answer, so the
+	// request is refused rather than admitted.
+	var grant string
+	_ = json.Unmarshal(claims.Raw["sid"], &grant)
+	switch revoked, err := s.isRevoked(x.Context(), claims.ID, grant); {
+	case err != nil:
+		logger(x).Log(x.Context(), pwruntime.LevelError, "token revocation could not be checked", pwruntime.Err(err))
+		x.Problem(pwruntime.ServiceUnavailable())
+		return true, false
+	case revoked:
+		refuse(ErrInvalidToken)
+		return true, false
+	}
 	// A token outlives the session it was granted from, so the account is
 	// re-read: suspending an account stops its agents too.
 	switch rt.accounts.admit(x.Context(), claims.Subject) {
@@ -288,4 +312,34 @@ func (s *authServer) authenticateBearer(rt *runtime, x Exchange) (handled bool, 
 	}
 	x.RecordAuthentication(authentication)
 	return true, true
+}
+
+// isRevoked reports whether an access token, or the grant it came from, has
+// been withdrawn.
+func (s *authServer) isRevoked(ctx context.Context, tokenID, grant string) (bool, error) {
+	for _, key := range []string{"jti:" + tokenID, "sid:" + grant} {
+		if strings.HasSuffix(key, ":") {
+			continue
+		}
+		record, err := s.revoked.Get(ctx, recordRevoked+":"+key)
+		switch {
+		case err == nil && record.Kind == recordRevoked:
+			return true, nil
+		case err == nil, errors.Is(err, authstate.ErrNotFound), errors.Is(err, authstate.ErrExpired):
+		default:
+			return false, err
+		}
+	}
+	return false, nil
+}
+
+// revoke records that a token or a grant is withdrawn. The record only has to
+// outlive the access tokens it refuses, and none lives longer than
+// access_token_ttl from now. Revoking twice is not an error.
+func (s *authServer) revoke(ctx context.Context, key string) error {
+	err := s.put(ctx, recordRevoked, key, serverRecord{ExpiresAt: s.now().Add(s.config.AccessTokenTTL + time.Minute)})
+	if errors.Is(err, authstate.ErrAlreadyExists) {
+		return nil
+	}
+	return err
 }
