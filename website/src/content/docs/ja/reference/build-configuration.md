@@ -95,8 +95,10 @@ firestore = []
 | `generate.pages` | [ページツリー](/ja/guides/cross-layer/discovered-routing/)のルート | いいえ |
 | `generate.dynamo` | `dynamo` タグ付きの Go 型と `.pw.dynamo` 宣言 | いいえ |
 | `generate.firestore` | `firestore` タグ付きの Go 型と `.pw.firestore` 宣言 | いいえ |
+| `generate.resources` | `resources/` ツリーのルート。1 ファイル 1 つの読み取り操作で、MCP から提供される | いいえ |
+| `generate.tools` | `tools/` ツリーのルート。1 ファイル 1 つの変更操作で、MCP から提供される | いいえ |
 
-`pages`、`dynamo`、`firestore` 以外はすべて必須で、その purpose が何も生成しないことを表すのが `[]`
+`pages`、`dynamo`、`firestore`、`resources`、`tools` 以外はすべて必須で、その purpose が何も生成しないことを表すのが `[]`
 です。キーを書かないことではそれを表現できません。だから空リストと省略は同じではありません。
 任意の 2 つは、プロジェクトが先に存在しうるものです。ページツリーが存在する前に作られた
 プロジェクトにはキーもツリーも無く、DynamoDB を使わないプロジェクトには
@@ -109,6 +111,14 @@ purpose になっています。[DynamoDB クエリフォーマット](/ja/refer
 
 `firestore` も同じ理由で独立しており、`dynamo` とは別の purpose です。どちらか一方だけでも、
 両方でも使えます。[Firestore クエリフォーマット](/ja/reference/firestore-templates/)を参照してください。
+
+`resources` と `tools` は、[MCP エンドポイント](/ja/reference/configuration/#server)が提供する
+操作を置くツリーです。ページツリーと同じく、エントリはツリー全体を指します。ファイル名が操作を
+決めます。`tools/users/retire.go` には `func Retire(ctx context.Context, in RetireInput) (Out, error)`
+を書き、これが `users.retire` として公開されます。ツリーの中のそれ以外の exported 関数は、
+補助関数として扱われず、エラーになります。そこで export されたものは、名前を一つ変えるだけで、
+接続してくるすべてのエージェントに差し出されてしまうからです。ツリーは `handlers`、
+`templates`、`pages`、もう一方のツリーとディレクトリを共有できません。
 
 エントリ自体の規則は次のとおりです。
 

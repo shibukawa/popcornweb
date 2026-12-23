@@ -452,7 +452,7 @@ func directoryPurposes(root string, scope generationScope, directory string) gen
 		}
 		return false
 	}
-	return generationPurposes{
+	purposes := generationPurposes{
 		handlers:  within(scope.Handlers),
 		templates: within(scope.Templates),
 		queries:   within(scope.Queries),
@@ -461,6 +461,29 @@ func directoryPurposes(root string, scope generationScope, directory string) gen
 		dynamo:    within(scope.Dynamo),
 		firestore: within(scope.Firestore),
 	}
+	// A capability tree also needs the directory's place in it: the path
+	// below the root is the prefix of every operation ID declared there.
+	treePrefix := func(roots []string) (string, bool) {
+		for _, source := range roots {
+			treeRoot := filepath.Join(root, filepath.FromSlash(source))
+			if !pathWithin(treeRoot, directory) {
+				continue
+			}
+			relative, err := filepath.Rel(treeRoot, directory)
+			if err != nil || relative == "." {
+				return "", true
+			}
+			return strings.ReplaceAll(filepath.ToSlash(relative), "/", "."), true
+		}
+		return "", false
+	}
+	if prefix, ok := treePrefix(scope.Resources); ok {
+		purposes.resources, purposes.capabilityPrefix = true, prefix
+	}
+	if prefix, ok := treePrefix(scope.Tools); ok {
+		purposes.tools, purposes.capabilityPrefix = true, prefix
+	}
+	return purposes
 }
 
 // generationPurposes is the set of purposes one directory belongs to.
@@ -479,6 +502,22 @@ type generationPurposes struct {
 	// firestore marks the same for firestore-tagged types and .pw.firestore
 	// declarations.
 	firestore bool
+	// resources and tools mark a directory of a capability tree, and
+	// capabilityPrefix is its dot-separated path below the tree's root.
+	resources        bool
+	tools            bool
+	capabilityPrefix string
+}
+
+// capabilityKind reports which capability tree the directory belongs to.
+func (p generationPurposes) capabilityKind() (pwgen.CapabilityKind, bool) {
+	switch {
+	case p.resources:
+		return pwgen.KindResource, true
+	case p.tools:
+		return pwgen.KindTool, true
+	}
+	return 0, false
 }
 
 // sources narrows the set to the purposes that read a template source, which
@@ -495,7 +534,8 @@ func (p generationPurposes) sources() pwgen.SourcePurposes {
 
 // any reports whether the directory serves any purpose at all.
 func (p generationPurposes) any() bool {
-	return p.handlers || p.templates || p.queries || p.config || p.pages || p.dynamo || p.firestore
+	return p.handlers || p.templates || p.queries || p.config || p.pages || p.dynamo || p.firestore ||
+		p.resources || p.tools
 }
 
 // keeps maps an artifact back to the purpose that may produce it. Go analysis
@@ -511,7 +551,12 @@ func (p generationPurposes) keeps(kind generator.ArtifactKind) bool {
 		// The second build's two halves follow the binders rather than the
 		// handlers purpose alone, because a server action is a transport handler
 		// living in a page tree and needs both for the same reason.
-		return p.handlers || p.pages
+		//
+		// A capability tree gets them too. They are what its type requests
+		// produce: the JSON codecs and BindObject<Type>.
+		return p.handlers || p.pages || p.resources || p.tools
+	case generator.ArtifactTypeSchema:
+		return p.resources || p.tools
 	case generator.ArtifactTransportRoutes:
 		// The routes an application registers itself. The authored wiring that
 		// registers them — a mux built in an init, a HandleFunc per handler —
@@ -564,6 +609,7 @@ func packageDirectories(root string, scope generationScope) ([]string, error) {
 	var roots []string
 	for _, sources := range [][]string{
 		scope.Handlers, scope.Templates, scope.Queries, scope.Config, scope.Pages, scope.Dynamo, scope.Firestore,
+		scope.Resources, scope.Tools,
 	} {
 		for _, source := range sources {
 			if !seen[source] {
@@ -610,11 +656,17 @@ func packageDirectories(root string, scope generationScope) ([]string, error) {
 // Register, so analysing it loads a page package nothing has written yet. A
 // scaffolded project is exactly this shape, so the failure lands on the first
 // pw dev rather than on some later clean checkout.
+//
+// A capability tree sits between the two. Its operations call the query
+// packages the first stage writes, and a page will load its resources, so it
+// is planned after the writes and before the pages.
 func splitByAnalysis(root string, scope generationScope, directories []string) [][]string {
-	var writes, pages, analyses []string
+	var writes, capabilities, pages, analyses []string
 	for _, directory := range directories {
 		purposes := directoryPurposes(root, scope, directory)
 		switch {
+		case purposes.resources || purposes.tools:
+			capabilities = append(capabilities, directory)
 		// A page tree publishes a package its callers import, so it is planned
 		// before them and after the declaration purposes a page handler reads.
 		case purposes.pages:
@@ -627,7 +679,7 @@ func splitByAnalysis(root string, scope generationScope, directories []string) [
 			writes = append(writes, directory)
 		}
 	}
-	return [][]string{writes, pages, analyses}
+	return [][]string{writes, capabilities, pages, analyses}
 }
 
 // strayReport is one source the purpose that owns its kind does not list.
@@ -913,6 +965,17 @@ func planDirectory(ctx context.Context, runner *generator.Generator, directory s
 			return nil, err
 		}
 	}
+	// A capability directory is scanned before type-checking, because what the
+	// scan finds (each operation's input and output types) is what the
+	// type-checking run is asked to generate codecs and schemas for.
+	var capabilities []pwgen.Capability
+	if kind, ok := purposes.capabilityKind(); ok {
+		capabilities, err = pwgen.ScanCapabilities(directory, kind, purposes.capabilityPrefix)
+		if err != nil {
+			return nil, err
+		}
+		request.Types = pwgen.TypeRequests(capabilities)
+	}
 	artifacts, routes, err := generateArtifacts(ctx, runner, request)
 	collected.add(directory, routes)
 	if err != nil && !errors.Is(err, generator.ErrNothingToGenerate) {
@@ -957,6 +1020,13 @@ func planDirectory(ctx context.Context, runner *generator.Generator, directory s
 			continue
 		}
 		target := filepath.Join(directory, artifact.OutputBase+"_pw_gen.go")
+		// A type's schema is a constant with no transport in it, and tinybind
+		// writes no second-build copy of it. Grouped with the binding it
+		// describes, it would take that file's net/http constraint and vanish
+		// from the fasthttp build, so it gets a file of its own.
+		if artifact.Kind == generator.ArtifactTypeSchema {
+			target = filepath.Join(directory, artifact.OutputBase+"_schema_pw_gen.go")
+		}
 		grouped[target] = append(grouped[target], artifact)
 		if artifact.Kind == generator.ArtifactHTMLTemplate &&
 			filepath.Base(artifact.SourcePath) == "document.pw.html" {
@@ -1012,6 +1082,25 @@ func planDirectory(ctx context.Context, runner *generator.Generator, directory s
 	// arrive as finished source instead of as an artifact. Registering the
 	// target in expected is what keeps the sweep below from deleting it, and
 	// what makes it delete the file once the last key type is gone.
+	if len(capabilities) > 0 {
+		packageName, err := goPackageName(directory)
+		if err != nil {
+			return nil, err
+		}
+		source, err := pwgen.CapabilityRegistration(packageName, capabilities)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", directory, err)
+		}
+		target := filepath.Join(directory, pwgen.CapabilityFileName)
+		expected[target] = true
+		current, readErr := os.ReadFile(target)
+		if readErr != nil && !os.IsNotExist(readErr) {
+			return nil, readErr
+		}
+		if readErr != nil || !bytes.Equal(current, source) {
+			changes = append(changes, fileChange{path: target, source: source})
+		}
+	}
 	cacheKeys, err := planCacheKeys(runner, directory)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", directory, err)

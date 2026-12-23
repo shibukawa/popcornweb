@@ -230,7 +230,7 @@ type RetireInput struct {
 }
 
 // 任意。書かなければ下の既定値になる。
-var RetireOptions = pw.ToolOptions{
+var RetireOptions = pw.ToolOptions{  // Invalidates は M3 で入る
     Scope:       "users:write",
     Invalidates: []string{"pages/users/id_"},
 }
@@ -244,11 +244,13 @@ var RetireOptions = pw.ToolOptions{
 - **名前**: 操作 ID は、ディレクトリとファイル名から決める (`users/retire.go` → `users.retire`)。一つのファイルに一つの操作を置く。ページの `load` と `server-action`、app 専用ツールの名前は、この ID をそのまま使う。モデルに見せる名前は束ね方 (§3.7) で決まる。2026-07-28 ではツールの名前にドットを使えるので、束ねなければ `users.retire` がそのままツールの名前になる。束ねれば `users.write` の `action: "retire"` になる。
 - **説明**: 関数の doc コメントがそのままツールの `description` になる。doc コメントのないツールは `pw check` が警告する。モデルが読む文章が Go の通常の書き方で書け、コードレビューの対象にもなる。
 - **オプション**: `<関数名>Options` という名前の `pw.ToolOptions` 変数があれば、それを読む。Go の値なので、型検査と補完が効く。`pw generate` はこれを定数として解析する。動的な値は許さない。
-  - `Scope`: 必要なスコープ。
-  - `Invalidates`: 成功時に更新するページ。ページのツリーのパスで指し、存在しないパスは生成時にエラーになる。
-  - `Idempotent` / `OpenWorld` / `Destructive`: MCP のアノテーション。読み取り専用のものは `tools/` には置かず、`resources/` に書く。
-  - `Visibility`: `pw.AppOnly` など。
-  - `Public`: 未ログインでも呼べるようにする。
+  - `Title`、`Scope`: 表示名と、必要なスコープ。
+  - `Effect`: `pw.EffectDestructive` (既定) か `pw.EffectAdditive`。MCP の `destructiveHint` になる。
+  - `Idempotent`、`ClosedWorld`: `idempotentHint` と、`openWorldHint` の否定。
+  - `AppOnly`: モデルに見せない (`_meta.ui.visibility: ["app"]`)。
+  - どのフィールドも、**ゼロ値が一番慎重な値**になるように名前を選んでいる (破壊的、冪等でない、外の世界に触れる、モデルに見える)。MCP 仕様のアノテーションの既定値と同じである。そのため、書き忘れは常に安全側に倒れる。`Destructive bool` や `OpenWorld bool` のように、ゼロ値が緩い側になる名前は使わない。
+  - 読み取り専用のものは `tools/` には置かず、`resources/` に書く。Resource の方は `pw.ResourceOptions{Title, Scope, Public}` を持つ。
+  - 予定: `Invalidates` (成功時に更新するページ。M3)、`Public` (未ログインでも呼べる。M2)。
 - **安全側の既定値**: オプションを書かないツールは、次の扱いになる。
   - ログインが必要。
   - `destructiveHint: true`。これは MCP 仕様の既定と同じで、ブラウザでは確認を挟む。
@@ -373,8 +375,8 @@ func TeamsPage(w http.ResponseWriter, r *http.Request) {
 | 段階 | 判定 (操作の `ToolOptions`) | 公開ツール名の例 | アノテーション |
 | --- | --- | --- | --- |
 | read | `resources/` の Resource の対のツール (§2.1) | `users.read` | `readOnlyHint: true` |
-| write | 書き込みあり、`Destructive: false` | `users.write` | `destructiveHint: false` |
-| destructive | 既定 (何も書かない) か `Destructive: true` | `users.danger` | `destructiveHint: true` |
+| write | `Effect: pw.EffectAdditive` | `users.write` | `destructiveHint: false` |
+| destructive | 既定 (何も書かない) か `Effect: pw.EffectDestructive` | `users.danger` | `destructiveHint: true` |
 
 ```jsonc
 // users.write の inputSchema (生成)

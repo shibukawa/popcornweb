@@ -1,0 +1,232 @@
+package pwcli
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// capabilityProject writes a project with a resources/ and a tools/ tree, the
+// way an application lays them out, and a test that calls them over MCP.
+func capabilityProject(t *testing.T, fastHTTP bool) string {
+	t.Helper()
+	repository, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	own, err := os.ReadFile(filepath.Join(repository, "go.mod"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tinybind := ""
+	for _, line := range strings.Split(string(own), "\n") {
+		if fields := strings.Fields(line); len(fields) >= 2 && fields[0] == "github.com/shibukawa/tinybind-go" {
+			tinybind = fields[1]
+		}
+	}
+	root := t.TempDir()
+	writeTestFile(t, filepath.Join(root, "go.mod"), "module example.test/capabilities\n\ngo 1.27.0\n\n"+
+		"require (\n\tgithub.com/shibukawa/popcornweb v0.0.0\n\tgithub.com/shibukawa/tinybind-go "+tinybind+"\n)\n\n"+
+		"replace github.com/shibukawa/popcornweb => "+filepath.ToSlash(repository)+"\n")
+	project := "[project]\nname = \"capabilities\"\nmain = \"./cmd/app\"\n"
+	if fastHTTP {
+		project += "fasthttp = true\n"
+	}
+	writeTestFile(t, filepath.Join(root, "popcornweb.toml"), project+"\n[generate]\n"+
+		"handlers = []\ntemplates = []\nqueries = []\nconfig = []\nresources = [\"resources\"]\ntools = [\"tools\"]\n")
+	writeNestedTestFile(t, filepath.Join(root, "cmd", "app", "main.go"), "package main\n\nfunc main() {}\n")
+	writeNestedTestFile(t, filepath.Join(root, "resources", "users", "types.go"), `package users
+
+// GetInput names one user.
+type GetInput struct {
+	// The user's ID.
+	ID int `+"`input:\"id\" check:\"min=1\"`"+`
+}
+
+// User is one user.
+type User struct {
+	ID   int    `+"`json:\"id\"`"+`
+	Name string `+"`json:\"name\"`"+`
+}
+`)
+	writeNestedTestFile(t, filepath.Join(root, "resources", "users", "get.go"), `package users
+
+import (
+	"context"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+const GetURI = "users/{id}"
+
+// Get returns one user.
+func Get(ctx context.Context, in GetInput) (User, error) {
+	if in.ID == 404 {
+		return User{}, pw.ErrNotFound
+	}
+	return User{ID: in.ID, Name: "Ann"}, nil
+}
+
+var GetOptions = pw.ResourceOptions{Title: "A user"}
+`)
+	writeNestedTestFile(t, filepath.Join(root, "tools", "users", "retire.go"), `package users
+
+import (
+	"context"
+	"strconv"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// RetireInput is what Retire takes.
+type RetireInput struct {
+	// The user to retire.
+	ID int `+"`input:\"id\" check:\"min=1\"`"+`
+	// Why. Kept in the audit log.
+	Reason string `+"`input:\"reason\" check:\"required\"`"+`
+}
+
+// Retired is what Retire reports.
+type Retired struct {
+	ID int `+"`json:\"id\"`"+`
+}
+
+// Retire marks a user as retired.
+func Retire(ctx context.Context, in RetireInput) (pw.ToolResult[Retired], error) {
+	if in.ID == 2 {
+		return pw.ToolResult[Retired]{}, pw.ToolFailure("user 2 is already retired")
+	}
+	return pw.ToolResult[Retired]{Structured: Retired{ID: in.ID}, Text: "User " + strconv.Itoa(in.ID) + " is retired."}, nil
+}
+
+var RetireOptions = pw.ToolOptions{Scope: "users:write"}
+
+func format(id int) string { return strconv.Itoa(id) }
+`)
+	writeTestFile(t, filepath.Join(root, "mcp_test.go"), `package capabilities_test
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"strings"
+	"testing"
+
+	_ "example.test/capabilities/resources/users"
+	_ "example.test/capabilities/tools/users"
+	"github.com/shibukawa/popcornweb/pwmcp"
+	"github.com/shibukawa/popcornweb/pwruntime"
+)
+
+func call(t *testing.T, s *pwmcp.Server, method, name, params string) string {
+	t.Helper()
+	body := `+"`"+`{"jsonrpc":"2.0","id":1,"method":"`+"`"+` + method + `+"`"+`","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}`+"`"+`
+	if params != "" {
+		body += "," + params
+	}
+	body += "}}"
+	headers := map[string]string{"mcp-protocol-version": "2026-07-28", "mcp-method": method, "mcp-name": name}
+	response := s.Serve(context.Background(), pwmcp.Request{Method: "POST", Body: []byte(body),
+		Header: func(h string) string { return headers[strings.ToLower(h)] }})
+	if response.Status != 200 {
+		t.Fatalf("%s: status %d: %s", method, response.Status, response.Body)
+	}
+	return string(response.Body)
+}
+
+func TestGeneratedCapabilities(t *testing.T) {
+	s := pwmcp.NewServer(pwmcp.Implementation{Name: "app", Version: "1"}, pwmcp.WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))))
+	pwmcp.Mount(s, pwruntime.DefaultCapabilities, pwmcp.MountOptions{ResourceBase: "https://app.example.com/_r/"})
+	for _, c := range []struct{ method, name, params, want string }{
+		{"tools/list", "", "", `+"`"+`"name":"users.retire"`+"`"+`},
+		{"tools/list", "", "", `+"`"+`"description":"Retire marks a user as retired."`+"`"+`},
+		{"tools/list", "", "", `+"`"+`"description":"Why. Kept in the audit log."`+"`"+`},
+		{"tools/list", "", "", `+"`"+`"destructiveHint":true`+"`"+`},
+		{"tools/call", "users.retire", `+"`"+`"name":"users.retire","arguments":{"id":3,"reason":"moved"}`+"`"+`, `+"`"+`"text":"User 3 is retired."`+"`"+`},
+		{"tools/call", "users.retire", `+"`"+`"name":"users.retire","arguments":{"id":3,"reason":"moved"}`+"`"+`, `+"`"+`"structuredContent":{"id":3}`+"`"+`},
+		{"tools/call", "users.retire", `+"`"+`"name":"users.retire","arguments":{"id":3}`+"`"+`, `+"`"+`"isError":true`+"`"+`},
+		{"tools/call", "users.retire", `+"`"+`"name":"users.retire","arguments":{"id":2,"reason":"x"}`+"`"+`, `+"`"+`user 2 is already retired`+"`"+`},
+		{"resources/templates/list", "", "", `+"`"+`"uriTemplate":"https://app.example.com/_r/users/{id}"`+"`"+`},
+		{"resources/read", "https://app.example.com/_r/users/42", `+"`"+`"uri":"https://app.example.com/_r/users/42"`+"`"+`, `+"`"+`"text":"{\"id\":42,\"name\":\"Ann\"}"`+"`"+`},
+		{"resources/read", "https://app.example.com/_r/users/404", `+"`"+`"uri":"https://app.example.com/_r/users/404"`+"`"+`, `+"`"+`resource not found`+"`"+`},
+		{"resources/read", "https://app.example.com/_r/users/0", `+"`"+`"uri":"https://app.example.com/_r/users/0"`+"`"+`, `+"`"+`invalid arguments`+"`"+`},
+	} {
+		if got := call(t, s, c.method, c.name, c.params); !strings.Contains(got, c.want) {
+			t.Errorf("%s %s: %s\nwant it to contain %s", c.method, c.name, got, c.want)
+		}
+	}
+}
+`)
+	return root
+}
+
+func runGo(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	command := exec.Command("go", args...)
+	command.Dir = dir
+	command.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off")
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("go %s: %v\n%s", strings.Join(args, " "), err, output)
+	}
+	return string(output)
+}
+
+// The whole path: pw generate scans the trees, tinybind generates the codecs
+// and schemas, and the registration compiles and answers over MCP with the
+// author's descriptions, defaults and errors.
+func TestGenerateCapabilitiesEndToEnd(t *testing.T) {
+	for _, fastHTTP := range []bool{false, true} {
+		name := "net/http"
+		if fastHTTP {
+			name = "with a second fasthttp build"
+		}
+		t.Run(name, func(t *testing.T) {
+			root := capabilityProject(t, fastHTTP)
+			runGo(t, root, "mod", "tidy")
+			t.Chdir(root)
+			var output bytes.Buffer
+			if err := runGenerate(context.Background(), []string{"--code-only"}, &output, &output); err != nil {
+				t.Fatalf("generate: %v\n%s", err, &output)
+			}
+			for _, generated := range []string{
+				filepath.Join("resources", "users", "capabilities_pw_gen.go"),
+				filepath.Join("tools", "users", "capabilities_pw_gen.go"),
+			} {
+				if _, err := os.Stat(generated); err != nil {
+					t.Fatalf("%s was not generated: %v\n%s", generated, err, &output)
+				}
+			}
+			runGo(t, root, "mod", "tidy")
+			runGo(t, root, "test", "-count=1", ".")
+			if fastHTTP {
+				// tinybind writes the second build's own copy of the bindings
+				// (tinybind_fasthttp_pw_gen.go), and the registration, which
+				// names no transport, compiles against either.
+				runGo(t, root, "test", "-count=1", "-tags", "fasthttp", ".")
+			}
+		})
+	}
+}
+
+func TestGenerateRefusesOverlappingCapabilityTrees(t *testing.T) {
+	root := t.TempDir()
+	for _, directory := range []string{"handlers", "tools"} {
+		if err := os.MkdirAll(filepath.Join(root, directory), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeTestFile(t, filepath.Join(root, "go.mod"), "module example.test/overlap\n\ngo 1.27.0\n")
+	writeTestFile(t, filepath.Join(root, "popcornweb.toml"), "[project]\nname = \"overlap\"\n\n[generate]\n"+
+		"handlers = [\"tools\"]\ntemplates = []\nqueries = []\nconfig = []\ntools = [\"tools\"]\n")
+	t.Chdir(root)
+	var output bytes.Buffer
+	err := runGenerate(context.Background(), []string{"--code-only"}, &output, &output)
+	if err == nil || !strings.Contains(err.Error(), "cannot share directories with another purpose") {
+		t.Errorf("error %v\n%s", err, &output)
+	}
+}

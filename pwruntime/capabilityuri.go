@@ -357,3 +357,11 @@ func kindOf(name string) kindName {
 	}
 	return kindUnknown
 }
+
+// ValidateURITemplate reports whether a Resource's URI template uses only the
+// forms RegisterResource accepts. pw generate calls it, so a bad template is
+// a generation error and not a panic at startup.
+func ValidateURITemplate(template string) error {
+	_, err := parseURITemplate(template)
+	return err
+}
