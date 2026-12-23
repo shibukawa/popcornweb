@@ -2,8 +2,9 @@ id: policy:dev-token-relaxation
 type: policy
 title: Development Token Relaxation Policy
 summary: Under `pw dev` a hand-written token is admitted without a signature, so requirement:jwt-only-api-authentication
-  can be developed against with no authorization server running; every lock below
-  exists because this is the one setting that turns authentication off.
+  and the built-in authorization server (auth.server) can be developed against with no
+  authorization server running; every lock below exists because this is the one
+  path that turns verification off.
 facts:
   legacy_body: "Under `pw dev` a hand-written token is admitted without a signature,\
     \ so requirement:jwt-only-api-authentication can be developed against with no\
@@ -16,14 +17,8 @@ facts:
     \    effect: the relaxed verifier is a separate file behind the tag, so a production\
     \ build does not contain the code rather than merely not reaching it\n    consequence:\
     \ api:cli-build already rejects a build whose graph carries a development-only\
-    \ package, and this keeps that check meaningful\n  environment:\n    rule: refuse\
-    \ startup when data:runtime-environment resolves to stg, prod, or production,\
-    \ matching policy:devidp-safety\n  configuration:\n    field: auth.jwt.dev.trust_unverified_tokens,\
-    \ default false\n    reason: data:runtime-environment states that the token is\
-    \ data rather than a feature switch, so APP_ENV dev alone must not turn this on\n\
-    \    outside_pwdev: a binary built without the tag fails startup when it sees\
-    \ the field, rather than ignoring it, for the reason data:authentication-runtime-config\
-    \ gives about silently ignored security settings\n  network:\n    rule: the request\
+    \ package, and this keeps that check meaningful\n  environment:\n    rule: the relaxation is closed unless data:runtime-environment resolves to development (an unset APP_ENV included), matching policy:devidp-safety; a pw dev binary that reaches stg or prod verifies every token\n  configuration:\n    field: auth.jwt.dev.verify_tokens and auth.server.dev.verify_tokens, default false; an opt-out that only tightens, so there is no switch that opens the relaxation\n    reason: the owner decided that pw dev itself is the opt-in; requiring a field as well made every scaffolded project carry it, and a field that opens verification is one a configuration mistake can carry elsewhere\n\
+    \    outside_pwdev: the field only tightens, so a binary built without the tag reads it and has nothing to refuse\n  network:\n    rule: the request\
     \ must arrive from a loopback address, with no opt-out, matching the listen rule\
     \ of policy:devidp-safety\n    remote_testing: use requirement:contrib-devidp,\
     \ which signs, rather than opening this to a device on the network\nrelaxed:\n\
@@ -59,16 +54,11 @@ facts:
     \  request: every admitted request carries X-Pw-Auth-Unverified, so a client and\
     \ a proxy log can both see it\n  log: each relaxed admission is logged at warn\
     \ level with the subject, rate-limited so a request loop does not bury the rest\
-    \ of the log\n  doctor: rule:production-readiness-checks reports the field as\
-    \ an error wherever it appears in a configuration file for a non-dev environment\n\
+    \ of the log\n  doctor: nothing to report, because no field opens the relaxation\n\
     rules:\n  - the relaxed result is an ordinary data:request-authentication, so\
     \ handler code does not learn that it was relaxed and cannot come to depend on\
     \ it\n  - a token that fails to decode is refused here as it is anywhere; relaxation\
-    \ removes checks, it does not add tolerance for malformed input\n  - api:cli-init\
-    \ writes the field into config.dev.toml and no other environment file, for the\
-    \ api-server preset only, per requirement:api-server-scaffold; this replaces the\
-    \ earlier rule that it never scaffolds the field, which followed from decision:jwt-only-mode-not-scaffolded\
-    \ and which decision:jwt-only-preset-scaffolding amends\n  - the framework never\
+    \ removes checks, it does not add tolerance for malformed input\n  - api:cli-init writes the curl recipe into config.dev.toml for the api-server preset, per requirement:api-server-scaffold, and no field, because none is needed\n  - the framework never\
     \ derives this setting from a header, a query parameter, or a request property\n\
     non_goals:\n  - a relaxation for staging, a demo deployment, or a CI environment\
     \ reachable by anything but loopback\n  - relaxing verification for any browser\
@@ -87,15 +77,11 @@ facts:
       consequence: api:cli-build already rejects a build whose graph carries a development-only
         package, and this keeps that check meaningful
     environment:
-      rule: refuse startup when data:runtime-environment resolves to stg, prod, or
-        production, matching policy:devidp-safety
+      rule: the relaxation is closed unless data:runtime-environment resolves to development (an unset APP_ENV included), matching policy:devidp-safety; a pw dev binary that reaches stg or prod verifies every token
     configuration:
-      field: auth.jwt.dev.trust_unverified_tokens, default false
-      reason: data:runtime-environment states that the token is data rather than a
-        feature switch, so APP_ENV dev alone must not turn this on
-      outside_pwdev: a binary built without the tag fails startup when it sees the
-        field, rather than ignoring it, for the reason data:authentication-runtime-config
-        gives about silently ignored security settings
+      field: auth.jwt.dev.verify_tokens and auth.server.dev.verify_tokens, default false; an opt-out that only tightens, so there is no switch that opens the relaxation
+      reason: the owner decided that pw dev itself is the opt-in; requiring a field as well made every scaffolded project carry it, and a field that opens verification is one a configuration mistake can carry elsewhere
+      outside_pwdev: the field only tightens, so a binary built without the tag reads it and has nothing to refuse
     network:
       rule: the request must arrive from a loopback address, with no opt-out, matching
         the listen rule of policy:devidp-safety
@@ -149,17 +135,13 @@ facts:
       a proxy log can both see it
     log: each relaxed admission is logged at warn level with the subject, rate-limited
       so a request loop does not bury the rest of the log
-    doctor: rule:production-readiness-checks reports the field as an error wherever
-      it appears in a configuration file for a non-dev environment
+    doctor: nothing to report, because no field opens the relaxation
   rules:
   - the relaxed result is an ordinary data:request-authentication, so handler code
     does not learn that it was relaxed and cannot come to depend on it
   - a token that fails to decode is refused here as it is anywhere; relaxation removes
     checks, it does not add tolerance for malformed input
-  - api:cli-init writes the field into config.dev.toml and no other environment file,
-    for the api-server preset only, per requirement:api-server-scaffold; this replaces
-    the earlier rule that it never scaffolds the field, which followed from decision:jwt-only-mode-not-scaffolded
-    and which decision:jwt-only-preset-scaffolding amends
+  - api:cli-init writes the curl recipe into config.dev.toml for the api-server preset, per requirement:api-server-scaffold, and no field, because none is needed
   - the framework never derives this setting from a header, a query parameter, or
     a request property
   non_goals:

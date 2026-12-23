@@ -270,9 +270,10 @@ allow_loopback_http = false
 誰も見ませんが、API から見えるアカウントはこの 2 つから導出されるので、どちらかを変えることが
 「別人として開発する」方法になります。
 
-本物の issuer ができたら `dev.trust_unverified_tokens` は消してください。忘れても大丈夫です。
-開発用タグなしでビルドしたバイナリはこのフィールドがあると起動を拒否しますし、
-`APP_ENV=stg` や `prod` でも同じ設定は拒否されます。
+本物の issuer ができても、消すべき設定はありません。未検証のトークンを通すのは `pw dev`
+だけなので、ほかの方法でビルドしたバイナリはすべてのトークンを検証します。`pw dev` 自身も
+`APP_ENV=stg` や `prod` では検証します。`pw dev` で本物の issuer を相手に試すときは
+`dev.verify_tokens = true` を設定してください。
 
 次に admission を決めます。スキャフォールドが選ぶのは `authenticated` で、issuer が
 検証した全員を通します。issuer を自分で管理していて、そこが発行する相手がこの API を

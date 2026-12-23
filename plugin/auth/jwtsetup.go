@@ -125,12 +125,13 @@ func (rt *runtime) pruneBearer() {
 // operator reading a startup log is the last person positioned to notice that a
 // deployment they believed was verifying is not.
 func warnDevRelaxation(ctx context.Context, config JWTConfig) {
-	if !devRelaxationBuilt || !config.Dev.TrustUnverifiedTokens {
+	if !devRelaxationBuilt || config.Dev.VerifyTokens || !pwconfig.Development() {
 		return
 	}
 	pwruntime.ReadLogger(ctx).Log(ctx, pwruntime.LevelWarn,
 		"bearer tokens are NOT being verified",
-		pwruntime.String("setting", "auth.jwt.dev.trust_unverified_tokens"),
+		pwruntime.String("build", "pw dev"),
+		pwruntime.String("turn_off", "auth.jwt.dev.verify_tokens = true"),
 		pwruntime.String("environment", pwconfig.Env()),
 		pwruntime.String("reachable_from", "loopback only"),
 		pwruntime.String("issuer", config.Issuer))

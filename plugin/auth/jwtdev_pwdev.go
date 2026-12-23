@@ -3,7 +3,6 @@
 package auth
 
 import (
-	"fmt"
 	"net"
 	"strings"
 	"time"
@@ -26,32 +25,17 @@ const devRelaxationBuilt = true
 // where someone notices that a deployment they believed was verifying is not.
 const DevUnverifiedHeader = "X-Pw-Auth-Unverified"
 
-// checkDevRelaxation validates the environment lock at startup.
+// devRelaxed reports whether this process admits unverified tokens: a pw dev
+// build (this file existing), a development environment, and no
+// dev.verify_tokens. The fourth lock, a loopback request, is checked per
+// request.
 //
-// The build lock is this file existing. The configuration lock is the field
-// itself. This is the third: a relaxation is refused outright anywhere but a
-// declared development environment, matching policy:devidp-safety, because the
-// pwdev binary is exactly the one that could reach a deployment by accident.
-//
-// It is an allowlist. It used to name the three environments it refused —
-// "stg", "prod", "production" — which meant that "staging", "prd", "live",
-// "uat", "canary", and every other spelling a deployment might use walked past
-// a lock built to stop exactly them. A list of the environments that must not
-// open this can never be complete; a list of the one that may is complete by
-// construction.
-//
-// An unset APP_ENV passes, because it resolves to development like everywhere
-// else in the framework. What no longer passes is a deployment that named an
-// environment and named something other than development.
-func checkDevRelaxation(config JWTConfig) error {
-	if !config.Dev.TrustUnverifiedTokens {
-		return nil
-	}
-	if !pwconfig.Development() {
-		return fmt.Errorf("auth.jwt.dev.trust_unverified_tokens needs %s=%q; it is %q here, and the setting turns token verification off",
-			pwconfig.EnvVar, pwconfig.EnvDevelopment, pwconfig.Env())
-	}
-	return nil
+// The environment lock is an allowlist, as it always was. An unset APP_ENV
+// passes, because it resolves to development like everywhere else in the
+// framework. Any named environment other than development does not, so a
+// pw dev binary that reached a deployment by accident still verifies.
+func devRelaxed(config JWTConfig) bool {
+	return !config.Dev.VerifyTokens && pwconfig.Development()
 }
 
 // devAdmits takes the relaxed path when every remaining lock is open.
@@ -68,7 +52,7 @@ func checkDevRelaxation(config JWTConfig) error {
 // developer exercises the real organization rule and the real revocation path,
 // and a decoder is still a decoder.
 func (v *bearerVerifier) devAdmits(x Exchange) (Identity, bool) {
-	if !v.config.Dev.TrustUnverifiedTokens {
+	if !devRelaxed(v.config) {
 		return Identity{}, false
 	}
 	if !loopbackRequest(x) {
@@ -105,7 +89,7 @@ func (v *bearerVerifier) devAdmits(x Exchange) (Identity, bool) {
 	logger(x).Log(x.Context(), pwruntime.LevelWarn,
 		"bearer token admitted without verification",
 		pwruntime.String("subject", identity.Key),
-		pwruntime.String("setting", "auth.jwt.dev.trust_unverified_tokens"))
+		pwruntime.String("build", "pw dev"))
 	return identity, true
 }
 

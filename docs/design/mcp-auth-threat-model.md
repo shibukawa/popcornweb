@@ -47,19 +47,32 @@ M2 の完了条件の一つは、この文書の人によるレビューであ�
 | R10 | トークンがログやトレースに漏れる | ツールの引数と結果は、トレースに記録しない。`Authentication` にはトークンの本体を入れない (既存の方針) | `pwmcp/trace.go` | 済 (#21) |
 | R11 | 401・403 の応答がキャッシュされ、別の利用者に返る | `WWW-Authenticate` を付ける応答には、`Cache-Control: no-store` を付ける。一覧と読み取りの結果は `cacheScope: "private"` にする | `pwmcp/nethttp.go`、`pwfast/mcp.go` | この PR |
 
-### 3.2 内蔵の認可サーバー (予定: M2 の次の PR)
+### 3.2 内蔵の認可サーバー (`auth.server`)
 
-| # | 脅威 | 対策 (予定) |
-| --- | --- | --- |
-| A1 | 認可コードの横取り | PKCE (S256) を必須にする。`plain` は受けない。認可コードは一回だけ使え、短命 (60 秒) で、クライアントとリダイレクト URI に縛る |
-| A2 | オープンリダイレクト・リダイレクト URI のすり替え | 登録されたリダイレクト URI と完全一致で照合する。CIMD では、メタデータ文書の `redirect_uris` を使う |
-| A3 | 別の認可サーバーの応答を混ぜる (mix-up) | 認可応答に `iss` を付ける (RFC 9207)。メタデータで `authorization_response_iss_parameter_supported` を宣言する |
-| A4 | CIMD の取得を使った SSRF | クライアント ID の URL は https に限る。解決した IP が非公開の範囲 (ループバック、プライベート、リンクローカル、メタデータのアドレス) ならば拒否する。リダイレクトはたどらない。大きさと時間に上限を付ける |
-| A5 | 同意の画面をだます (偽のクライアント名) | 同意の画面に、クライアント ID の URL のホストを必ず出す。表示名は補助として扱う |
-| A6 | リフレッシュトークンの盗用 | 使うたびに回転させる。古いトークンが再び使われたら、その系列をすべて取り消す |
-| A7 | 署名鍵の漏洩 | 鍵は設定の secret から読み、ログに出さない。回転の手順を用意する (JWKS に新旧両方を載せる期間を設ける) |
-| A8 | ログインの総当たり | ログイン手段 (passkey / OIDC) 側の既存の対策と、`pwratelimit` を認可エンドポイントにかける |
-| A9 | `resource` パラメータの無視 (トークンの宛先が広すぎる) | RFC 8707 の `resource` を必須にし、このサーバーが守るリソースの URI だけを受け付ける。`aud` にはその URI を入れる |
+設計では別のパッケージ (`plugin/oauthserver`) としていたが、`plugin/auth` の runtime の中に置いた。認可サーバーが要るものは、runtime がすでに持っているからである。
+- 同意を求める相手の、ログインのセッション
+- 永続の一回限りのストア (認可コード、同意、リフレッシュトークン)
+- アカウントの停止の判定
+- 両方のトランスポートに対応した `Exchange`
+
+また、これで `auth.mode` が択一であることの問題 (ブラウザのログインと Bearer の検証を同時に使えない) も、内蔵の認可サーバーについては解ける。自分が発行したトークンを、自分の鍵で、セッションと並べて検証できるからである。
+
+| # | 脅威 | 対策 | 箇所 | 状態 |
+| --- | --- | --- | --- | --- |
+| A1 | 認可コードの横取り・再利用 | PKCE (S256) を必須にし、`plain` と省略は拒否する。コードは 60 秒で切れ、一回しか使えない (ストアの `Take`)。クライアント ID とリダイレクト URI に縛る。検証に失敗したコードも使い切られる | `authserver_flow.go` `exchangeCode`、`authserver_token.go` `pkceMatches` | この PR |
+| A2 | オープンリダイレクト | リダイレクト URI は、クライアントのメタデータの `redirect_uris` と完全一致で照合する。ループバックの http だけは、RFC 8252 に従ってポートの違いを許す。クライアントが不明なとき、またはリダイレクト URI が一致しないときは、リダイレクトせずにエラーのページを出す | `authserver_client.go` `allowsRedirect`、`authorizeRequest` | この PR |
+| A3 | mix-up | 認可の応答 (成功とエラーの両方) に `iss` を付ける。メタデータで `authorization_response_iss_parameter_supported` を宣言する | `authserver_flow.go` `redirectTo` の呼び出し元 | この PR |
+| A4 | CIMD の取得による SSRF | https のみを受け付ける (開発中だけ、ループバックの http を許す)。接続の時点で、名前解決した IP を確かめる (DNS リバインディング対策)。拒否するのは、ループバック・プライベート・リンクローカル (クラウドのメタデータのアドレスを含む)・CGNAT・マルチキャスト・未指定のアドレスである。プロキシを使わず、リダイレクトをたどらず、5 秒と 64 KiB を上限にする。文書の `client_id` が取得した URL と一致しなければ拒否する | `authserver_client.go` | この PR |
+| A5 | 同意画面の偽装 | クライアントが名乗った名前より先に、クライアント ID のホストを必ず表示する。frame への埋め込みを禁止する (`frame-ancestors 'none'`、`X-Frame-Options: DENY`) | `writeConsentPage` | この PR |
+| A5' | 同意の決定の CSRF | 決定の POST は、`Origin` が発行者と同じときだけ受け付ける。同意はストアにあり、一回しか使えず、それを見せた同じアカウントのものでなければならない | `authorizeDecision` | この PR |
+| A6 | リフレッシュトークンの盗用 | 使うたびに回転する。回転済みのトークンがもう一度来たら、二者が持っているということなので、その系列 (family) の今のトークンも取り消す。別のクライアントが出したトークンは拒否する。ただし、本来のクライアントが使えなくならないように、ストアには戻す | `refresh`、`revokeFamily` | この PR |
+| A7 | 署名鍵の漏洩・管理 | 鍵は `auth.server.signing_key` (secret として扱い、ログでは伏せる) から読む。開発以外で空なら、起動を拒否する。kid は RFC 7638 の thumbprint なので、鍵を替えれば kid も変わる。**鍵の回転 (新旧の鍵を JWKS に並べる期間) はまだない** | `authserver_token.go`、`newAuthServer` | 一部。回転は予定 |
+| A8 | 認可エンドポイントへの総当たり | ログインそのものは、既存のログイン手段の対策で守られる。**`/oauth/token` と `/oauth/authorize` への `pwratelimit` の適用はまだない** | — | 予定 |
+| A9 | 宛先の広すぎるトークン | `resource` (RFC 8707) を必須にし、`auth.server.resources` にあるものだけを受け付ける。`aud` はその一つだけにする。トークンの要求で別の `resource` を指定されたら拒否する。検証の側も、`aud` が `resources` にあるものだけを受け付ける | `authorizeRequest`、`exchangeCode`、`authenticateBearer` | この PR |
+| A10 | 停止したアカウントのトークンが使われ続ける | トークンを発行するときと、トークンを使うたびに、アカウントの状態を読み直す (既存の account gate) | `issue`、`authenticateBearer` | この PR |
+| A11 | トークンや認可コードが保存先から漏れる | 認可コードとリフレッシュトークンは、SHA-256 だけを保存する | `tokenHash` | この PR |
+| A12 | 応答がキャッシュされる | トークンの応答、同意のページ、エラーのページ、401 には `Cache-Control: no-store` を付ける | `authserver_flow.go` | この PR |
+| A13 | 開発用の緩和が本番に届く | 署名なしトークンを通すのは `pw dev` (pwdev ビルド) だけで、開発環境かつループバックからのリクエストに限る。コードはビルドタグの裏にあり、ほかのビルドには入っていない。これを開く設定はなく、`auth.server.dev.verify_tokens` は閉じる向きだけ。緩和しても audience と account gate は残し、応答に `X-Pw-Auth-Unverified` を付ける。開発以外では、`auth.server.issuer` と `resources` の平文 http は起動を拒否する | `authserver_dev_pwdev.go`、`strict.go` | この PR |
 
 ### 3.3 ブラウザ (BFF) (予定)
 
@@ -76,7 +89,9 @@ M2 の完了条件の一つは、この文書の人によるレビューであ�
 
 ## 4. 未解決の点 (レビューで判断してほしいこと)
 
-1. **invalid_token の 401 (R1)**: トークンが不正なときの 401 は、認証 middleware が返す。その `WWW-Authenticate` は `realm` だけで、`resource_metadata` を含まない。仕様上、クライアントは well-known の位置からメタデータを探せるので動く。ただ、ヘッダーに含める方が親切である。
+1. **invalid_token の 401 (R1)**: 内蔵の認可サーバーが検証するトークンについては、解決した (`resource_metadata` を付ける)。外部の認可サーバーのトークンを `auth.jwt` で検証する場合は、まだ付かない。
+
+   元の記述: トークンが不正なときの 401 は、認証 middleware が返す。その `WWW-Authenticate` は `realm` だけで、`resource_metadata` を含まない。仕様上、クライアントは well-known の位置からメタデータを探せるので動く。ただ、ヘッダーに含める方が親切である。
 2. **一覧から隠すことと step-up の両立 (R3)**: 権限のない操作は、一覧から隠す。名前で呼ばれたときだけ 403 で知らせる。最初の 401 で全スコープを要求させるので、実用上は困らないはずである。ただし、クライアントがスコープの一部しか承認しない場合に、隠れた操作に気づけない。
 
 ## 5. 確かめ方
@@ -84,4 +99,5 @@ M2 の完了条件の一つは、この文書の人によるレビューであ�
 - `pwmcp/authorization_test.go`: R1、R2 (エンドポイントの側の照合)、R3、R4、R6、メタデータ、設定の検査。
 - `pw/mcp_test.go`、`pwfast/mcp_test.go`: 両方のトランスポートでの R1、R9、R11。
 - `plugin/auth/tokenscopes_test.go`: `scope` / `scp` (文字列と配列) と `aud` (文字列と配列) の読み取り。
-- 未着手: 実際の認可サーバーが署名したトークンで、R2 を確かめる結合テスト。`contrib/devidp` を使う予定である。
+- `plugin/auth/authserver_test.go`: A1〜A6、A9〜A13 (A13 は `authserver_dev_pwdev_test.go`、`authserver_dev_test.go`、`strict_test.go`)。PKCE、クライアントの解決 (SSRF の拒否)、リダイレクト URI の規則、同意の決定の検査、コードの交換、発行したトークンでの認証 (改ざんと停止を含む)、リフレッシュの回転と再利用の検知、取り消し、設定の検査。
+- 未着手: ログインからトークンの取得、MCP エンドポイントの呼び出しまでを、実際のブラウザのセッションで通す結合テスト。

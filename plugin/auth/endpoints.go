@@ -62,6 +62,17 @@ const (
 // request to the next handler and the other writes into the request value it
 // already has. Everything before that point is the same text.
 func (rt *runtime) serve(x Exchange, next func()) {
+	// A token the built-in authorization server issued is verified here,
+	// before the session, because an agent's request carries a token and no
+	// cookie. A request that presents one is judged by it alone.
+	if rt.server != nil {
+		if handled, ok := rt.server.authenticateBearer(rt, x); handled {
+			if ok {
+				rt.endpoints(x, next)
+			}
+			return
+		}
+	}
 	if data, ok := Session(x.Context()); ok {
 		// The account is re-read here, not only where the session was created:
 		// suspending an account is how a deployment answers a compromise, and
@@ -105,6 +116,12 @@ func (rt *runtime) endpoints(x Exchange, next func()) {
 	path, ok := pathpattern.CanonicalPathOf(x.Path(), x.RawPath())
 	if !ok {
 		x.Problem(pwruntime.BadRequest())
+		return
+	}
+	// The authorization server's paths are answered here, above the guard, so
+	// that a client with no session can reach the token endpoint even when
+	// every path is protected.
+	if rt.server != nil && rt.server.handles(rt, x, path) {
 		return
 	}
 	// A ceremony path is claimed before the provider paths so that a mode without
