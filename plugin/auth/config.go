@@ -187,6 +187,9 @@ type Config struct {
 	Registration RegistrationConfig `dependon:".enabled"`
 	Recovery     RecoveryConfig     `dependon:".enabled"`
 	Bootstrap    BootstrapConfig    `dependon:".enabled" summary:"omit"`
+	// Server is the built-in OAuth 2.1 authorization server, which issues
+	// access tokens to MCP clients for the people who sign in here.
+	Server AuthServerConfig `dependon:".enabled" help:"Server is the built-in OAuth 2.1 authorization server, which issues access tokens to MCP clients for the people who sign in here"`
 	// The three login-method sections name the modes they belong to, so a
 	// summary reports the methods this deployment offers rather than all of
 	// them. The lists restate usesOIDC, usesPasskey, and usesJWT below; those
@@ -601,7 +604,12 @@ type ClaimConfig struct {
 	Match  string `default:"any" help:"any or all"`
 }
 
-func (c Config) validate() error { return c.validateShape() }
+func (c Config) validate() error {
+	if err := c.validateShape(); err != nil {
+		return err
+	}
+	return c.Server.validate(c.Mode)
+}
 
 // validateShape applies the rules that outlive the current implementation
 // status. It validates only what the selected mode uses and refuses what that
