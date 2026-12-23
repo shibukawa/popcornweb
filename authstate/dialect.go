@@ -37,6 +37,8 @@ type Dialect struct {
 	// Take removes one record and returns what it held. A missing record is
 	// sql.ErrNoRows, which the store reports as ErrNotFound.
 	Take func(ctx context.Context, db sqlbind.SQLExecutor, namespace, key string) (expiresAtMS int64, payload []byte, err error)
+	// Get returns one record without removing it, with the same miss.
+	Get func(ctx context.Context, db sqlbind.SQLExecutor, namespace, key string) (expiresAtMS int64, payload []byte, err error)
 	// Prune removes at most limit records of one namespace that expired
 	// before the given instant.
 	Prune func(ctx context.Context, db sqlbind.SQLExecutor, namespace string, beforeMS int64, limit int) (int64, error)

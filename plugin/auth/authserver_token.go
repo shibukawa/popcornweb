@@ -100,6 +100,12 @@ type accessClaims struct {
 	ID        string `json:"jti"`
 	ClientID  string `json:"client_id"`
 	Scope     string `json:"scope,omitempty"`
+	// Grant names the refresh-token family the token was issued from, so
+	// revoking the family (a person disconnecting the client, or a rotated
+	// refresh token presented again) ends its access tokens too, not only
+	// its refresh token. It is an identifier, not a credential: nothing
+	// accepts it in place of a token.
+	Grant string `json:"sid"`
 }
 
 func (s *tokenSigner) sign(claims accessClaims) (string, error) {

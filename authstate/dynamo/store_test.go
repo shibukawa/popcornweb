@@ -81,6 +81,13 @@ func (fake *fakeItems) ServeHTTP(writer http.ResponseWriter, request *http.Reque
 		}
 		fake.items[key] = decoded.Item
 		_ = json.NewEncoder(writer).Encode(map[string]any{})
+	case "GetItem":
+		item, present := fake.items[stringOf(decoded.Key[keyAttribute])]
+		response := map[string]any{}
+		if present {
+			response["Item"] = item
+		}
+		_ = json.NewEncoder(writer).Encode(response)
 	case "DeleteItem":
 		fake.deletes++
 		key := stringOf(decoded.Key[keyAttribute])
@@ -404,5 +411,28 @@ func TestTableDefinitionUsesTheKeyAttribute(t *testing.T) {
 	// this table deliberately does not have.
 	if definition.SortKey != nil {
 		t.Fatalf("sort key = %#v, want none", definition.SortKey)
+	}
+}
+
+func TestGetLeavesTheRecord(t *testing.T) {
+	fake := newFakeItems()
+	store, ctx := newTestStore(t, fake, Options{})
+	if err := store.Put(ctx, "state-1", "verifier", time.Now().Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	reader, ok := authstate.AsReader(store)
+	if !ok {
+		t.Fatal("the DynamoDB store has no Reader")
+	}
+	for range 2 {
+		if value, err := reader.Get(ctx, "state-1"); err != nil || value != "verifier" {
+			t.Fatalf("Get = (%q, %v)", value, err)
+		}
+	}
+	if _, err := reader.Get(ctx, "absent"); !errors.Is(err, authstate.ErrNotFound) {
+		t.Fatalf("Get of an absent key = %v", err)
+	}
+	if value, err := store.Take(ctx, "state-1"); err != nil || value != "verifier" {
+		t.Fatalf("Take after Get = (%q, %v)", value, err)
 	}
 }

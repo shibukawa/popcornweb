@@ -256,3 +256,21 @@ type stringCodec struct{}
 
 func (stringCodec) Encode(value string) ([]byte, error) { return []byte(value), nil }
 func (stringCodec) Decode(raw []byte) (string, error)   { return string(raw), nil }
+
+func TestGetLeavesTheRecord(t *testing.T) {
+	ctx, store, _ := newStore(t)
+	if err := store.Put(ctx, "challenge", []byte("state"), time.Now().Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if payload, err := store.Get(ctx, "challenge"); err != nil || string(payload) != "state" {
+			t.Fatalf("Get = (%q, %v)", payload, err)
+		}
+	}
+	if _, err := store.Get(ctx, "absent"); !errors.Is(err, authstate.ErrNotFound) {
+		t.Fatalf("Get of an absent key = %v", err)
+	}
+	if payload, err := store.Take(ctx, "challenge"); err != nil || string(payload) != "state" {
+		t.Fatalf("Take after Get = (%q, %v)", payload, err)
+	}
+}

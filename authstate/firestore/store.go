@@ -343,6 +343,45 @@ func (s *Store) Take(ctx context.Context, key string) ([]byte, error) {
 	return taken.payload, nil
 }
 
+// Get reads the entity without a transaction, which a read alone does not need.
+func (s *Store) Get(ctx context.Context, key string) ([]byte, error) {
+	if !s.ready() || ctx == nil {
+		return nil, authstate.ErrInvalidOptions
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if key == "" || len(key) > s.maxKeyBytes {
+		return nil, authstate.ErrInvalidKey
+	}
+
+	entityKey := datastore.NameKey(s.kind, s.entityKey(key))
+	handle, err := firestore.Handle(ctx)
+	if err != nil {
+		return nil, unavailable(ctx, err)
+	}
+	taken, err := handle.Load[record](ctx, entityKey)
+	switch {
+	case errors.Is(err, datastore.ErrNoSuchEntity):
+		return nil, authstate.ErrNotFound
+	case errors.Is(err, authstate.ErrCodec):
+		return nil, err
+	case err != nil:
+		return nil, unavailable(ctx, err)
+	}
+
+	if !taken.expiresAt.After(s.now()) {
+		return nil, authstate.ErrExpired
+	}
+	if len(taken.payload) == 0 {
+		return nil, fmt.Errorf("%w: malformed record", authstate.ErrCodec)
+	}
+	if len(taken.payload) > s.maxValueBytes {
+		return nil, authstate.ErrLimitExceeded
+	}
+	return taken.payload, nil
+}
+
 func (s *Store) ready() bool {
 	return s != nil && s.now != nil && s.kind != "" && s.namespace != "" &&
 		s.maxKeyBytes > 0 && s.maxValueBytes > 0

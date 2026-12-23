@@ -74,6 +74,19 @@ func (c *fakeClient) GetDel(ctx context.Context, key string) *goredis.StringCmd 
 	return goredis.NewStringResult(value, nil)
 }
 
+func (c *fakeClient) Get(ctx context.Context, key string) *goredis.StringCmd {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.err != nil {
+		return goredis.NewStringResult("", c.err)
+	}
+	value, ok := c.values[key]
+	if !ok {
+		return goredis.NewStringResult("", goredis.Nil)
+	}
+	return goredis.NewStringResult(value, nil)
+}
+
 func newTestStore(t *testing.T, now func() time.Time) (*Store[string], *fakeClient) {
 	t.Helper()
 	client := newFakeClient(now)
@@ -190,4 +203,24 @@ func stringsContains(value, fragment string) bool {
 		}
 	}
 	return false
+}
+
+func TestStoreGetLeavesTheValue(t *testing.T) {
+	now := time.UnixMilli(1_800_000_000_000)
+	store, _ := newTestStore(t, func() time.Time { return now })
+	ctx := context.Background()
+	if err := store.Put(ctx, "key", "value", now.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if value, err := store.Get(ctx, "key"); err != nil || value != "value" {
+			t.Fatalf("Get = (%q, %v)", value, err)
+		}
+	}
+	if value, err := store.Take(ctx, "key"); err != nil || value != "value" {
+		t.Fatalf("Take after Get = (%q, %v)", value, err)
+	}
+	if _, err := store.Get(ctx, "key"); !errors.Is(err, authstate.ErrNotFound) {
+		t.Fatalf("Get after Take = %v", err)
+	}
 }

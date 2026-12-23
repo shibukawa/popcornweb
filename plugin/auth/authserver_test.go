@@ -66,6 +66,7 @@ func newServerFixture(t *testing.T) *serverFixture {
 		issuer:           asIssuer,
 		signer:           signer,
 		store:            store,
+		revoked:          store,
 		clients:          newClientResolver(true),
 		scopes:           map[string]bool{"users:read": true, "users:write": true},
 		resources:        map[string]bool{asResource: true},

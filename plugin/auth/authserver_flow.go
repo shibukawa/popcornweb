@@ -319,7 +319,12 @@ func (s *authServer) refresh(rt *runtime, x Exchange) {
 	s.issue(rt, x, record)
 }
 
+// revokeFamily ends a grant: its refresh token, and every access token issued
+// from it, which carry the family as sid.
 func (s *authServer) revokeFamily(x Exchange, family string) {
+	if err := s.revoke(x.Context(), "sid:"+family); err != nil {
+		logger(x).Log(x.Context(), pwruntime.LevelError, "a grant could not be revoked", pwruntime.Err(err))
+	}
 	if current, ok := s.take(x.Context(), recordFamily, family); ok {
 		s.take(x.Context(), recordRefresh, current.Current)
 	}
@@ -342,7 +347,7 @@ func (s *authServer) issue(rt *runtime, x Exchange, grant serverRecord) {
 	access, err := s.signer.sign(accessClaims{
 		Issuer: s.issuer, Subject: grant.Subject, Audience: grant.Resource,
 		IssuedAt: now.Unix(), ExpiresAt: now.Add(s.config.AccessTokenTTL).Unix(),
-		ID: id, ClientID: grant.ClientID, Scope: grant.Scope,
+		ID: id, ClientID: grant.ClientID, Scope: grant.Scope, Grant: grant.Family,
 	})
 	if err != nil {
 		x.Problem(pwruntime.InternalServerError())
@@ -384,10 +389,11 @@ func (s *authServer) tokenError(x Exchange, code, description string) {
 	x.Write(400, body)
 }
 
-// handleRevoke revokes a refresh token's family (RFC 7009). It answers 200
-// whatever was presented, as the RFC asks, so it cannot be used to test
-// whether a token exists. An access token is short-lived and is not tracked,
-// so revoking one changes nothing; it expires on its own.
+// handleRevoke revokes a token (RFC 7009). A refresh token ends its whole
+// grant, access tokens included. An access token ends itself, by its jti; its
+// grant keeps working, so a client can drop one leaked token without making
+// the person authorize again. It answers 200 whatever was presented, as the
+// RFC asks, so it cannot be used to test whether a token exists.
 func (s *authServer) handleRevoke(x Exchange) {
 	x.SetHeader("Access-Control-Allow-Origin", "*")
 	if x.Method() != "POST" {
@@ -395,9 +401,33 @@ func (s *authServer) handleRevoke(x Exchange) {
 		x.Write(405, nil)
 		return
 	}
-	if record, ok := s.take(x.Context(), recordRefresh, tokenHash(x.FormValue("token"))); ok &&
-		record.ClientID == x.FormValue("client_id") {
-		s.revokeFamily(x, record.Family)
+	token, clientID := x.FormValue("token"), x.FormValue("client_id")
+	hint := x.FormValue("token_type_hint")
+	if hint != "access_token" {
+		if record, ok := s.take(x.Context(), recordRefresh, tokenHash(token)); ok {
+			if record.ClientID == clientID {
+				s.revokeFamily(x, record.Family)
+			} else {
+				// Another client's token goes back, so its holder keeps it.
+				_ = s.put(x.Context(), recordRefresh, tokenHash(token), record)
+			}
+		}
+	}
+	// An access token is revoked only by the client it was issued to, and an
+	// expired one needs nothing.
+	if claims, err := s.signer.verify(token, s.issuer, s.now()); err == nil && claims.ID != "" {
+		var owner string
+		_ = json.Unmarshal(claims.Raw["client_id"], &owner)
+		if owner == clientID {
+			if err := s.revoke(x.Context(), "jti:"+claims.ID); err != nil {
+				logger(x).Log(x.Context(), pwruntime.LevelError, "an access token could not be revoked", pwruntime.Err(err))
+				x.SetHeader("Cache-Control", "no-store")
+				// RFC 7009 section 2.2.1: the server could not revoke it, and
+				// the client may retry.
+				x.Write(503, nil)
+				return
+			}
+		}
 	}
 	x.SetHeader("Cache-Control", "no-store")
 	x.Write(200, nil)

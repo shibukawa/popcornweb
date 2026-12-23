@@ -24,6 +24,7 @@ func init() {
 		CreateTable: createTable,
 		Insert:      insert,
 		Take:        take,
+		Get:         get,
 		Prune:       prune,
 		Columns:     columns,
 	})
@@ -106,4 +107,15 @@ func columns(ctx context.Context, db sqlbind.SQLExecutor) ([]string, error) {
 		names = append(names, name)
 	}
 	return names, rows.Err()
+}
+
+func get(ctx context.Context, db sqlbind.SQLExecutor, namespace, key string) (int64, []byte, error) {
+	rows, err := sqlbind.Query(ctx, db, `
+		SELECT expires_at_ms, payload FROM `+authstate.TableName+`
+		WHERE namespace = ? AND "key" = ?`, namespace, key)
+	if err != nil {
+		return 0, nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	return authstate.ScanRecord(rows)
 }

@@ -184,6 +184,38 @@ func (s *SQLStore[T]) Take(ctx context.Context, key string) (T, error) {
 	return value, nil
 }
 
+// Get reads a record and leaves it in place.
+func (s *SQLStore[T]) Get(ctx context.Context, key string) (T, error) {
+	var zero T
+	if !s.ready() || ctx == nil {
+		return zero, ErrInvalidOptions
+	}
+	if err := ctx.Err(); err != nil {
+		return zero, err
+	}
+	if key == "" || len(key) > s.maxKeyBytes {
+		return zero, ErrInvalidKey
+	}
+	expiresAtMS, payload, err := s.dialect.Get(ctx, s.db, s.namespace, key)
+	if errors.Is(err, sql.ErrNoRows) {
+		return zero, ErrNotFound
+	}
+	if err != nil {
+		return zero, unavailable(ctx)
+	}
+	if expiresAtMS <= 0 || len(payload) > s.maxValueBytes {
+		return zero, fmt.Errorf("%w: malformed record", ErrCodec)
+	}
+	if !time.UnixMilli(expiresAtMS).After(s.now()) {
+		return zero, ErrExpired
+	}
+	value, err := s.codec.Decode(payload)
+	if err != nil {
+		return zero, fmt.Errorf("%w: decode", ErrCodec)
+	}
+	return value, nil
+}
+
 // Prune removes at most limit expired records from this Store's namespace.
 func (s *SQLStore[T]) Prune(ctx context.Context, before time.Time, limit int) (int64, error) {
 	if !s.ready() || ctx == nil || before.IsZero() || limit <= 0 || limit > s.maxPruneBatch {
