@@ -29,16 +29,33 @@ import (
 // contrib/jwt's ParseAndVerify, the same code that verifies every other
 // bearer token in this repository.
 
-// tokenSigner holds the server's signing key.
+// tokenSigner holds the key the server signs with, and the keys it also
+// publishes and accepts.
+//
+// Rotation is three deployments, so that no token and no cached JWKS is ever
+// left without its key (docs/design/mcp-auth-threat-model.md A7):
+//
+//  1. publish the next key in verification_keys, and wait until resource
+//     servers have refetched the JWKS (it is cached for jwksMaxAge)
+//  2. make it signing_key, and move the old key to verification_keys
+//  3. after access_token_ttl, when every token the old key signed has
+//     expired, remove the old key
 type tokenSigner struct {
-	key  *rsa.PrivateKey
-	kid  string
-	jwks []byte
+	key *rsa.PrivateKey
+	kid string
+	// accepted holds every key a token may be verified with, the signing key
+	// included, by key ID.
+	accepted map[string]*rsa.PublicKey
+	jwks     []byte
 }
 
-// newTokenSigner reads the configured PEM key. An empty key generates one,
-// and the caller allows that only in development.
-func newTokenSigner(pemKey string) (*tokenSigner, error) {
+// maxVerificationKeys bounds the extra keys: rotation needs one, the
+// previous or the next, and a long list is keys nobody retired.
+const maxVerificationKeys = 4
+
+// newTokenSigner reads the configured PEM keys. An empty signing key
+// generates one, and the caller allows that only in development.
+func newTokenSigner(pemKey string, verificationKeys []string) (*tokenSigner, error) {
 	var key *rsa.PrivateKey
 	if strings.TrimSpace(pemKey) == "" {
 		generated, err := rsa.GenerateKey(rand.Reader, 2048)
@@ -60,19 +77,85 @@ func newTokenSigner(pemKey string) (*tokenSigner, error) {
 	if key.N.BitLen() < 2048 {
 		return nil, errors.New("auth.server.signing_key must be an RSA key of at least 2048 bits")
 	}
-	n := base64.RawURLEncoding.EncodeToString(key.N.Bytes())
-	e := base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes())
-	// The key ID is the RFC 7638 thumbprint, so it changes exactly when the
-	// key does, and a resource server caching the JWKS notices a rotation.
-	thumbprint := sha256.Sum256([]byte(`{"e":"` + e + `","kty":"RSA","n":"` + n + `"}`))
-	kid := base64.RawURLEncoding.EncodeToString(thumbprint[:])
-	jwks, err := json.Marshal(map[string]any{"keys": []map[string]string{{
-		"kty": "RSA", "use": "sig", "alg": "RS256", "kid": kid, "n": n, "e": e,
-	}}})
+	if len(verificationKeys) > maxVerificationKeys {
+		return nil, fmt.Errorf("auth.server.verification_keys holds %d keys; at most %d, because rotation needs one at a time", len(verificationKeys), maxVerificationKeys)
+	}
+	signer := &tokenSigner{key: key, accepted: map[string]*rsa.PublicKey{}}
+	published := []map[string]string{}
+	add := func(public *rsa.PublicKey) (string, error) {
+		jwk, kid := publicJWK(public)
+		if _, seen := signer.accepted[kid]; seen {
+			return "", errors.New("auth.server.verification_keys repeats a key, or holds the signing key")
+		}
+		signer.accepted[kid] = public
+		published = append(published, jwk)
+		return kid, nil
+	}
+	// The signing key is published first, so a reader that takes the first
+	// key takes the one in use.
+	signer.kid, _ = add(&key.PublicKey)
+	for i, encoded := range verificationKeys {
+		public, err := parseVerificationKey(encoded)
+		if err != nil {
+			return nil, fmt.Errorf("auth.server.verification_keys[%d]: %w", i, err)
+		}
+		if public.N.BitLen() < 2048 {
+			return nil, fmt.Errorf("auth.server.verification_keys[%d] must be an RSA key of at least 2048 bits", i)
+		}
+		if _, err := add(public); err != nil {
+			return nil, err
+		}
+	}
+	jwks, err := json.Marshal(map[string]any{"keys": published})
 	if err != nil {
 		return nil, err
 	}
-	return &tokenSigner{key: key, kid: kid, jwks: jwks}, nil
+	signer.jwks = jwks
+	return signer, nil
+}
+
+// publicJWK renders a public key as a JWK, with the RFC 7638 thumbprint as
+// its key ID, so the ID changes exactly when the key does and a resource
+// server caching the JWKS notices a rotation.
+func publicJWK(key *rsa.PublicKey) (map[string]string, string) {
+	n := base64.RawURLEncoding.EncodeToString(key.N.Bytes())
+	e := base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes())
+	thumbprint := sha256.Sum256([]byte(`{"e":"` + e + `","kty":"RSA","n":"` + n + `"}`))
+	kid := base64.RawURLEncoding.EncodeToString(thumbprint[:])
+	return map[string]string{"kty": "RSA", "use": "sig", "alg": "RS256", "kid": kid, "n": n, "e": e}, kid
+}
+
+// parseVerificationKey accepts a public key, which is what a retired key
+// should be kept as once its private half is destroyed, or a private key,
+// whose public half is used.
+func parseVerificationKey(encoded string) (*rsa.PublicKey, error) {
+	block, _ := pem.Decode([]byte(encoded))
+	if block == nil {
+		return nil, errors.New("not PEM")
+	}
+	switch block.Type {
+	case "PUBLIC KEY":
+		parsed, err := x509.ParsePKIXPublicKey(block.Bytes)
+		if err != nil {
+			return nil, errors.New("not a PKIX public key")
+		}
+		public, ok := parsed.(*rsa.PublicKey)
+		if !ok {
+			return nil, errors.New("not an RSA key")
+		}
+		return public, nil
+	case "RSA PUBLIC KEY":
+		public, err := x509.ParsePKCS1PublicKey(block.Bytes)
+		if err != nil {
+			return nil, errors.New("not a PKCS #1 public key")
+		}
+		return public, nil
+	}
+	private, err := parsePrivateKey(block.Bytes)
+	if err != nil {
+		return nil, err
+	}
+	return &private.PublicKey, nil
 }
 
 func parsePrivateKey(der []byte) (*rsa.PrivateKey, error) {
@@ -131,10 +214,11 @@ func (s *tokenSigner) sign(claims accessClaims) (string, error) {
 // resource being served.
 func (s *tokenSigner) verify(compact, issuer string, now time.Time) (jwt.Claims, error) {
 	resolver := jwt.KeyResolverFunc(func(header jwt.Header) (jwt.VerificationKey, error) {
-		if header.KeyID != s.kid {
+		public, ok := s.accepted[header.KeyID]
+		if !ok {
 			return jwt.VerificationKey{}, ErrInvalidToken
 		}
-		return jwt.VerificationKey{Algorithm: "RS256", RSA: &s.key.PublicKey}, nil
+		return jwt.VerificationKey{Algorithm: "RS256", RSA: public}, nil
 	})
 	return jwt.ParseAndVerify(compact, resolver, jwt.ParseOptions{}, jwt.VerifyOptions{
 		AllowedAlgorithms: []string{"RS256"},

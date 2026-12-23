@@ -53,6 +53,7 @@ func registerConfigDefinition0() {
 			"auth.server.issuer",
 			"auth.server.resources",
 			"auth.server.signing_key",
+			"auth.server.verification_keys",
 			"auth.server.access_token_ttl",
 			"auth.server.refresh_token_ttl",
 			"auth.server.scopes",
@@ -203,6 +204,7 @@ func registerConfigDefinition0() {
 			"auth.server.issuer":                        {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.resources":                     {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.signing_key":                   {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
+			"auth.server.verification_keys":             {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.access_token_ttl":              {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.refresh_token_ttl":             {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.scopes":                        {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
@@ -275,6 +277,7 @@ func registerConfigDefinition0() {
 			"auth.bootstrap.enrollment_ttl":        "show",
 			"auth.bootstrap.max_attempts":          "show",
 			"auth.server.signing_key":              "mask",
+			"auth.server.verification_keys":        "mask",
 			"auth.oidc.client_secret":              "mask",
 			"auth.oauth.client_secret":             "mask",
 		},
@@ -316,6 +319,7 @@ func registerConfigDefinition0() {
 			{Prefix: "auth", Key: "server.issuer", Help: "issuer identifier: the deployment's origin, e.g. https://app.example.com"},
 			{Prefix: "auth", Key: "server.resources", Help: "resource URIs tokens may be issued for, e.g. https://app.example.com/mcp", Kind: cliparser.KindArray},
 			{Prefix: "auth", Key: "server.signing_key", Env: "AUTH_SERVER_SIGNING_KEY", Help: "PEM RSA private key that signs access tokens"},
+			{Prefix: "auth", Key: "server.verification_keys", Help: "PEM RSA keys also published and accepted, never signed with; for rotation", Kind: cliparser.KindArray},
 			{Prefix: "auth", Key: "server.access_token_ttl", Help: "access token lifetime"},
 			{Prefix: "auth", Key: "server.refresh_token_ttl", Help: "refresh token lifetime; each use rotates it"},
 			{Prefix: "auth", Key: "server.scopes", Help: "scopes a client may request beyond those the MCP operations declare", Kind: cliparser.KindArray},
@@ -418,6 +422,7 @@ func registerConfigDefinition0() {
 			{Key: "server.issuer", Kind: configbind.ScaffoldString, Help: "issuer identifier: the deployment's origin, e.g. https://app.example.com"},
 			{Key: "server.resources", Kind: configbind.ScaffoldStringSlice, Help: "resource URIs tokens may be issued for, e.g. https://app.example.com/mcp"},
 			{Key: "server.signing_key", Kind: configbind.ScaffoldString, Env: "AUTH_SERVER_SIGNING_KEY", Help: "PEM RSA private key that signs access tokens"},
+			{Key: "server.verification_keys", Kind: configbind.ScaffoldStringSlice, Help: "PEM RSA keys also published and accepted, never signed with; for rotation"},
 			{Key: "server.access_token_ttl", Kind: configbind.ScaffoldDuration, Default: "10m", Help: "access token lifetime"},
 			{Key: "server.refresh_token_ttl", Kind: configbind.ScaffoldDuration, Default: "720h", Help: "refresh token lifetime; each use rotates it"},
 			{Key: "server.scopes", Kind: configbind.ScaffoldStringSlice, Help: "scopes a client may request beyond those the MCP operations declare"},
@@ -706,6 +711,9 @@ func applyConfigDefinition0(dst any, o *configbind.Overlay) error {
 	}
 	if v, ok := o.GetString("auth.server.signing_key"); ok {
 		p.Server.SigningKey = v
+	}
+	if v, ok := o.GetMulti("auth.server.verification_keys"); ok {
+		p.Server.VerificationKeys = v
 	}
 	if v, ok := o.GetString("auth.server.access_token_ttl"); ok {
 		d, err := time.ParseDuration(v)

@@ -33,9 +33,14 @@ type AuthServerConfig struct {
 	// SigningKey is a PEM-encoded RSA private key. Empty generates a key per
 	// process, which is allowed only in development, because every restart
 	// would then invalidate every token.
-	SigningKey      string        `secret:"mask" env:"AUTH_SERVER_SIGNING_KEY" dependon:".enabled" help:"PEM RSA private key that signs access tokens"`
-	AccessTokenTTL  time.Duration `default:"10m" dependon:".enabled" help:"access token lifetime"`
-	RefreshTokenTTL time.Duration `default:"720h" dependon:".enabled" help:"refresh token lifetime; each use rotates it"`
+	SigningKey string `secret:"mask" env:"AUTH_SERVER_SIGNING_KEY" dependon:".enabled" help:"PEM RSA private key that signs access tokens"`
+	// VerificationKeys are published in the JWKS and accepted, but never
+	// signed with: the next key before it takes over, or the previous one
+	// until the tokens it signed have expired. A retired key belongs here as
+	// its public half (PUBLIC KEY PEM); a private key is accepted too.
+	VerificationKeys []string      `secret:"mask" dependon:".enabled" help:"PEM RSA keys also published and accepted, never signed with; for rotation"`
+	AccessTokenTTL   time.Duration `default:"10m" dependon:".enabled" help:"access token lifetime"`
+	RefreshTokenTTL  time.Duration `default:"720h" dependon:".enabled" help:"refresh token lifetime; each use rotates it"`
 	// Scopes are the scopes a client may ask for, besides those the MCP
 	// endpoint's operations declare, which are always allowed.
 	Scopes []string `dependon:".enabled" help:"scopes a client may request beyond those the MCP operations declare"`
