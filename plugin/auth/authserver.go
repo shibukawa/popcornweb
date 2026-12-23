@@ -238,10 +238,15 @@ func (s *authServer) authenticateBearer(rt *runtime, x Exchange) (handled bool, 
 		x.SetHeader("WWW-Authenticate", challenge)
 		x.Problem(pwruntime.Unauthorized())
 	}
-	claims, err := s.signer.verify(strings.TrimSpace(token), s.issuer, s.now())
-	if err != nil {
-		refuse(err)
-		return true, false
+	token = strings.TrimSpace(token)
+	claims, relaxed := s.devClaims(x, token)
+	if !relaxed {
+		var err error
+		claims, err = s.signer.verify(token, s.issuer, s.now())
+		if err != nil {
+			refuse(err)
+			return true, false
+		}
 	}
 	audience := ""
 	if len(claims.Audience) == 1 {
@@ -277,6 +282,9 @@ func (s *authServer) authenticateBearer(rt *runtime, x Exchange) (handled bool, 
 	}
 	if claims.ExpiresAt != nil {
 		authentication.ExpiresAt = time.Unix(*claims.ExpiresAt, 0)
+	}
+	if relaxed {
+		markDevResponse(x)
 	}
 	x.RecordAuthentication(authentication)
 	return true, true

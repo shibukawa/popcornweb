@@ -99,8 +99,8 @@ func TestAPIServerPresetScaffoldsTheBearerMode(t *testing.T) {
 			t.Errorf("config is missing %s:\n%s", want, config)
 		}
 	}
-	if !strings.Contains(config, "dev.trust_unverified_tokens = true") {
-		t.Errorf("the development file does not relax verification, so the project cannot be curled:\n%s", config)
+	if !strings.Contains(config, "alg\":\"none") || strings.Contains(config, "trust_unverified_tokens") {
+		t.Errorf("the development file does not explain how to curl the project, or names a retired setting:\n%s", config)
 	}
 	// The mode validates the whole auth.jwt prefix at startup with no
 	// development exemption, so every field it refuses to start without has to
@@ -120,7 +120,7 @@ func TestAPIServerPresetScaffoldsTheBearerMode(t *testing.T) {
 	// name the issuer as well as the subject: the account is derived from the
 	// pair, and a token carrying only a subject is refused by admission.
 	recipe := config[strings.Index(config, "b64()"):]
-	recipe = recipe[:strings.Index(recipe, "\ndev.")]
+	recipe = recipe[:strings.Index(recipe, "\n# Admission")]
 	for _, want := range []string{`"iss":"` + authDevelopmentIssuer + `"`, `"sub":"dev-user"`} {
 		if !strings.Contains(recipe, want) {
 			t.Errorf("the scaffolded curl recipe omits %s, so pasting it is refused:\n%s", want, recipe)
