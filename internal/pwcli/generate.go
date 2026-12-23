@@ -292,7 +292,11 @@ func planBootstrapLink(root string, config projectConfig, declared []resolvedPac
 	} else if !os.IsNotExist(err) {
 		return nil, err
 	}
-	if len(documents) == 0 && !hasPublic && len(declared) == 0 {
+	capabilityImports, err := capabilityPackages(root, config.Generate)
+	if err != nil {
+		return nil, err
+	}
+	if len(documents) == 0 && !hasPublic && len(declared) == 0 && len(capabilityImports) == 0 {
 		if _, err := os.Stat(target); err == nil {
 			filtered = append(filtered, fileChange{path: target, remove: true})
 		} else if !os.IsNotExist(err) {
@@ -329,6 +333,17 @@ func planBootstrapLink(root string, config projectConfig, declared []resolvedPac
 	// separate file rather than the mechanism.
 	for _, pkg := range declared {
 		imports = append(imports, pkg.ImportPath())
+	}
+	// A capability package registers its operations from init, so it has to be
+	// linked, and nothing else imports it: no handler calls a tool. Without
+	// this, an application that forgot the import would serve an empty tool
+	// list, with no error to say why.
+	for _, directory := range capabilityImports {
+		relative, err := filepath.Rel(root, directory)
+		if err != nil {
+			return nil, err
+		}
+		imports = append(imports, modulePath+"/"+filepath.ToSlash(relative))
 	}
 	sort.Strings(imports)
 	imports = slicesCompact(imports)
@@ -1970,4 +1985,34 @@ func reportToolBudget(root string, scope generationScope, directories []string, 
 			"so they share a tool, or mark UI-only operations AppOnly.\n", len(exposed), toolBudget)
 	}
 	return nil
+}
+
+// capabilityPackages lists the directories of the resources/ and tools/ trees
+// that declare at least one operation, which are the ones holding a
+// registration to link.
+func capabilityPackages(root string, scope generationScope) ([]string, error) {
+	seen := map[string]bool{}
+	var directories []string
+	err := walkSources(root, append(append([]string(nil), scope.Resources...), scope.Tools...), func(path string, entry fs.DirEntry) error {
+		directory := filepath.Dir(path)
+		if seen[directory] || !strings.HasSuffix(entry.Name(), ".go") {
+			return nil
+		}
+		seen[directory] = true
+		purposes := directoryPurposes(root, scope, directory)
+		kind, ok := purposes.capabilityKind()
+		if !ok {
+			return nil
+		}
+		capabilities, err := pwgen.ScanCapabilities(directory, kind, purposes.capabilityPrefix)
+		if err != nil {
+			return err
+		}
+		if len(capabilities) > 0 {
+			directories = append(directories, directory)
+		}
+		return nil
+	})
+	sort.Strings(directories)
+	return directories, err
 }

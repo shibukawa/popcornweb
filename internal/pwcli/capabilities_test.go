@@ -39,6 +39,9 @@ func capabilityProject(t *testing.T, fastHTTP bool) string {
 	}
 	writeTestFile(t, filepath.Join(root, "popcornweb.toml"), project+"\n[generate]\n"+
 		"handlers = []\ntemplates = []\nqueries = []\nconfig = []\nresources = [\"resources\"]\ntools = [\"tools\"]\n")
+	// The application imports neither tree. The generated bootstrap in its
+	// main package links them, which this test checks by building main and by
+	// reading the bootstrap.
 	writeNestedTestFile(t, filepath.Join(root, "cmd", "app", "main.go"), "package main\n\nfunc main() {}\n")
 	writeNestedTestFile(t, filepath.Join(root, "resources", "users", "types.go"), `package users
 
@@ -108,7 +111,7 @@ var RetireOptions = pw.ToolOptions{Scope: "users:write"}
 
 func format(id int) string { return strconv.Itoa(id) }
 `)
-	writeTestFile(t, filepath.Join(root, "mcp_test.go"), `package capabilities_test
+	writeTestFile(t, filepath.Join(root, "cmd", "app", "mcp_test.go"), `package main
 
 import (
 	"context"
@@ -117,8 +120,6 @@ import (
 	"strings"
 	"testing"
 
-	_ "example.test/capabilities/resources/users"
-	_ "example.test/capabilities/tools/users"
 	"github.com/shibukawa/popcornweb/pwmcp"
 	"github.com/shibukawa/popcornweb/pwruntime"
 )
@@ -207,13 +208,18 @@ func TestGenerateCapabilitiesEndToEnd(t *testing.T) {
 					t.Fatalf("%s was not generated: %v\n%s", generated, err, &output)
 				}
 			}
+			bootstrap, err := os.ReadFile(filepath.Join("cmd", "app", "popcornweb_bootstrap_pw_gen.go"))
+			if err != nil || !bytes.Contains(bootstrap, []byte(`_ "example.test/capabilities/resources/users"`)) ||
+				!bytes.Contains(bootstrap, []byte(`_ "example.test/capabilities/tools/users"`)) {
+				t.Fatalf("the bootstrap does not link the trees: %v\n%s", err, bootstrap)
+			}
 			runGo(t, root, "mod", "tidy")
-			runGo(t, root, "test", "-count=1", ".")
+			runGo(t, root, "test", "-count=1", "./cmd/app")
 			if fastHTTP {
 				// tinybind writes the second build's own copy of the bindings
 				// (tinybind_fasthttp_pw_gen.go), and the registration, which
 				// names no transport, compiles against either.
-				runGo(t, root, "test", "-count=1", "-tags", "fasthttp", ".")
+				runGo(t, root, "test", "-count=1", "-tags", "fasthttp", "./cmd/app")
 			}
 		})
 	}
