@@ -100,8 +100,10 @@ rather than silently picking it up.
 | `generate.pages` | [page tree](/guides/cross-layer/discovered-routing/) roots | no |
 | `generate.dynamo` | `dynamo`-tagged Go types and `.pw.dynamo` declarations | no |
 | `generate.firestore` | `firestore`-tagged Go types and `.pw.firestore` declarations | no |
+| `generate.resources` | roots of `resources/` trees: one read operation per file, served over MCP | no |
+| `generate.tools` | roots of `tools/` trees: one changing operation per file, served over MCP | no |
 
-Every key but `pages`, `dynamo`, and `firestore` is required, and `[]` is how a project says a
+Every key but `pages`, `dynamo`, `firestore`, `resources`, and `tools` is required, and `[]` is how a project says a
 purpose generates nothing. A missing key cannot say that, which is why the empty
 list is not the same as leaving it out. The two optional keys are the ones a
 project can predate: every project scaffolded before page trees existed has
@@ -115,6 +117,15 @@ why it is a purpose of its own instead of part of `queries`. See
 `firestore` follows the same separation and is independent of `dynamo`; a
 project may use either or both. See
 [Firestore Query Format](/reference/firestore-templates/).
+
+`resources` and `tools` are the trees whose operations the
+[MCP endpoint](/reference/configuration/#server) serves. Like a page tree, an
+entry is a whole tree. A file names its operation, so `tools/users/retire.go`
+declares `func Retire(ctx context.Context, in RetireInput) (Out, error)` and
+publishes it as `users.retire`. Every other exported function in a tree is an
+error rather than a helper, because anything exported there would be one rename
+away from being offered to every agent that connects. A tree cannot share
+directories with `handlers`, `templates`, `pages`, or the other tree.
 
 The rules on the entries themselves:
 

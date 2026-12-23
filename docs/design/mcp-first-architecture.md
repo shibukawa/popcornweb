@@ -181,7 +181,8 @@ const GetURI = "users/{id}"
 func Get(ctx context.Context, in GetInput) (UserDetail, error)
 
 type GetInput struct {
-    ID int `path:"id" check:"min=1" desc:"ユーザー ID"`
+    // ユーザー ID。URI テンプレートの {id} と、名前で対応する
+    ID int `input:"id" check:"min=1"`
 }
 
 // 任意
@@ -193,6 +194,14 @@ var GetOptions = pw.ResourceOptions{
 
 - **規則は `tools/` と同じ**にする (§3.3)。ファイル名と同じ名前の exported 関数が Resource になる。ファイル名と対応しない exported 関数はエラーにする。doc コメントが説明になる。
 - **URI テンプレート**: `<関数名>URI` 定数で書く。RFC 6570 なので、一覧や検索も `users{?q,limit,cursor}` のように Resource で書ける。完全な URI は、`[auth] resource` を基点にした `https://app.example.com/_r/users/42` になる。この URL は、そのまま `GET` で JSON を返す HTTP の入口にもなる (Cookie または Bearer で認証する)。Resource の全量を JSON で取りたいスクリプトは、これを使えばよい。
+- **入力の bind は一本にする**: Resource の入力 struct は、`path` / `query` ではなく `input` タグで書く。どの入口から来ても、値は一度 JSON オブジェクトに集めてから、tinybind の `BindObject<Type>` (U1) で bind する。`default` と `check` も、そこで一回だけ働く。
+  - `resources/read`: URI をテンプレートに当てて変数を取り出す。
+  - `GET /_r/…`: パスとクエリから変数を取り出す。
+  - 対のツールの `tools/call`: `arguments` のオブジェクトをそのまま使う。
+  
+  テンプレートの変数とクエリは文字列で届く。そこで、入力スキーマの型 (`integer` / `number` / `boolean` / その配列) を見て JSON の値に直してから、オブジェクトに入れる。直せない文字列 (`id=abc`) は文字列のまま渡す。こうすると、`BindObject` が `Bind[T]` と同じエラーを返す。
+  
+  入力のフィールドに使えるのは、スカラーとスカラーの配列だけである。URI テンプレートでは、入れ子のオブジェクトを運べないからである。tinybind の `BindObject` は `path` / `query` などのフィールドを持つ型を拒むので、この制約は生成時に自然に検査される。
 - **公開されるもの**: 一つの Resource から、次の四つが出る。
   - `resources/templates/list` と `resources/read`。
   - 対の読み取りツール (§2.1)。
@@ -225,12 +234,14 @@ package users
 func Retire(ctx context.Context, in RetireInput) (pw.ToolResult[UserDetail], error)
 
 type RetireInput struct {
-    ID     int    `input:"id" check:"min=1" desc:"対象ユーザーの ID"`
-    Reason string `input:"reason" check:"required" desc:"退職理由。監査ログに残る"`
+    // 対象ユーザーの ID
+    ID int `input:"id" check:"min=1"`
+    // 退職理由。監査ログに残る
+    Reason string `input:"reason" check:"required"`
 }
 
 // 任意。書かなければ下の既定値になる。
-var RetireOptions = pw.ToolOptions{
+var RetireOptions = pw.ToolOptions{  // Invalidates は M3 で入る
     Scope:       "users:write",
     Invalidates: []string{"pages/users/id_"},
 }
@@ -244,11 +255,13 @@ var RetireOptions = pw.ToolOptions{
 - **名前**: 操作 ID は、ディレクトリとファイル名から決める (`users/retire.go` → `users.retire`)。一つのファイルに一つの操作を置く。ページの `load` と `server-action`、app 専用ツールの名前は、この ID をそのまま使う。モデルに見せる名前は束ね方 (§3.7) で決まる。2026-07-28 ではツールの名前にドットを使えるので、束ねなければ `users.retire` がそのままツールの名前になる。束ねれば `users.write` の `action: "retire"` になる。
 - **説明**: 関数の doc コメントがそのままツールの `description` になる。doc コメントのないツールは `pw check` が警告する。モデルが読む文章が Go の通常の書き方で書け、コードレビューの対象にもなる。
 - **オプション**: `<関数名>Options` という名前の `pw.ToolOptions` 変数があれば、それを読む。Go の値なので、型検査と補完が効く。`pw generate` はこれを定数として解析する。動的な値は許さない。
-  - `Scope`: 必要なスコープ。
-  - `Invalidates`: 成功時に更新するページ。ページのツリーのパスで指し、存在しないパスは生成時にエラーになる。
-  - `Idempotent` / `OpenWorld` / `Destructive`: MCP のアノテーション。読み取り専用のものは `tools/` には置かず、`resources/` に書く。
-  - `Visibility`: `pw.AppOnly` など。
-  - `Public`: 未ログインでも呼べるようにする。
+  - `Title`、`Scope`: 表示名と、必要なスコープ。
+  - `Effect`: `pw.EffectDestructive` (既定) か `pw.EffectAdditive`。MCP の `destructiveHint` になる。
+  - `Idempotent`、`ClosedWorld`: `idempotentHint` と、`openWorldHint` の否定。
+  - `AppOnly`: モデルに見せない (`_meta.ui.visibility: ["app"]`)。
+  - どのフィールドも、**ゼロ値が一番慎重な値**になるように名前を選んでいる (破壊的、冪等でない、外の世界に触れる、モデルに見える)。MCP 仕様のアノテーションの既定値と同じである。そのため、書き忘れは常に安全側に倒れる。`Destructive bool` や `OpenWorld bool` のように、ゼロ値が緩い側になる名前は使わない。
+  - 読み取り専用のものは `tools/` には置かず、`resources/` に書く。Resource の方は `pw.ResourceOptions{Title, Scope, Public}` を持つ。
+  - 予定: `Invalidates` (成功時に更新するページ。M3)、`Public` (未ログインでも呼べる。M2)。
 - **安全側の既定値**: オプションを書かないツールは、次の扱いになる。
   - ログインが必要。
   - `destructiveHint: true`。これは MCP 仕様の既定と同じで、ブラウザでは確認を挟む。
@@ -273,7 +286,7 @@ var User = pw.Resource("users/{id}", LoadUser,
 )
 
 type UserRef struct {
-    ID int `path:"id" check:"min=1"`
+    ID int `input:"id" check:"min=1"`
 }
 
 func LoadUser(ctx context.Context, in UserRef) (UserDetail, error) {
@@ -373,8 +386,8 @@ func TeamsPage(w http.ResponseWriter, r *http.Request) {
 | 段階 | 判定 (操作の `ToolOptions`) | 公開ツール名の例 | アノテーション |
 | --- | --- | --- | --- |
 | read | `resources/` の Resource の対のツール (§2.1) | `users.read` | `readOnlyHint: true` |
-| write | 書き込みあり、`Destructive: false` | `users.write` | `destructiveHint: false` |
-| destructive | 既定 (何も書かない) か `Destructive: true` | `users.danger` | `destructiveHint: true` |
+| write | `Effect: pw.EffectAdditive` | `users.write` | `destructiveHint: false` |
+| destructive | 既定 (何も書かない) か `Effect: pw.EffectDestructive` | `users.danger` | `destructiveHint: true` |
 
 ```jsonc
 // users.write の inputSchema (生成)
@@ -816,7 +829,7 @@ NLWeb (Microsoft) は、サイトの schema.org のデータを元に、自然�
   - **エラー**: `isError: true` の結果には `error.type` を付ける。
   - **既定で記録しないもの**: ツールの引数と結果 (`gen_ai.tool.call.arguments` / `result`) は、個人情報を含みうるので、既定では記録しない。dev では記録する。
   - **dev console**: 今の dev telemetry viewer で、「エージェントの呼び出し → 操作 → SQL」を一続きに見せる。
-- **説明文は型の隣に書く**: `pw.Description` と、フィールドの `desc:"..."` タグがツールの説明とスキーマの `description` になる。モデルが読む文章を、コードレビューの対象にするためである。`pw check` は、説明がないツールや `outputSchema` がないツールを警告する。
+- **説明文は型の隣に書く**: 操作の doc コメントがツールの説明になり、フィールドの doc コメントがスキーマの `description` になる。tinybind は今でもフィールドの godoc を OpenAPI の `description` にしているので、新しいタグは要らない。モデルが読む文章を、コードレビューの対象にするためである。`pw check` は、説明がないツールや `outputSchema` がないツールを警告する。
 
 ## 9. 進め方
 

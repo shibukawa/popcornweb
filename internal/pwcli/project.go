@@ -171,6 +171,12 @@ type generationScope struct {
 	// are separate purposes because a project may have either store, and a
 	// directory listed for one is not a generation source for the other.
 	Firestore []string
+	// Resources and Tools list the roots of the resources/ and tools/ trees
+	// of docs/design/mcp-first-architecture.md. Like a page tree, an entry is
+	// a whole tree: a directory's path below its root is the prefix of the
+	// operation IDs declared in it.
+	Resources []string
+	Tools     []string
 }
 
 // generatePurposes are the configuration keys of generationScope, in the order
@@ -191,6 +197,8 @@ var generatePurposes = []struct {
 	{key: "generate.pages", target: func(s *generationScope) *[]string { return &s.Pages }, optional: true},
 	{key: "generate.dynamo", target: func(s *generationScope) *[]string { return &s.Dynamo }, optional: true},
 	{key: "generate.firestore", target: func(s *generationScope) *[]string { return &s.Firestore }, optional: true},
+	{key: "generate.resources", target: func(s *generationScope) *[]string { return &s.Resources }, optional: true},
+	{key: "generate.tools", target: func(s *generationScope) *[]string { return &s.Tools }, optional: true},
 }
 
 // cborGenerateConfig declares application/cbor request and response bodies
@@ -383,7 +391,7 @@ func loadProjectConfig(root string) (projectConfig, error) {
 		"build.output",
 		"packages",
 		"generate.handlers", "generate.templates", "generate.queries", "generate.config", "generate.pages",
-		"generate.dynamo", "generate.firestore",
+		"generate.dynamo", "generate.firestore", "generate.resources", "generate.tools",
 		"generate.line_directives",
 		"generate.api.cbor.enabled", "generate.api.cbor.reject_floats", "generate.api.cbor.sorted_keys",
 		"dev.watch.includes", "dev.watch.excludes",
@@ -988,6 +996,9 @@ func generationSources(document minitoml.Document, root string) (generationScope
 	if err := checkPageRoots(scope); err != nil {
 		return generationScope{}, err
 	}
+	if err := checkCapabilityRoots(scope); err != nil {
+		return generationScope{}, err
+	}
 	return scope, nil
 }
 
@@ -1013,6 +1024,42 @@ func checkPageRoots(scope generationScope) error {
 		return err
 	}
 	return overlaps("generate.handlers", scope.Handlers)
+}
+
+// checkCapabilityRoots keeps a resources/ or tools/ tree to itself. The tree's
+// rule is that every exported function in it is published as an operation,
+// and a handler package or a page tree exports functions for other reasons,
+// so a directory that is both would publish those, or be refused for them.
+// The two trees are kept apart from each other too, because the tree is what
+// says whether an operation reads or changes.
+func checkCapabilityRoots(scope generationScope) error {
+	trees := []struct {
+		key   string
+		roots []string
+	}{{"generate.resources", scope.Resources}, {"generate.tools", scope.Tools}}
+	others := []struct {
+		key     string
+		entries []string
+	}{
+		{"generate.handlers", scope.Handlers}, {"generate.templates", scope.Templates},
+		{"generate.pages", scope.Pages}, {"generate.resources", scope.Resources}, {"generate.tools", scope.Tools},
+	}
+	for _, tree := range trees {
+		for _, root := range tree.roots {
+			for _, other := range others {
+				for _, entry := range other.entries {
+					if other.key == tree.key && entry == root {
+						continue
+					}
+					if entry == root || strings.HasPrefix(entry, root+"/") || strings.HasPrefix(root, entry+"/") {
+						return fmt.Errorf("popcornweb.toml: %s %q overlaps %s %q; a %s tree publishes every exported function in it, so it cannot share directories with another purpose",
+							tree.key, root, other.key, entry, strings.TrimPrefix(tree.key, "generate."))
+					}
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // purposeDirectories validates one purpose list.
