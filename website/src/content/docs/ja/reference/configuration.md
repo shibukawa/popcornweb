@@ -691,7 +691,7 @@ CSRF の秘密もここの鍵ではありません。登録されたセッショ
 | `revocation.mode` | *(空)* | **必須**。`off`, `token`, `subject`, `both` |
 | `revocation.on_unavailable` | `"refuse"` | 失効ストアが応答できないとき `refuse` または `admit` |
 | `revocation.max_propagation_delay` | `"0s"` | 失効結果のキャッシュ期間。ゼロならキャッシュしない |
-| `dev.trust_unverified_tokens` | `false` | `pw dev` かつ loopback 専用。staging と production では拒否 |
+| `dev.verify_tokens` | `false` | `pw dev` でもトークンを検証する。指定しなければ `pw dev` は loopback からの未検証トークンを通す |
 
 `registered` admission と `off` 以外の失効モードには、リレーショナルな auth テーブルと
 `middleware.rdb` が必要です。それ以外の admission は状態を持たずに使えます。
@@ -699,6 +699,34 @@ CSRF の秘密もここの鍵ではありません。登録されたセッショ
 このモードには、CSRF の検査に使うセッション秘密がないためです。
 [JWT-only の API サーバー](/ja/guides/backend/authentication/#jwt-only-の-api-サーバー)を
 参照してください。
+
+### `[auth.server]`
+
+MCP クライアント向けの、内蔵の OAuth 2.1 認可サーバーです。このデプロイメントのログイン手段で
+サインインした人のために、アクセストークンを発行します。そのため、ログイン手段を持つ mode が
+必要で、`jwt_only` では使えません。発行したトークンは自分の鍵で、ブラウザのセッションと並べて
+自分で検証するので、外部の発行者は関わりません。
+
+| キー | 既定値 | 意味 |
+| --- | --- | --- |
+| `enabled` | `false` | サーバーを動かす |
+| `issuer` | *(空)* | **必須**。デプロイメントのオリジン。例 `https://app.example.com` |
+| `resources` | `[]` | **必須**。トークンを発行するリソースの URI。例 MCP エンドポイントの URL |
+| `signing_key` | *(空)* | 2048 ビット以上の RSA 秘密鍵 (PEM)。`AUTH_SERVER_SIGNING_KEY` でも指定できる。開発以外では必須 |
+| `access_token_ttl` | `"10m"` | アクセストークンの有効期間。最大 1 時間 |
+| `refresh_token_ttl` | `"720h"` | リフレッシュトークンの有効期間。使うたびに回転する |
+| `scopes` | `[]` | MCP の操作が宣言するもの以外に提供するスコープ |
+| `dev.verify_tokens` | `false` | `pw dev` でもトークンを検証する。指定しなければ `pw dev` は loopback からの未検証トークンを通す |
+
+エンドポイントの場所は固定です。`/.well-known/oauth-authorization-server`、
+`/oauth/authorize`、`/oauth/token`、`/oauth/revoke`、`/oauth/jwks.json` です。
+これらは guard より前で応答するので、セッションのないクライアントもトークンのエンドポイントに
+届きます。クライアントは Client ID Metadata Document で登録します。クライアント ID は
+そのメタデータの URL で、サーバーは SSRF への対策をしたうえでそれを取得します。事前の登録は
+要りません。PKCE (S256) は必須です。リフレッシュトークンは使うたびに回転し、回転済みのものが
+もう一度来たら、その系列をアクセストークンも含めてまとめて取り消します。`/oauth/revoke` にリフレッシュトークンを渡すとその系列を、アクセストークンを渡すとそのトークンだけを `jti` で取り消します。どちらも、トークンの発行先のクライアントからでなければ効きません。ベアラーのリクエストのたびに取り消しの記録を読むので、auth のバックエンドには消費せずに読めるものが要ります。組み込みのバックエンドはすべて対応しています。開発以外では `issuer` と `resources` は
+https でなければなりません。localhost の平文 http は開発のための便宜です。MCP エンドポイントがクライアントをここへ
+案内するように、`server.mcp_authorization_servers = ["<issuer>"]` と組み合わせて使ってください。
 
 ## 設定したのに起動サマリに出ないキー
 

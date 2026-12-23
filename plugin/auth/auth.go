@@ -129,6 +129,9 @@ type runtime struct {
 	// them on a backend whose expiry is decided on read.
 	pruners    []statePruner
 	stateStore authstate.Store[oauth.Transaction]
+	// server is the built-in authorization server, or nil when auth.server
+	// is off.
+	server *authServer
 	// hint is the sealed sign-in hint cookie, nil unless the deployment turned
 	// it on. It carries no authority; see SignInHint.
 	hint         *session.Jar[SignInHint]
@@ -284,9 +287,6 @@ func Setup(ctx context.Context) (Step, error) {
 	if err := config.validate(); err != nil {
 		return nil, err
 	}
-	if err := checkDevRelaxation(config.JWT); err != nil {
-		return nil, err
-	}
 	if err := refuseLaxVerification(config, pwconfig.Development()); err != nil {
 		return nil, err
 	}
@@ -364,6 +364,11 @@ func Setup(ctx context.Context) (Step, error) {
 	}
 	if instance.stateStore, err = openState(schemaCtx, instance, config.stateNamespaceFor(), oauth.TransactionCodec{}); err != nil {
 		return nil, err
+	}
+	if config.Server.Enabled {
+		if instance.server, err = newAuthServer(schemaCtx, instance, config); err != nil {
+			return nil, err
+		}
 	}
 	if instance.hint, err = hintJar(config.Assurance.Hint, sessionConfig.Cookie); err != nil {
 		return nil, err

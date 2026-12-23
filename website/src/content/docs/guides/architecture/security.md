@@ -487,14 +487,23 @@ weakening it, which is why none of them is left to a warning.
 without `secure`, which fails everywhere, because no browser accepts that
 combination as a cross-site cookie in the first place.
 
-`auth.jwt.dev.trust_unverified_tokens` admits a hand-written bearer token with
-no signature, so a developer with `curl` needs no authorization server. It has
-four locks and needs all of them: the `pwdev` build mode, an `APP_ENV` that is
-not `stg` or `prod`, the setting itself, and a request from a loopback address
-with no opt-out. A binary built without the tag fails at startup when it merely
-sees the setting, rather than ignoring it. What it does not relax is as
-important: admission, revocation, and the parser bounds all keep running, so a
-developer exercises the real rules rather than a bypass of them.
+Under `pw dev`, a hand-written bearer token with no signature is admitted, so a
+developer with `curl` needs no authorization server. That holds for `auth.jwt`
+and for the built-in authorization server alike. It needs three things at once:
+the `pwdev` build mode that only `pw dev` uses, an `APP_ENV` that resolves to
+`dev`, and a request from a loopback address, with no opt-out. No setting opens
+it. A binary built any other way does not contain the code, so it cannot be
+turned on in a release. `dev.verify_tokens = true` turns it off under `pw dev`
+when you want to test against a real issuer. What it does not relax is as
+important: admission, revocation, and the parser bounds all keep running, and
+the built-in server still requires an audience it serves. A developer exercises
+the real rules rather than a bypass of them.
+
+Outside development, a deployment that authenticates may not loosen how it
+verifies. The `allow_loopback_http` settings of `auth.jwt`, `auth.oidc`, and
+`auth.oauth`, and a plain-http `auth.server.issuer` or `resources`, stop
+startup. Serving with no authentication at all stays allowed everywhere,
+because an open website is a legitimate thing to run.
 
 The [development identity provider](/productivity/dev-identity-provider/)
 authenticates nobody — signing in means picking a user from a list — so it

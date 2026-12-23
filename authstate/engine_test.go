@@ -84,6 +84,15 @@ func TestEngineContract(t *testing.T) {
 			if err := store.Put(ctx, "ceremony", "second", now.Add(time.Minute)); !errors.Is(err, authstate.ErrAlreadyExists) {
 				t.Fatalf("duplicate Put = %v", err)
 			}
+			// Get reads without consuming, so the Take below still finds it.
+			for range 2 {
+				if value, err := store.Get(ctx, "ceremony"); err != nil || value != "value" {
+					t.Fatalf("Get = (%q, %v)", value, err)
+				}
+			}
+			if _, err := store.Get(ctx, "absent"); !errors.Is(err, authstate.ErrNotFound) {
+				t.Fatalf("Get of an absent key = %v", err)
+			}
 			value, err := store.Take(ctx, "ceremony")
 			if err != nil || value != "value" {
 				t.Fatalf("Take = (%q, %v)", value, err)

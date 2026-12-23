@@ -137,6 +137,30 @@ func (s *Store[T]) Take(ctx context.Context, key string) (T, error) {
 	return item.value, nil
 }
 
+// Get returns a live value and leaves it in place.
+func (s *Store[T]) Get(ctx context.Context, key string) (T, error) {
+	var zero T
+	if s == nil || s.now == nil || s.entries == nil || ctx == nil {
+		return zero, authstate.ErrInvalidOptions
+	}
+	if err := ctx.Err(); err != nil {
+		return zero, err
+	}
+	if key == "" || len(key) > s.maxKeyBytes {
+		return zero, authstate.ErrInvalidKey
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	item, exists := s.entries[key]
+	if !exists {
+		return zero, authstate.ErrNotFound
+	}
+	if !item.expiresAt.After(s.now()) {
+		return zero, authstate.ErrExpired
+	}
+	return item.value, nil
+}
+
 func (s *Store[T]) removeExpired(now time.Time) {
 	for key, item := range s.entries {
 		if !item.expiresAt.After(now) {
@@ -145,4 +169,7 @@ func (s *Store[T]) removeExpired(now time.Time) {
 	}
 }
 
-var _ authstate.Store[int] = (*Store[int])(nil)
+var (
+	_ authstate.Store[int]  = (*Store[int])(nil)
+	_ authstate.Reader[int] = (*Store[int])(nil)
+)

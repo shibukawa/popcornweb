@@ -35,6 +35,7 @@ type Options struct {
 type commandClient interface {
 	SetNX(ctx context.Context, key string, value interface{}, expiration time.Duration) *goredis.BoolCmd
 	GetDel(ctx context.Context, key string) *goredis.StringCmd
+	Get(ctx context.Context, key string) *goredis.StringCmd
 }
 
 // Store persists expiring, single-use authentication state in Redis or Valkey.
@@ -129,6 +130,42 @@ func (s *Store[T]) Take(ctx context.Context, key string) (T, error) {
 		return zero, authstate.ErrInvalidKey
 	}
 	encoded, err := s.client.GetDel(ctx, s.prefix+key).Result()
+	if errors.Is(err, goredis.Nil) {
+		return zero, authstate.ErrNotFound
+	}
+	if err != nil {
+		return zero, unavailable(ctx)
+	}
+	if len(encoded) < recordHeaderBytes || len(encoded) > s.maxValueBytes || encoded[0] != recordVersion {
+		return zero, fmt.Errorf("%w: malformed record", authstate.ErrCodec)
+	}
+	expiresAtMS := int64(binary.BigEndian.Uint64([]byte(encoded[1:recordHeaderBytes])))
+	if expiresAtMS <= 0 {
+		return zero, fmt.Errorf("%w: malformed record", authstate.ErrCodec)
+	}
+	if !time.UnixMilli(expiresAtMS).After(s.now()) {
+		return zero, authstate.ErrExpired
+	}
+	value, err := s.codec.Decode([]byte(encoded[recordHeaderBytes:]))
+	if err != nil {
+		return zero, fmt.Errorf("%w: decode", authstate.ErrCodec)
+	}
+	return value, nil
+}
+
+// Get is Take without the delete: GET in place of GETDEL.
+func (s *Store[T]) Get(ctx context.Context, key string) (T, error) {
+	var zero T
+	if !s.ready() || ctx == nil {
+		return zero, authstate.ErrInvalidOptions
+	}
+	if err := ctx.Err(); err != nil {
+		return zero, err
+	}
+	if key == "" || len(key) > s.maxKeyBytes {
+		return zero, authstate.ErrInvalidKey
+	}
+	encoded, err := s.client.Get(ctx, s.prefix+key).Result()
 	if errors.Is(err, goredis.Nil) {
 		return zero, authstate.ErrNotFound
 	}

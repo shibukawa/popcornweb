@@ -22,6 +22,9 @@ func bearerRuntime(t *testing.T, issuer *testIssuer, adjust func(*Config)) *runt
 	config := validJWTConfig()
 	config.JWT.Issuer = issuer.server.URL
 	config.JWT.AllowLoopbackHTTP = true
+	// These tests exercise the real verifier, which a pw dev build would
+	// otherwise skip for their loopback requests.
+	config.JWT.Dev.VerifyTokens = true
 	if adjust != nil {
 		adjust(&config)
 	}
