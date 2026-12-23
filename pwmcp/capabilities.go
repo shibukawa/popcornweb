@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/shibukawa/popcornweb/contrib/otel"
 	"github.com/shibukawa/popcornweb/pwruntime"
 )
 
@@ -380,7 +381,11 @@ func (m *mounted) callTool(ctx context.Context, call *Call) (json.RawMessage, er
 		if !exposed.Bundled() {
 			return m.run(ctx, members[0], arguments)
 		}
-		return m.runBundled(ctx, exposed, members, arguments)
+		result, err := m.runBundled(ctx, exposed, members, arguments)
+		if err == nil && isToolError(result) {
+			markToolError(ctx, firstText(result))
+		}
+		return result, err
 	}
 	// An operation by its own name, which only a host's view uses: an
 	// app-only operation, or a member of a bundle.
@@ -438,6 +443,20 @@ func firstText(result json.RawMessage) string {
 }
 
 func (m *mounted) run(ctx context.Context, op *operation, arguments json.RawMessage) (json.RawMessage, error) {
+	setSpanAttributes(ctx, otel.String(attributeOperation, op.name))
+	result, err := m.runOperation(ctx, op, arguments)
+	if err == nil && isToolError(result) {
+		markToolError(ctx, firstText(result))
+	}
+	return result, err
+}
+
+func isToolError(result json.RawMessage) bool {
+	var r callToolResult
+	return json.Unmarshal(result, &r) == nil && r.IsError
+}
+
+func (m *mounted) runOperation(ctx context.Context, op *operation, arguments json.RawMessage) (json.RawMessage, error) {
 	if !isObject(arguments) {
 		return toolError("arguments must be an object")
 	}
@@ -573,6 +592,7 @@ func (m *mounted) readResource(ctx context.Context, call *Call) (json.RawMessage
 	if err != nil {
 		return nil, InvalidParams(err.Error())
 	}
+	setSpanAttributes(ctx, otel.String(attributeResource, resource.Name), otel.String(attributeOperation, resource.Name))
 	data, err := resource.Read(ctx, arguments)
 	if err != nil {
 		var argumentErr *pwruntime.ArgumentError
