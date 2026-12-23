@@ -82,6 +82,7 @@ func Mount(server *Server, set *pwruntime.CapabilitySet, options MountOptions) {
 	server.Route(MethodResourcesList, m.listResources)
 	server.Route(MethodResourceTemplatesList, m.listResourceTemplates)
 	server.Route(MethodResourcesRead, m.readResource)
+	m.mountSkills(server)
 	if server.capabilities.Tools == nil {
 		server.capabilities.Tools = &ToolsCapability{}
 	}
@@ -557,6 +558,9 @@ func (m *mounted) readResource(ctx context.Context, call *Call) (json.RawMessage
 	}
 	if err := call.DecodeParams(&params); err != nil {
 		return nil, err
+	}
+	if strings.HasPrefix(params.URI, pwruntime.SkillScheme) {
+		return m.readSkillFile(params.URI)
 	}
 	relative, ok := strings.CutPrefix(params.URI, m.options.ResourceBase)
 	if !ok {

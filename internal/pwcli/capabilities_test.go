@@ -38,7 +38,10 @@ func capabilityProject(t *testing.T, fastHTTP bool) string {
 		project += "fasthttp = true\n"
 	}
 	writeTestFile(t, filepath.Join(root, "popcornweb.toml"), project+"\n[generate]\n"+
-		"handlers = []\ntemplates = []\nqueries = []\nconfig = []\nresources = [\"resources\"]\ntools = [\"tools\"]\n")
+		"handlers = []\ntemplates = []\nqueries = []\nconfig = []\nresources = [\"resources\"]\ntools = [\"tools\"]\nskills = [\"skills\"]\n")
+	writeNestedTestFile(t, filepath.Join(root, "skills", "user-admin", "SKILL.md"),
+		"---\nname: user-admin\ndescription: How to look users up and retire them.\n---\n\nRead users.get first, then call users.retire.\n")
+	writeNestedTestFile(t, filepath.Join(root, "skills", "user-admin", "references", "policy.md"), "# Retirement policy\n")
 	// The application imports neither tree. The generated bootstrap in its
 	// main package links them, which this test checks by building main and by
 	// reading the bootstrap.
@@ -155,6 +158,9 @@ func TestGeneratedCapabilities(t *testing.T) {
 		{"resources/templates/list", "", "", `+"`"+`"uriTemplate":"https://app.example.com/_r/users/{id}"`+"`"+`},
 		{"resources/read", "https://app.example.com/_r/users/42", `+"`"+`"uri":"https://app.example.com/_r/users/42"`+"`"+`, `+"`"+`"text":"{\"id\":42,\"name\":\"Ann\"}"`+"`"+`},
 		{"resources/read", "https://app.example.com/_r/users/404", `+"`"+`"uri":"https://app.example.com/_r/users/404"`+"`"+`, `+"`"+`resource not found`+"`"+`},
+		{"skills/list", "", "", `+"`"+`"uri":"skill://user-admin/SKILL.md"`+"`"+`},
+		{"skills/list", "", "", `+"`"+`"uri":"skill://user-admin/references/policy.md"`+"`"+`},
+		{"resources/read", "skill://user-admin/SKILL.md", `+"`"+`"uri":"skill://user-admin/SKILL.md"`+"`"+`, `+"`"+`then call users.retire`+"`"+`},
 		{"resources/read", "https://app.example.com/_r/users/0", `+"`"+`"uri":"https://app.example.com/_r/users/0"`+"`"+`, `+"`"+`invalid arguments`+"`"+`},
 	} {
 		if got := call(t, s, c.method, c.name, c.params); !strings.Contains(got, c.want) {
@@ -210,7 +216,8 @@ func TestGenerateCapabilitiesEndToEnd(t *testing.T) {
 			}
 			bootstrap, err := os.ReadFile(filepath.Join("cmd", "app", "popcornweb_bootstrap_pw_gen.go"))
 			if err != nil || !bytes.Contains(bootstrap, []byte(`_ "example.test/capabilities/resources/users"`)) ||
-				!bytes.Contains(bootstrap, []byte(`_ "example.test/capabilities/tools/users"`)) {
+				!bytes.Contains(bootstrap, []byte(`_ "example.test/capabilities/tools/users"`)) ||
+				!bytes.Contains(bootstrap, []byte(`_ "example.test/capabilities/skills"`)) {
 				t.Fatalf("the bootstrap does not link the trees: %v\n%s", err, bootstrap)
 			}
 			runGo(t, root, "mod", "tidy")
