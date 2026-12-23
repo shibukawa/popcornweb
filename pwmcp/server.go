@@ -200,11 +200,28 @@ func (s *Server) Serve(ctx context.Context, request Request) Response {
 		return errorResponse(envelope.ID, methodNotFound(envelope.Method))
 	}
 	call := &Call{Method: envelope.Method, ID: envelope.ID, Params: envelope.Params, Meta: meta}
+	ctx, span := startSpan(ctx, call, spanTarget(call))
 	result, err := s.invoke(ctx, handler, call)
+	endSpan(span, err)
 	if err != nil {
 		return errorResponse(envelope.ID, err)
 	}
 	return resultResponse(envelope.ID, result)
+}
+
+// spanTarget is the name a request's span carries after its method: the tool
+// for tools/call. A resource read is not named by its URI, which would make
+// as many span names as there are rows. The handler records the template it
+// matched instead.
+func spanTarget(call *Call) string {
+	if call.Method != MethodToolsCall {
+		return ""
+	}
+	var params struct {
+		Name string `json:"name"`
+	}
+	_ = json.Unmarshal(call.Params, &params)
+	return params.Name
 }
 
 // invoke runs a handler and turns its failure into an *Error. A panic is
