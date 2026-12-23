@@ -229,33 +229,38 @@ func (j JWTConfig) validateBounds() error {
 }
 
 func (j JWTConfig) validateAdmission() error {
+	return validateAdmissionRule("auth.jwt", j.admissionRule())
+}
+
+// validateAdmissionRule checks an admission rule configured under prefix.
+func validateAdmissionRule(prefix string, j admissionRule) error {
 	if j.Admission == "" {
-		return fmt.Errorf("auth.jwt.admission must be set to %q, %q, %q, or %q; there is no default, because the permissive answer would be the silent one",
-			AdmissionAuthenticated, AdmissionClaim, AdmissionRegistered, AdmissionExisting)
+		return fmt.Errorf("%s.admission must be set to %q, %q, %q, or %q; there is no default, because the permissive answer would be the silent one",
+			prefix, AdmissionAuthenticated, AdmissionClaim, AdmissionRegistered, AdmissionExisting)
 	}
-	if err := validateChoice("auth.jwt.admission", j.Admission,
+	if err := validateChoice(prefix+".admission", j.Admission,
 		AdmissionAuthenticated, AdmissionClaim, AdmissionRegistered, AdmissionExisting); err != nil {
 		return err
 	}
 	switch j.Admission {
 	case AdmissionClaim:
 		if j.Claim.Path == "" || len(j.Claim.Values) == 0 {
-			return fmt.Errorf("auth.jwt.admission %q requires auth.jwt.claim.path and auth.jwt.claim.values", AdmissionClaim)
+			return fmt.Errorf("%s.admission %q requires %s.claim.path and %s.claim.values", prefix, AdmissionClaim, prefix, prefix)
 		}
 		if !strings.HasPrefix(j.Claim.Path, "/") {
-			return errors.New("auth.jwt.claim.path must be a JSON Pointer starting with /")
+			return fmt.Errorf("%s.claim.path must be a JSON Pointer starting with /", prefix)
 		}
-		if err := validateChoice("auth.jwt.claim.match", j.Claim.Match, MatchAny, MatchAll); err != nil {
+		if err := validateChoice(prefix+".claim.match", j.Claim.Match, MatchAny, MatchAll); err != nil {
 			return err
 		}
 	case AdmissionExisting:
 		if j.AutoProvision {
-			return fmt.Errorf("auth.jwt.admission %q forbids auth.jwt.auto_provision", AdmissionExisting)
+			return fmt.Errorf("%s.admission %q forbids %s.auto_provision", prefix, AdmissionExisting, prefix)
 		}
 	}
 	for _, claim := range j.RegisteredClaims {
 		if !validClaimName(claim) {
-			return fmt.Errorf("auth.jwt.registered_claims entry %q is not a valid claim name", claim)
+			return fmt.Errorf("%s.registered_claims entry %q is not a valid claim name", prefix, claim)
 		}
 	}
 	return nil

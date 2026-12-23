@@ -51,6 +51,9 @@ func refuseLaxVerification(config Config, development bool) error {
 		if err := check("auth.server.issuer", config.Server.Issuer); err != nil {
 			return err
 		}
+		if err := check("auth.server.id_jag.issuer", config.Server.IDJAG.Issuer); err != nil {
+			return err
+		}
 		for _, resource := range config.Server.Resources {
 			if err := check("auth.server.resources", resource); err != nil {
 				return err

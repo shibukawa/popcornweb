@@ -167,14 +167,15 @@ func (f *serverFixture) exchange(code string) (int, map[string]any) {
 
 func TestMetadataNamesTheEndpointsAndTheRules(t *testing.T) {
 	f := newServerFixture(t)
-	f.server.metadata, _ = authServerMetadata(asIssuer, []string{"users:read"})
+	f.server.metadata, _ = authServerMetadata(asIssuer, []string{"users:read"}, false)
 	var document map[string]any
 	_ = json.Unmarshal(f.server.metadata, &document)
 	for key, want := range map[string]string{
 		"issuer": asIssuer, "authorization_endpoint": asIssuer + "/oauth/authorize", "token_endpoint": asIssuer + "/oauth/token",
 		"jwks_uri": asIssuer + "/oauth/jwks.json", "code_challenge_methods_supported": "[S256]",
 		"client_id_metadata_document_supported": "true", "authorization_response_iss_parameter_supported": "true",
-		"token_endpoint_auth_methods_supported": "[none]", "scopes_supported": "[users:read]",
+		"token_endpoint_auth_methods_supported": "[none private_key_jwt]", "scopes_supported": "[users:read]",
+		"grant_types_supported": "[authorization_code refresh_token]",
 	} {
 		if got := fmt.Sprint(document[key]); got != want {
 			t.Errorf("%s = %s, want %s", key, got, want)

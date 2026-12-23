@@ -58,6 +58,16 @@ func registerConfigDefinition0() {
 			"auth.server.refresh_token_ttl",
 			"auth.server.scopes",
 			"auth.server.requests_per_minute",
+			"auth.server.id_jag.issuer",
+			"auth.server.id_jag.tenant",
+			"auth.server.id_jag.discovery",
+			"auth.server.id_jag.admission",
+			"auth.server.id_jag.auto_provision",
+			"auth.server.id_jag.claim.path",
+			"auth.server.id_jag.claim.values",
+			"auth.server.id_jag.claim.match",
+			"auth.server.id_jag.registered_claims",
+			"auth.server.id_jag.max_lifetime",
 			"auth.server.dev.verify_tokens",
 			"auth.oidc.issuer",
 			"auth.oidc.client_id",
@@ -145,6 +155,10 @@ func registerConfigDefinition0() {
 			"auth.server.access_token_ttl":          "10m",
 			"auth.server.refresh_token_ttl":         "720h",
 			"auth.server.requests_per_minute":       "60",
+			"auth.server.id_jag.discovery":          "oauth",
+			"auth.server.id_jag.auto_provision":     "false",
+			"auth.server.id_jag.claim.match":        "any",
+			"auth.server.id_jag.max_lifetime":       "5m",
 			"auth.server.dev.verify_tokens":         "false",
 			"auth.oidc.identity_claim":              "sub",
 			"auth.oidc.admission":                   "authenticated",
@@ -211,6 +225,16 @@ func registerConfigDefinition0() {
 			"auth.server.refresh_token_ttl":             {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.scopes":                        {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.requests_per_minute":           {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
+			"auth.server.id_jag.issuer":                 {{Key: "auth.enabled"}},
+			"auth.server.id_jag.tenant":                 {{Key: "auth.enabled"}},
+			"auth.server.id_jag.discovery":              {{Key: "auth.enabled"}},
+			"auth.server.id_jag.admission":              {{Key: "auth.enabled"}},
+			"auth.server.id_jag.auto_provision":         {{Key: "auth.enabled"}},
+			"auth.server.id_jag.claim.path":             {{Key: "auth.enabled"}},
+			"auth.server.id_jag.claim.values":           {{Key: "auth.enabled"}},
+			"auth.server.id_jag.claim.match":            {{Key: "auth.enabled"}},
+			"auth.server.id_jag.registered_claims":      {{Key: "auth.enabled"}},
+			"auth.server.id_jag.max_lifetime":           {{Key: "auth.enabled"}},
 			"auth.server.dev.verify_tokens":             {{Key: "auth.enabled"}},
 			"auth.oidc.issuer":                          {{Key: "auth.mode", Op: "=", Values: []string{"oidc_only", "oidc_passkey"}}},
 			"auth.oidc.client_id":                       {{Key: "auth.mode", Op: "=", Values: []string{"oidc_only", "oidc_passkey"}}},
@@ -327,6 +351,16 @@ func registerConfigDefinition0() {
 			{Prefix: "auth", Key: "server.refresh_token_ttl", Help: "refresh token lifetime; each use rotates it"},
 			{Prefix: "auth", Key: "server.scopes", Help: "scopes a client may request beyond those the MCP operations declare", Kind: cliparser.KindArray},
 			{Prefix: "auth", Key: "server.requests_per_minute", Help: "requests one address may make to the authorize, token and revoke endpoints in a minute"},
+			{Prefix: "auth", Key: "server.id_jag.issuer", Help: "issuer identifier of the IdP whose ID-JAGs are accepted; empty accepts none"},
+			{Prefix: "auth", Key: "server.id_jag.tenant", Help: "tenant claim the assertion must carry; set it for a multi-tenant IdP"},
+			{Prefix: "auth", Key: "server.id_jag.discovery", Help: "where the IdP's keys are found: oauth (RFC 8414) or oidc", Enum: []string{"oidc", "oauth"}},
+			{Prefix: "auth", Key: "server.id_jag.admission", Help: "authenticated, claim, registered, or existing; required with an issuer"},
+			{Prefix: "auth", Key: "server.id_jag.auto_provision", Help: "permit an unknown person to create an account", Kind: cliparser.KindBool},
+			{Prefix: "auth", Key: "server.id_jag.claim.path", Help: "JSON Pointer into verified claims"},
+			{Prefix: "auth", Key: "server.id_jag.claim.values", Kind: cliparser.KindArray},
+			{Prefix: "auth", Key: "server.id_jag.claim.match", Help: "any or all"},
+			{Prefix: "auth", Key: "server.id_jag.registered_claims", Help: "claims compared against the allowlist; defaults to sub", Kind: cliparser.KindArray},
+			{Prefix: "auth", Key: "server.id_jag.max_lifetime", Help: "longest exp-minus-iat accepted on an assertion"},
 			{Prefix: "auth", Key: "server.dev.verify_tokens", Help: "under pw dev, verify bearer tokens as production does", Kind: cliparser.KindBool},
 			{Prefix: "auth", Key: "oidc.issuer", Env: "AUTH_OIDC_ISSUER"},
 			{Prefix: "auth", Key: "oidc.client_id", Env: "AUTH_OIDC_CLIENT_ID"},
@@ -431,6 +465,16 @@ func registerConfigDefinition0() {
 			{Key: "server.refresh_token_ttl", Kind: configbind.ScaffoldDuration, Default: "720h", Help: "refresh token lifetime; each use rotates it"},
 			{Key: "server.scopes", Kind: configbind.ScaffoldStringSlice, Help: "scopes a client may request beyond those the MCP operations declare"},
 			{Key: "server.requests_per_minute", Kind: configbind.ScaffoldInt, Default: "60", Help: "requests one address may make to the authorize, token and revoke endpoints in a minute"},
+			{Key: "server.id_jag.issuer", Kind: configbind.ScaffoldString, Help: "issuer identifier of the IdP whose ID-JAGs are accepted; empty accepts none"},
+			{Key: "server.id_jag.tenant", Kind: configbind.ScaffoldString, Help: "tenant claim the assertion must carry; set it for a multi-tenant IdP"},
+			{Key: "server.id_jag.discovery", Kind: configbind.ScaffoldString, Default: "oauth", Help: "where the IdP's keys are found: oauth (RFC 8414) or oidc", Enum: []string{"oidc", "oauth"}},
+			{Key: "server.id_jag.admission", Kind: configbind.ScaffoldString, Help: "authenticated, claim, registered, or existing; required with an issuer"},
+			{Key: "server.id_jag.auto_provision", Kind: configbind.ScaffoldBool, Default: "false", Help: "permit an unknown person to create an account"},
+			{Key: "server.id_jag.claim.path", Kind: configbind.ScaffoldString, Help: "JSON Pointer into verified claims"},
+			{Key: "server.id_jag.claim.values", Kind: configbind.ScaffoldStringSlice},
+			{Key: "server.id_jag.claim.match", Kind: configbind.ScaffoldString, Default: "any", Help: "any or all"},
+			{Key: "server.id_jag.registered_claims", Kind: configbind.ScaffoldStringSlice, Help: "claims compared against the allowlist; defaults to sub"},
+			{Key: "server.id_jag.max_lifetime", Kind: configbind.ScaffoldDuration, Default: "5m", Help: "longest exp-minus-iat accepted on an assertion"},
 			{Key: "server.dev.verify_tokens", Kind: configbind.ScaffoldBool, Default: "false", Help: "under pw dev, verify bearer tokens as production does"},
 			{Key: "oidc.issuer", Kind: configbind.ScaffoldString, Env: "AUTH_OIDC_ISSUER"},
 			{Key: "oidc.client_id", Kind: configbind.ScaffoldString, Env: "AUTH_OIDC_CLIENT_ID"},
@@ -749,6 +793,57 @@ func applyConfigDefinition0(dst any, o *configbind.Overlay) error {
 		p.Server.RequestsPerMinute = int(n)
 	} else {
 		p.Server.RequestsPerMinute = 60
+	}
+	if v, ok := o.GetString("auth.server.id_jag.issuer"); ok {
+		p.Server.IDJAG.Issuer = v
+	}
+	if v, ok := o.GetString("auth.server.id_jag.tenant"); ok {
+		p.Server.IDJAG.Tenant = v
+	}
+	if v, ok := o.GetString("auth.server.id_jag.discovery"); ok {
+		switch v {
+		case "oidc", "oauth":
+		default:
+			return fmt.Errorf("configbind: auth.server.id_jag.discovery: %q must be one of: oidc, oauth", v)
+		}
+		p.Server.IDJAG.Discovery = v
+	} else {
+		p.Server.IDJAG.Discovery = "oauth"
+	}
+	if v, ok := o.GetString("auth.server.id_jag.admission"); ok {
+		p.Server.IDJAG.Admission = v
+	}
+	if v, ok := o.GetString("auth.server.id_jag.auto_provision"); ok {
+		bb, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("configbind: auth.server.id_jag.auto_provision: %w", err)
+		}
+		p.Server.IDJAG.AutoProvision = bb
+	} else {
+		p.Server.IDJAG.AutoProvision = false
+	}
+	if v, ok := o.GetString("auth.server.id_jag.claim.path"); ok {
+		p.Server.IDJAG.Claim.Path = v
+	}
+	if v, ok := o.GetMulti("auth.server.id_jag.claim.values"); ok {
+		p.Server.IDJAG.Claim.Values = v
+	}
+	if v, ok := o.GetString("auth.server.id_jag.claim.match"); ok {
+		p.Server.IDJAG.Claim.Match = v
+	} else {
+		p.Server.IDJAG.Claim.Match = "any"
+	}
+	if v, ok := o.GetMulti("auth.server.id_jag.registered_claims"); ok {
+		p.Server.IDJAG.RegisteredClaims = v
+	}
+	if v, ok := o.GetString("auth.server.id_jag.max_lifetime"); ok {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return fmt.Errorf("configbind: auth.server.id_jag.max_lifetime: %w", err)
+		}
+		p.Server.IDJAG.MaxLifetime = d
+	} else {
+		p.Server.IDJAG.MaxLifetime = 300000000000 // 5m0s
 	}
 	if v, ok := o.GetString("auth.server.dev.verify_tokens"); ok {
 		bb, err := strconv.ParseBool(v)
