@@ -729,6 +729,34 @@ stateless. `protection.unauthenticated` must be `unauthorized`, and
 `security.csrf.enabled` must be false because this mode has no session secret.
 See [JWT-only API servers](/guides/backend/authentication/#jwt-only-api-servers).
 
+### `[auth.server]`
+
+The built-in OAuth 2.1 authorization server, for MCP clients. It issues
+access tokens for the people who sign in with this deployment's login methods,
+so it needs a mode that has one, which `jwt_only` does not. It verifies the
+tokens it issued itself, with its own key, beside the browser sessions, so no
+external issuer is involved.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `enabled` | `false` | run the server |
+| `issuer` | *(empty)* | **required**: the deployment's origin, e.g. `https://app.example.com` |
+| `resources` | `[]` | **required**: resource URIs tokens are issued for, e.g. the MCP endpoint's URL |
+| `signing_key` | *(empty)* | PEM RSA private key, at least 2048 bits; also `AUTH_SERVER_SIGNING_KEY`. Required outside development |
+| `access_token_ttl` | `"10m"` | access token lifetime; at most 1 hour |
+| `refresh_token_ttl` | `"720h"` | refresh token lifetime; each use rotates it |
+| `scopes` | `[]` | scopes offered beyond those the MCP operations declare |
+
+The endpoints are fixed. They are `/.well-known/oauth-authorization-server`,
+`/oauth/authorize`, `/oauth/token`, `/oauth/revoke`, and `/oauth/jwks.json`.
+They are answered before the guard, so a client with no session reaches the
+token endpoint. Clients register through Client ID Metadata Documents:
+a client's ID is the URL of its metadata, which the server fetches with
+SSRF protections, and nothing is registered ahead of time. PKCE with S256 is
+required. A refresh token is rotated on every use, and presenting a rotated
+one again revokes the whole chain. Pair it with `server.mcp_authorization_servers =
+["<issuer>"]`, so the MCP endpoint points clients here.
+
 ## A key you set that the startup summary does not show
 
 Many keys above answer to a parent switch. `server.api_doc_path` depends on

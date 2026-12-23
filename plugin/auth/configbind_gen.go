@@ -49,6 +49,13 @@ func registerConfigDefinition0() {
 			"auth.bootstrap.issue_ttl",
 			"auth.bootstrap.enrollment_ttl",
 			"auth.bootstrap.max_attempts",
+			"auth.server.enabled",
+			"auth.server.issuer",
+			"auth.server.resources",
+			"auth.server.signing_key",
+			"auth.server.access_token_ttl",
+			"auth.server.refresh_token_ttl",
+			"auth.server.scopes",
 			"auth.oidc.issuer",
 			"auth.oidc.client_id",
 			"auth.oidc.client_secret",
@@ -131,6 +138,9 @@ func registerConfigDefinition0() {
 			"auth.bootstrap.issue_ttl":              "24h",
 			"auth.bootstrap.enrollment_ttl":         "10m",
 			"auth.bootstrap.max_attempts":           "5",
+			"auth.server.enabled":                   "false",
+			"auth.server.access_token_ttl":          "10m",
+			"auth.server.refresh_token_ttl":         "720h",
 			"auth.oidc.identity_claim":              "sub",
 			"auth.oidc.admission":                   "authenticated",
 			"auth.oidc.auto_provision":              "true",
@@ -187,6 +197,13 @@ func registerConfigDefinition0() {
 			"auth.bootstrap.issue_ttl":                  {{Key: "auth.enabled"}},
 			"auth.bootstrap.enrollment_ttl":             {{Key: "auth.enabled"}},
 			"auth.bootstrap.max_attempts":               {{Key: "auth.enabled"}},
+			"auth.server.enabled":                       {{Key: "auth.enabled"}},
+			"auth.server.issuer":                        {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
+			"auth.server.resources":                     {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
+			"auth.server.signing_key":                   {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
+			"auth.server.access_token_ttl":              {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
+			"auth.server.refresh_token_ttl":             {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
+			"auth.server.scopes":                        {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.oidc.issuer":                          {{Key: "auth.mode", Op: "=", Values: []string{"oidc_only", "oidc_passkey"}}},
 			"auth.oidc.client_id":                       {{Key: "auth.mode", Op: "=", Values: []string{"oidc_only", "oidc_passkey"}}},
 			"auth.oidc.client_secret":                   {{Key: "auth.mode", Op: "=", Values: []string{"oidc_only", "oidc_passkey"}}},
@@ -254,6 +271,7 @@ func registerConfigDefinition0() {
 			"auth.bootstrap.issue_ttl":             "show",
 			"auth.bootstrap.enrollment_ttl":        "show",
 			"auth.bootstrap.max_attempts":          "show",
+			"auth.server.signing_key":              "mask",
 			"auth.oidc.client_secret":              "mask",
 			"auth.oauth.client_secret":             "mask",
 		},
@@ -291,6 +309,13 @@ func registerConfigDefinition0() {
 			{Prefix: "auth", Key: "bootstrap.issue_ttl", Help: "how long an issued secret stays redeemable"},
 			{Prefix: "auth", Key: "bootstrap.enrollment_ttl", Help: "how long an enrollment stays open after a redemption"},
 			{Prefix: "auth", Key: "bootstrap.max_attempts", Help: "redemption attempts before the credential is spent"},
+			{Prefix: "auth", Key: "server.enabled", Help: "run the built-in OAuth authorization server for MCP clients", Kind: cliparser.KindBool},
+			{Prefix: "auth", Key: "server.issuer", Help: "issuer identifier: the deployment's origin, e.g. https://app.example.com"},
+			{Prefix: "auth", Key: "server.resources", Help: "resource URIs tokens may be issued for, e.g. https://app.example.com/mcp", Kind: cliparser.KindArray},
+			{Prefix: "auth", Key: "server.signing_key", Env: "AUTH_SERVER_SIGNING_KEY", Help: "PEM RSA private key that signs access tokens"},
+			{Prefix: "auth", Key: "server.access_token_ttl", Help: "access token lifetime"},
+			{Prefix: "auth", Key: "server.refresh_token_ttl", Help: "refresh token lifetime; each use rotates it"},
+			{Prefix: "auth", Key: "server.scopes", Help: "scopes a client may request beyond those the MCP operations declare", Kind: cliparser.KindArray},
 			{Prefix: "auth", Key: "oidc.issuer", Env: "AUTH_OIDC_ISSUER"},
 			{Prefix: "auth", Key: "oidc.client_id", Env: "AUTH_OIDC_CLIENT_ID"},
 			{Prefix: "auth", Key: "oidc.client_secret", Env: "AUTH_OIDC_CLIENT_SECRET"},
@@ -385,6 +410,13 @@ func registerConfigDefinition0() {
 			{Key: "bootstrap.issue_ttl", Kind: configbind.ScaffoldDuration, Default: "24h", Help: "how long an issued secret stays redeemable"},
 			{Key: "bootstrap.enrollment_ttl", Kind: configbind.ScaffoldDuration, Default: "10m", Help: "how long an enrollment stays open after a redemption"},
 			{Key: "bootstrap.max_attempts", Kind: configbind.ScaffoldInt, Default: "5", Help: "redemption attempts before the credential is spent"},
+			{Key: "server.enabled", Kind: configbind.ScaffoldBool, Default: "false", Help: "run the built-in OAuth authorization server for MCP clients"},
+			{Key: "server.issuer", Kind: configbind.ScaffoldString, Help: "issuer identifier: the deployment's origin, e.g. https://app.example.com"},
+			{Key: "server.resources", Kind: configbind.ScaffoldStringSlice, Help: "resource URIs tokens may be issued for, e.g. https://app.example.com/mcp"},
+			{Key: "server.signing_key", Kind: configbind.ScaffoldString, Env: "AUTH_SERVER_SIGNING_KEY", Help: "PEM RSA private key that signs access tokens"},
+			{Key: "server.access_token_ttl", Kind: configbind.ScaffoldDuration, Default: "10m", Help: "access token lifetime"},
+			{Key: "server.refresh_token_ttl", Kind: configbind.ScaffoldDuration, Default: "720h", Help: "refresh token lifetime; each use rotates it"},
+			{Key: "server.scopes", Kind: configbind.ScaffoldStringSlice, Help: "scopes a client may request beyond those the MCP operations declare"},
 			{Key: "oidc.issuer", Kind: configbind.ScaffoldString, Env: "AUTH_OIDC_ISSUER"},
 			{Key: "oidc.client_id", Kind: configbind.ScaffoldString, Env: "AUTH_OIDC_CLIENT_ID"},
 			{Key: "oidc.client_secret", Kind: configbind.ScaffoldString, Env: "AUTH_OIDC_CLIENT_SECRET"},
@@ -651,6 +683,45 @@ func applyConfigDefinition0(dst any, o *configbind.Overlay) error {
 		p.Bootstrap.MaxAttempts = int(n)
 	} else {
 		p.Bootstrap.MaxAttempts = 5
+	}
+	if v, ok := o.GetString("auth.server.enabled"); ok {
+		bb, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("configbind: auth.server.enabled: %w", err)
+		}
+		p.Server.Enabled = bb
+	} else {
+		p.Server.Enabled = false
+	}
+	if v, ok := o.GetString("auth.server.issuer"); ok {
+		p.Server.Issuer = v
+	}
+	if v, ok := o.GetMulti("auth.server.resources"); ok {
+		p.Server.Resources = v
+	}
+	if v, ok := o.GetString("auth.server.signing_key"); ok {
+		p.Server.SigningKey = v
+	}
+	if v, ok := o.GetString("auth.server.access_token_ttl"); ok {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return fmt.Errorf("configbind: auth.server.access_token_ttl: %w", err)
+		}
+		p.Server.AccessTokenTTL = d
+	} else {
+		p.Server.AccessTokenTTL = 600000000000 // 10m0s
+	}
+	if v, ok := o.GetString("auth.server.refresh_token_ttl"); ok {
+		d, err := time.ParseDuration(v)
+		if err != nil {
+			return fmt.Errorf("configbind: auth.server.refresh_token_ttl: %w", err)
+		}
+		p.Server.RefreshTokenTTL = d
+	} else {
+		p.Server.RefreshTokenTTL = 2592000000000000 // 720h0m0s
+	}
+	if v, ok := o.GetMulti("auth.server.scopes"); ok {
+		p.Server.Scopes = v
 	}
 	if v, ok := o.GetString("auth.oidc.issuer"); ok {
 		p.OIDC.Issuer = v
