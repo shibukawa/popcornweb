@@ -43,6 +43,7 @@ type authServer struct {
 	// derived from the first resource, which is the MCP endpoint.
 	resourceMetadata string
 	loginPath        string
+	limit            *serverLimiter
 	now              func() time.Time
 }
 
@@ -114,11 +115,13 @@ func newAuthServer(ctx context.Context, rt *runtime, config Config) (*authServer
 	s := &authServer{
 		config: server, issuer: issuer, signer: signer, store: store, revoked: revoked,
 		clients:   newClientResolver(pwconfig.Development()),
+		limit:     newServerLimiter(server.RequestsPerMinute),
 		scopes:    map[string]bool{},
 		resources: map[string]bool{},
 		loginPath: config.LoginPath,
 		now:       time.Now,
 	}
+	s.clients.admitFetch = s.limit.admitFetch
 	for _, resource := range server.Resources {
 		s.resources[strings.TrimSuffix(resource, "/")] = true
 	}
@@ -186,12 +189,18 @@ func (s *authServer) handles(rt *runtime, x Exchange, path string) bool {
 		s.writePublicJSON(x, s.metadata)
 	case jwksPath:
 		s.writePublicJSON(x, s.signer.jwks)
-	case authorizePath:
-		s.handleAuthorize(rt, x)
-	case tokenPath:
-		s.handleToken(rt, x)
-	case revokePath:
-		s.handleRevoke(x)
+	case authorizePath, tokenPath, revokePath:
+		if s.limit != nil && !s.limit.admit(x) {
+			return true
+		}
+		switch path {
+		case authorizePath:
+			s.handleAuthorize(rt, x)
+		case tokenPath:
+			s.handleToken(rt, x)
+		default:
+			s.handleRevoke(x)
+		}
 	default:
 		return false
 	}

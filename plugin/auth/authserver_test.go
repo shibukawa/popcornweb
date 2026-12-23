@@ -475,7 +475,7 @@ func TestRedirectURIRules(t *testing.T) {
 
 func TestAuthServerConfigValidation(t *testing.T) {
 	valid := AuthServerConfig{Enabled: true, Issuer: asIssuer, Resources: []string{asResource},
-		AccessTokenTTL: 10 * time.Minute, RefreshTokenTTL: time.Hour}
+		AccessTokenTTL: 10 * time.Minute, RefreshTokenTTL: time.Hour, RequestsPerMinute: 60}
 	if err := valid.validate(ModeOIDCOnly); err != nil {
 		t.Fatalf("a valid configuration: %v", err)
 	}

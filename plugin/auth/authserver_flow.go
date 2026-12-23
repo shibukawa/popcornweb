@@ -2,9 +2,11 @@ package auth
 
 import (
 	"encoding/json"
+	"errors"
 	"html"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/shibukawa/popcornweb/pwruntime"
@@ -38,6 +40,11 @@ func (s *authServer) handleAuthorize(rt *runtime, x Exchange) {
 func (s *authServer) authorizeRequest(rt *runtime, x Exchange) {
 	clientID, redirectURI := x.Query("client_id"), x.Query("redirect_uri")
 	client, err := s.clients.resolve(x.Context(), clientID)
+	if errors.Is(err, errClientFetchLimited) {
+		x.SetHeader("Retry-After", strconv.Itoa(int(serverLimitWindow.Seconds())))
+		s.writeErrorPage(x, 503, "Too many applications are being identified right now", "Try again in a minute.")
+		return
+	}
 	if err != nil {
 		s.writeErrorPage(x, 400, "This application could not be identified", err.Error())
 		return

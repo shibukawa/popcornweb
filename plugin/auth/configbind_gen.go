@@ -57,6 +57,7 @@ func registerConfigDefinition0() {
 			"auth.server.access_token_ttl",
 			"auth.server.refresh_token_ttl",
 			"auth.server.scopes",
+			"auth.server.requests_per_minute",
 			"auth.server.dev.verify_tokens",
 			"auth.oidc.issuer",
 			"auth.oidc.client_id",
@@ -143,6 +144,7 @@ func registerConfigDefinition0() {
 			"auth.server.enabled":                   "false",
 			"auth.server.access_token_ttl":          "10m",
 			"auth.server.refresh_token_ttl":         "720h",
+			"auth.server.requests_per_minute":       "60",
 			"auth.server.dev.verify_tokens":         "false",
 			"auth.oidc.identity_claim":              "sub",
 			"auth.oidc.admission":                   "authenticated",
@@ -208,6 +210,7 @@ func registerConfigDefinition0() {
 			"auth.server.access_token_ttl":              {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.refresh_token_ttl":             {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.scopes":                        {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
+			"auth.server.requests_per_minute":           {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.dev.verify_tokens":             {{Key: "auth.enabled"}},
 			"auth.oidc.issuer":                          {{Key: "auth.mode", Op: "=", Values: []string{"oidc_only", "oidc_passkey"}}},
 			"auth.oidc.client_id":                       {{Key: "auth.mode", Op: "=", Values: []string{"oidc_only", "oidc_passkey"}}},
@@ -323,6 +326,7 @@ func registerConfigDefinition0() {
 			{Prefix: "auth", Key: "server.access_token_ttl", Help: "access token lifetime"},
 			{Prefix: "auth", Key: "server.refresh_token_ttl", Help: "refresh token lifetime; each use rotates it"},
 			{Prefix: "auth", Key: "server.scopes", Help: "scopes a client may request beyond those the MCP operations declare", Kind: cliparser.KindArray},
+			{Prefix: "auth", Key: "server.requests_per_minute", Help: "requests one address may make to the authorize, token and revoke endpoints in a minute"},
 			{Prefix: "auth", Key: "server.dev.verify_tokens", Help: "under pw dev, verify bearer tokens as production does", Kind: cliparser.KindBool},
 			{Prefix: "auth", Key: "oidc.issuer", Env: "AUTH_OIDC_ISSUER"},
 			{Prefix: "auth", Key: "oidc.client_id", Env: "AUTH_OIDC_CLIENT_ID"},
@@ -426,6 +430,7 @@ func registerConfigDefinition0() {
 			{Key: "server.access_token_ttl", Kind: configbind.ScaffoldDuration, Default: "10m", Help: "access token lifetime"},
 			{Key: "server.refresh_token_ttl", Kind: configbind.ScaffoldDuration, Default: "720h", Help: "refresh token lifetime; each use rotates it"},
 			{Key: "server.scopes", Kind: configbind.ScaffoldStringSlice, Help: "scopes a client may request beyond those the MCP operations declare"},
+			{Key: "server.requests_per_minute", Kind: configbind.ScaffoldInt, Default: "60", Help: "requests one address may make to the authorize, token and revoke endpoints in a minute"},
 			{Key: "server.dev.verify_tokens", Kind: configbind.ScaffoldBool, Default: "false", Help: "under pw dev, verify bearer tokens as production does"},
 			{Key: "oidc.issuer", Kind: configbind.ScaffoldString, Env: "AUTH_OIDC_ISSUER"},
 			{Key: "oidc.client_id", Kind: configbind.ScaffoldString, Env: "AUTH_OIDC_CLIENT_ID"},
@@ -735,6 +740,15 @@ func applyConfigDefinition0(dst any, o *configbind.Overlay) error {
 	}
 	if v, ok := o.GetMulti("auth.server.scopes"); ok {
 		p.Server.Scopes = v
+	}
+	if v, ok := o.GetString("auth.server.requests_per_minute"); ok {
+		n, err := strconv.ParseInt(v, 10, 0)
+		if err != nil {
+			return fmt.Errorf("configbind: auth.server.requests_per_minute: %w", err)
+		}
+		p.Server.RequestsPerMinute = int(n)
+	} else {
+		p.Server.RequestsPerMinute = 60
 	}
 	if v, ok := o.GetString("auth.server.dev.verify_tokens"); ok {
 		bb, err := strconv.ParseBool(v)
