@@ -104,6 +104,7 @@ environment variable.
 | `mcp` | *(empty)* | Model Context Protocol endpoint path, e.g. `/mcp` |
 | `mcp_origin` | *(empty)* | absolute origin this deployment is reached at, e.g. `https://app.example.com`; required with `mcp` |
 | `mcp_bundle` | `"tier"` | how operations become model-facing tools: `tier` or `none` |
+| `mcp_authorization_servers` | `[]` | issuers of the endpoint's access tokens; naming any requires authentication |
 | `public.enabled` | `true` | serve the embedded static assets |
 | `public.mount` | `"/public"` | where they are mounted |
 | `public.read_local` | `false` | read from disk instead of the embedded tree |
@@ -155,6 +156,18 @@ A tier with a single operation keeps that operation's own name. Destructive
 operations are never bundled with safer ones, because a host decides per tool
 whether to ask a person first. `none` offers every operation as its own tool,
 which suits a server small enough that the list is short anyway.
+
+`mcp_authorization_servers` makes the endpoint an OAuth protected resource, as
+the MCP authorization spec describes. A call with no authentication gets a 401
+whose `WWW-Authenticate` points at the endpoint's RFC 9728 metadata, served at
+`/.well-known/oauth-protected-resource/mcp` above any guard, with every scope
+the operations declare. A client can therefore find where to sign in, and ask
+for everything at once. An operation the caller holds no scope for gets a 403
+`insufficient_scope` that names the scope. Tokens are verified by
+[`[auth.jwt]`](#authjwt), whose audience must list the endpoint's URL, for
+example `https://app.example.com/mcp`. The endpoint checks that audience
+itself as well, so a token issued for another service is refused even if that
+setting is wrong.
 
 ## `[middleware]`
 

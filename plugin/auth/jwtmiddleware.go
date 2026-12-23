@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -34,6 +35,8 @@ func (rt *runtime) serveBearer(x Exchange, next func()) {
 		Subject:         identity.AccountID,
 		Method:          MethodBearer,
 		Principal:       identity,
+		Scope:           TokenScopes(identity.Identity.Claims),
+		Audience:        tokenAudience(identity.Identity.Claims),
 		AuthenticatedAt: identity.IssuedAt,
 		ExpiresAt:       identity.ExpiresAt,
 	})
@@ -139,4 +142,53 @@ func quoteHeaderValue(value string) string {
 		builder.WriteRune(r)
 	}
 	return builder.String()
+}
+
+// TokenScopes reads the scopes an access token grants. RFC 9068 writes them
+// as one space-delimited "scope" string. Microsoft Entra writes "scp", as a
+// space-delimited string too, and some issuers write it as an array. All
+// three are read, so a deployment's authorization does not depend on which
+// issuer it picked.
+//
+// They are recorded on the request's Authentication, which is where
+// framework-level authorization (the MCP endpoint's per-operation scopes)
+// reads them, so that no handler parses a token again.
+func TokenScopes(claims Claims) []string {
+	for _, name := range []string{"scope", "scp"} {
+		raw, ok := claims.Raw(name)
+		if !ok {
+			continue
+		}
+		var text string
+		if json.Unmarshal(raw, &text) == nil {
+			return strings.Fields(text)
+		}
+		var list []string
+		if json.Unmarshal(raw, &list) == nil {
+			var scopes []string
+			for _, scope := range list {
+				scopes = append(scopes, strings.Fields(scope)...)
+			}
+			return scopes
+		}
+	}
+	return nil
+}
+
+// tokenAudience reads a verified token's aud, a string or an array of
+// strings (RFC 7519 section 4.1.3).
+func tokenAudience(claims Claims) []string {
+	raw, ok := claims.Raw("aud")
+	if !ok {
+		return nil
+	}
+	var one string
+	if json.Unmarshal(raw, &one) == nil {
+		return []string{one}
+	}
+	var many []string
+	if json.Unmarshal(raw, &many) == nil {
+		return many
+	}
+	return nil
 }

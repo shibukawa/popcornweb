@@ -35,6 +35,12 @@ type MountOptions struct {
 	// (pwruntime.ExposeTools). It is server.mcp_bundle's "tier", the default.
 	// False exposes every operation as its own tool.
 	Bundle bool
+	// StepUp answers a call to an operation the caller holds no scope for
+	// with 403 insufficient_scope, naming the scope it needs, instead of as if
+	// it did not exist. A protected endpoint sets it, because its callers are
+	// authenticated and the spec's step-up flow needs the scope's name. An
+	// unprotected endpoint leaves it off and reveals nothing.
+	StepUp bool
 }
 
 // Mount routes tools/list, tools/call, resources/list,
@@ -376,7 +382,7 @@ func (m *mounted) callTool(ctx context.Context, call *Call) (json.RawMessage, er
 	if exposed, ok := m.exposedByName[params.Name]; ok {
 		members := m.members(ctx, exposed)
 		if len(members) == 0 {
-			return nil, InvalidParams("unknown tool: " + params.Name)
+			return nil, m.refuseScope(m.operations[exposed.Members[0]].scope, params.Name)
 		}
 		if !exposed.Bundled() {
 			return m.run(ctx, members[0], arguments)
@@ -389,7 +395,10 @@ func (m *mounted) callTool(ctx context.Context, call *Call) (json.RawMessage, er
 	}
 	// An operation by its own name, which only a host's view uses: an
 	// app-only operation, or a member of a bundle.
-	if op, ok := m.operations[params.Name]; ok && isHost(call) && m.allowed(ctx, op.scope) {
+	if op, ok := m.operations[params.Name]; ok && isHost(call) {
+		if !m.allowed(ctx, op.scope) {
+			return nil, m.refuseScope(op.scope, params.Name)
+		}
 		return m.run(ctx, op, arguments)
 	}
 	return nil, InvalidParams("unknown tool: " + params.Name)
@@ -404,6 +413,13 @@ func (m *mounted) runBundled(ctx context.Context, exposed pwruntime.ExposedTool,
 		Args   json.RawMessage `json:"args"`
 	}
 	_ = json.Unmarshal(arguments, &chosen)
+	if m.options.StepUp {
+		for _, name := range exposed.Members {
+			if op := m.operations[name]; actionOf(name) == chosen.Action && !m.allowed(ctx, op.scope) {
+				return nil, insufficientScope(op.scope)
+			}
+		}
+	}
 	names := make([]string, len(members))
 	for i, op := range members {
 		names[i] = actionOf(op.name)
@@ -586,8 +602,11 @@ func (m *mounted) readResource(ctx context.Context, call *Call) (json.RawMessage
 		return nil, InvalidParams("resource not found: " + params.URI)
 	}
 	resource, arguments, err := m.set.MatchResource(relative)
-	if errors.Is(err, pwruntime.ErrResourceNotFound) || (err == nil && !m.allowed(ctx, resource.Scope)) {
+	if errors.Is(err, pwruntime.ErrResourceNotFound) {
 		return nil, InvalidParams("resource not found: " + params.URI)
+	}
+	if err == nil && !m.allowed(ctx, resource.Scope) {
+		return nil, m.refuseScope(resource.Scope, params.URI)
 	}
 	if err != nil {
 		return nil, InvalidParams(err.Error())
@@ -615,4 +634,16 @@ func (m *mounted) readResource(ctx context.Context, call *Call) (json.RawMessage
 		TTLMs      int64              `json:"ttlMs"`
 		CacheScope CacheScope         `json:"cacheScope"`
 	}{[]resourceContents{{params.URI, resource.MimeType, string(data)}}, 0, scope})
+}
+
+// refuseScope is the answer to a capability the caller may not use: 403
+// insufficient_scope on a protected endpoint, and "not found" otherwise.
+func (m *mounted) refuseScope(scope, name string) *Error {
+	if m.options.StepUp {
+		return insufficientScope(scope)
+	}
+	if strings.HasPrefix(name, "https://") || strings.HasPrefix(name, "http://") {
+		return InvalidParams("resource not found: " + name)
+	}
+	return InvalidParams("unknown tool: " + name)
 }

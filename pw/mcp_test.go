@@ -91,3 +91,30 @@ func TestMCPSettingsAreValidated(t *testing.T) {
 		})
 	}
 }
+
+// A protected endpoint challenges an anonymous call and publishes its
+// metadata from the operational frame, which no guard can hide.
+func TestProtectedMCPEndpoint(t *testing.T) {
+	server, security, middleware, _ := validRuntimeConfigs()
+	server.MCP, server.MCPOrigin = "/mcp", "https://app.example.com"
+	server.MCPAuthorizationServers = []string{"https://auth.example.com"}
+	handler, err := buildRuntimeHandler(http.NotFoundHandler(), server, security, middleware, pwruntime.Resources{}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/.well-known/oauth-protected-resource/mcp", nil))
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), `"resource":"https://app.example.com/mcp"`) ||
+		response.Header().Get("Access-Control-Allow-Origin") != "*" {
+		t.Errorf("metadata: %d %s %v", response.Code, response.Body, response.Header())
+	}
+
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, mcpRequest(http.MethodPost, ""))
+	if response.Code != http.StatusUnauthorized ||
+		!strings.Contains(response.Header().Get("WWW-Authenticate"), `resource_metadata="https://app.example.com/.well-known/oauth-protected-resource/mcp"`) ||
+		response.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("anonymous call: %d %v", response.Code, response.Header())
+	}
+}

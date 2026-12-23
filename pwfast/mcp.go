@@ -16,14 +16,40 @@ func serveMCP(r *fasthttp.RequestCtx, endpoint *pwmcp.Endpoint) {
 		Header: header,
 		Body:   r.PostBody(),
 	})
+	writeMCPResponse(r, response)
+}
+
+func writeMCPResponse(r *fasthttp.RequestCtx, response pwmcp.Response) {
 	if response.ContentType != "" {
 		r.Response.Header.SetContentType(response.ContentType)
 	}
 	if response.Allow != "" {
 		r.Response.Header.Set("Allow", response.Allow)
 	}
+	if response.WWWAuthenticate != "" {
+		r.Response.Header.Set("WWW-Authenticate", response.WWWAuthenticate)
+		r.Response.Header.Set("Cache-Control", "no-store")
+	}
+	if response.AllowAnyOrigin {
+		r.Response.Header.Set("Access-Control-Allow-Origin", "*")
+	}
 	r.SetStatusCode(response.Status)
 	if len(response.Body) > 0 {
 		r.SetBody(response.Body)
+	}
+}
+
+// MCPMetadata answers the endpoint's RFC 9728 protected-resource metadata. It
+// is mounted above the guard, because a client reads it before it holds any
+// credential.
+func MCPMetadata(endpoint *pwmcp.Endpoint) Middleware {
+	return func(next fasthttp.RequestHandler) fasthttp.RequestHandler {
+		return func(r *fasthttp.RequestCtx) {
+			if !endpoint.IsMetadataPath(string(r.Path())) {
+				next(r)
+				return
+			}
+			writeMCPResponse(r, endpoint.ServeMetadata(string(r.Method())))
+		}
 	}
 }

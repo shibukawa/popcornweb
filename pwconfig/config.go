@@ -94,6 +94,12 @@ type ServerConfig struct {
 	// a server near the tool budget a client splits across its servers.
 	// "none" exposes every operation as its own tool.
 	MCPBundle string `key:"mcp_bundle" default:"tier" dependon:".mcp" help:"how operations become model-facing tools: tier (shared per group and risk) or none"`
+	// MCPAuthorizationServers are the issuers of the endpoint's access
+	// tokens. Naming any makes the endpoint an OAuth protected resource: it
+	// answers 401 with RFC 9728 metadata to a caller with no authentication,
+	// and checks each operation's scope. The tokens themselves are verified by
+	// the auth plugin (auth.jwt), whose audience must list the endpoint's URL.
+	MCPAuthorizationServers []string `key:"mcp_authorization_servers" dependon:".mcp" help:"issuers of the MCP endpoint's access tokens; naming any requires authentication"`
 	// Public serves the application's embedded static assets.
 	Public PublicConfig `help:"framework-owned static asset endpoint"`
 }

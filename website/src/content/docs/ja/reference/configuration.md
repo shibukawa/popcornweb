@@ -98,6 +98,7 @@ Popcorn Web は次の順に読みます。
 | `mcp` | *(空)* | Model Context Protocol エンドポイントのパス。例 `/mcp` |
 | `mcp_origin` | *(空)* | このデプロイメントに到達する絶対オリジン。例 `https://app.example.com`。`mcp` を設定したら必須 |
 | `mcp_bundle` | `"tier"` | 操作をモデル向けのツールにまとめる方法。`tier` か `none` |
+| `mcp_authorization_servers` | `[]` | エンドポイントのアクセストークンの発行者。一つでも書けば認証が必須になる |
 | `public.enabled` | `true` | 埋め込み静的アセットを配信する |
 | `public.mount` | `"/public"` | そのマウント先 |
 | `public.read_local` | `false` | 埋め込みツリーではなくディスクから読む |
@@ -146,6 +147,17 @@ MCP のリソース URI は絶対 URI でなければなりません。またエ
 ままです。破壊的な操作は、より安全な操作とは決して一緒になりません。人に確認するかどうかを、
 ホストはツールごとに決めるからです。`none` はすべての操作を個別のツールにします。一覧が
 もともと短い小さなサーバーに向いています。
+
+`mcp_authorization_servers` を書くと、エンドポイントは MCP の認可仕様が定める OAuth の
+保護されたリソースになります。認証なしの呼び出しには 401 を返し、その
+`WWW-Authenticate` で RFC 9728 のメタデータを指します。メタデータは
+`/.well-known/oauth-protected-resource/mcp` で、どの guard よりも上で配信されます。
+そこには操作が宣言するスコープがすべて載るので、クライアントはサインイン先を見つけ、
+必要なスコープをまとめて求められます。呼び出し元がスコープを持たない操作には、そのスコープを
+名指しした 403 `insufficient_scope` を返します。トークンは [`[auth.jwt]`](#authjwt) が
+検証します。その audience には、`https://app.example.com/mcp` のようなエンドポイントの URL を
+入れてください。エンドポイント自身もこの audience を照合します。そのため、設定を誤っても、
+他のサービス宛てのトークンは拒否されます。
 
 ## `[middleware]`
 

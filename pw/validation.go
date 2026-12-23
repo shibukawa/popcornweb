@@ -331,7 +331,8 @@ func validateServerConfig(config ServerConfig) error {
 		return err
 	}
 	if config.MCP != "" {
-		if _, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{Path: config.MCP, Origin: config.MCPOrigin, Bundle: config.MCPBundle}); err != nil {
+		if _, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{Path: config.MCP, Origin: config.MCPOrigin, Bundle: config.MCPBundle,
+			AuthorizationServers: config.MCPAuthorizationServers}); err != nil {
 			return err
 		}
 	}
@@ -382,6 +383,10 @@ func operationalEndpointPaths(config ServerConfig) map[string]string {
 	// same collisions as the endpoints it links to.
 	if config.APICatalog {
 		paths["server.api_catalog"] = pwruntime.APICatalogPath
+	}
+	// The metadata path is the standard's, like the catalog's.
+	if config.MCP != "" && len(config.MCPAuthorizationServers) > 0 {
+		paths["server.mcp_authorization_servers"] = pwmcp.ProtectedResourceMetadataPath + config.MCP
 	}
 	return paths
 }

@@ -52,6 +52,13 @@ func WriteHTTP(w http.ResponseWriter, response Response) {
 	if response.Allow != "" {
 		w.Header().Set("Allow", response.Allow)
 	}
+	if response.WWWAuthenticate != "" {
+		w.Header().Set("WWW-Authenticate", response.WWWAuthenticate)
+		w.Header().Set("Cache-Control", "no-store")
+	}
+	if response.AllowAnyOrigin {
+		w.Header().Set("Access-Control-Allow-Origin", "*")
+	}
 	w.WriteHeader(response.Status)
 	if len(response.Body) > 0 {
 		_, _ = w.Write(response.Body)

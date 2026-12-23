@@ -48,6 +48,7 @@ func registerServerConfigDefinition0() {
 			"server.mcp",
 			"server.mcp_origin",
 			"server.mcp_bundle",
+			"server.mcp_authorization_servers",
 			"server.public.enabled",
 			"server.public.mount",
 			"server.public.read_local",
@@ -72,14 +73,15 @@ func registerServerConfigDefinition0() {
 			"server.public.svg_sandbox":  "true",
 		},
 		DependsOn: map[string][]configbind.Dependency{
-			"server.api_doc_path":       {{Key: "server.api_doc"}},
-			"server.api_catalog_origin": {{Key: "server.api_catalog"}},
-			"server.mcp_origin":         {{Key: "server.mcp"}},
-			"server.mcp_bundle":         {{Key: "server.mcp"}},
-			"server.public.mount":       {{Key: "server.public.enabled"}},
-			"server.public.read_local":  {{Key: "server.public.enabled"}},
-			"server.public.local_root":  {{Key: "server.public.enabled"}},
-			"server.public.svg_sandbox": {{Key: "server.public.enabled"}},
+			"server.api_doc_path":              {{Key: "server.api_doc"}},
+			"server.api_catalog_origin":        {{Key: "server.api_catalog"}},
+			"server.mcp_origin":                {{Key: "server.mcp"}},
+			"server.mcp_bundle":                {{Key: "server.mcp"}},
+			"server.mcp_authorization_servers": {{Key: "server.mcp"}},
+			"server.public.mount":              {{Key: "server.public.enabled"}},
+			"server.public.read_local":         {{Key: "server.public.enabled"}},
+			"server.public.local_root":         {{Key: "server.public.enabled"}},
+			"server.public.svg_sandbox":        {{Key: "server.public.enabled"}},
 		},
 		Summary: map[string]string{
 			"server.read_header_timeout": "omit",
@@ -110,6 +112,7 @@ func registerServerConfigDefinition0() {
 			{Prefix: "server", Key: "mcp", Help: "MCP endpoint path, e.g. /mcp; unset serves none"},
 			{Prefix: "server", Key: "mcp_origin", Help: "absolute origin this deployment is reached at, e.g. https://app.example.com; required with server.mcp"},
 			{Prefix: "server", Key: "mcp_bundle", Help: "how operations become model-facing tools: tier (shared per group and risk) or none"},
+			{Prefix: "server", Key: "mcp_authorization_servers", Help: "issuers of the MCP endpoint's access tokens; naming any requires authentication", Kind: cliparser.KindArray},
 			{Prefix: "server", Key: "public.enabled", Kind: cliparser.KindBool},
 			{Prefix: "server", Key: "public.mount"},
 			{Prefix: "server", Key: "public.read_local", Kind: cliparser.KindBool},
@@ -137,6 +140,7 @@ func registerServerConfigDefinition0() {
 			{Key: "mcp", Kind: configbind.ScaffoldString, Help: "MCP endpoint path, e.g. /mcp; unset serves none"},
 			{Key: "mcp_origin", Kind: configbind.ScaffoldString, Help: "absolute origin this deployment is reached at, e.g. https://app.example.com; required with server.mcp"},
 			{Key: "mcp_bundle", Kind: configbind.ScaffoldString, Default: "tier", Help: "how operations become model-facing tools: tier (shared per group and risk) or none"},
+			{Key: "mcp_authorization_servers", Kind: configbind.ScaffoldStringSlice, Help: "issuers of the MCP endpoint's access tokens; naming any requires authentication"},
 			{Key: "public.enabled", Kind: configbind.ScaffoldBool, Default: "true"},
 			{Key: "public.mount", Kind: configbind.ScaffoldString, Default: "/public"},
 			{Key: "public.read_local", Kind: configbind.ScaffoldBool, Default: "false"},
@@ -263,6 +267,9 @@ func applyServerConfigDefinition0(dst any, o *configbind.Overlay) error {
 		p.MCPBundle = v
 	} else {
 		p.MCPBundle = "tier"
+	}
+	if v, ok := o.GetMulti("server.mcp_authorization_servers"); ok {
+		p.MCPAuthorizationServers = v
 	}
 	if v, ok := o.GetString("server.public.enabled"); ok {
 		bb, err := strconv.ParseBool(v)

@@ -177,6 +177,8 @@ type Error struct {
 	// Data is encoded as the error's data member when it is not nil.
 	Data   any
 	Status int
+	// WWWAuthenticate is the challenge an authorization failure answers with.
+	WWWAuthenticate string
 }
 
 func (e *Error) Error() string {
