@@ -168,7 +168,12 @@ func runGo(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	command := exec.Command("go", args...)
 	command.Dir = dir
-	command.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOPROXY=off", "GOWORK=off")
+	// The proxy stays on. Unlike the offline fixtures elsewhere in this
+	// package, this project depends on the whole framework, and tidy resolves
+	// the test-only dependencies of its dependencies too. Those are in the
+	// module cache of a machine that has run the full test suite, and not in
+	// CI's.
+	command.Env = append(os.Environ(), "GOFLAGS=-mod=mod", "GOWORK=off")
 	output, err := command.CombinedOutput()
 	if err != nil {
 		t.Fatalf("go %s: %v\n%s", strings.Join(args, " "), err, output)
