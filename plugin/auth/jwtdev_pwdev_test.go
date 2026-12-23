@@ -47,7 +47,7 @@ func devRequest(t *testing.T, token, remoteAddr string) *http.Request {
 // against nothing.
 func TestDevRelaxationAdmitsAnUnsignedTokenFromLoopback(t *testing.T) {
 	issuer := newTestIssuer(t)
-	verifier := testVerifier(t, issuer, func(c *JWTConfig) { c.Dev.TrustUnverifiedTokens = true })
+	verifier := testVerifier(t, issuer, nil)
 	token := unsignedToken(t, map[string]any{"sub": "developer"})
 
 	identity, ok := verifier.devAdmits(HTTPExchange(httptest.NewRecorder(), devRequest(t, token, "127.0.0.1:54321")))
@@ -68,7 +68,7 @@ func TestDevRelaxationAdmitsAnUnsignedTokenFromLoopback(t *testing.T) {
 // which signs.
 func TestDevRelaxationRefusesANonLoopbackRequest(t *testing.T) {
 	issuer := newTestIssuer(t)
-	verifier := testVerifier(t, issuer, func(c *JWTConfig) { c.Dev.TrustUnverifiedTokens = true })
+	verifier := testVerifier(t, issuer, nil)
 	token := unsignedToken(t, map[string]any{"sub": "developer"})
 
 	if _, ok := verifier.devAdmits(HTTPExchange(httptest.NewRecorder(), devRequest(t, token, "192.168.1.20:54321"))); ok {
@@ -80,7 +80,7 @@ func TestDevRelaxationRefusesANonLoopbackRequest(t *testing.T) {
 // here would hand the relaxation to the network.
 func TestDevRelaxationIgnoresForwardedHeaders(t *testing.T) {
 	issuer := newTestIssuer(t)
-	verifier := testVerifier(t, issuer, func(c *JWTConfig) { c.Dev.TrustUnverifiedTokens = true })
+	verifier := testVerifier(t, issuer, nil)
 	token := unsignedToken(t, map[string]any{"sub": "developer"})
 
 	request := devRequest(t, token, "192.168.1.20:54321")
@@ -90,36 +90,38 @@ func TestDevRelaxationIgnoresForwardedHeaders(t *testing.T) {
 	}
 }
 
-// The configuration lock: APP_ENV=dev alone must not turn verification off,
-// because the environment token is data rather than a feature switch.
-func TestDevRelaxationRequiresTheConfigurationField(t *testing.T) {
+// verify_tokens is the opt-out: pw dev verifying as production does, for
+// testing the real verifier against a real authorization server.
+func TestDevRelaxationTurnsOffWithVerifyTokens(t *testing.T) {
+	issuer := newTestIssuer(t)
+	verifier := testVerifier(t, issuer, func(c *JWTConfig) { c.Dev.VerifyTokens = true })
+	token := unsignedToken(t, map[string]any{"sub": "developer"})
+
+	if _, ok := verifier.devAdmits(HTTPExchange(httptest.NewRecorder(), devRequest(t, token, "127.0.0.1:54321"))); ok {
+		t.Fatal("the relaxation ran with dev.verify_tokens set")
+	}
+}
+
+// The environment lock, matching policy:devidp-safety: a pw dev binary that
+// reached a named environment other than development verifies.
+func TestDevRelaxationClosedOutsideDevelopment(t *testing.T) {
 	issuer := newTestIssuer(t)
 	verifier := testVerifier(t, issuer, nil)
 	token := unsignedToken(t, map[string]any{"sub": "developer"})
 
-	if _, ok := verifier.devAdmits(HTTPExchange(httptest.NewRecorder(), devRequest(t, token, "127.0.0.1:54321"))); ok {
-		t.Fatal("the relaxation ran without being configured")
-	}
-}
-
-// The environment lock, matching policy:devidp-safety.
-func TestDevRelaxationRefusesToStartOutsideDevelopment(t *testing.T) {
-	config := validJWTConfig().JWT
-	config.Dev.TrustUnverifiedTokens = true
-
 	for _, environment := range []string{pwconfig.EnvStaging, pwconfig.EnvProduction, "production"} {
 		t.Run(environment, func(t *testing.T) {
 			t.Setenv(pwconfig.EnvVar, environment)
-			if err := checkDevRelaxation(config); err == nil {
-				t.Fatalf("the relaxation started under %s=%s", pwconfig.EnvVar, environment)
+			if _, ok := verifier.devAdmits(HTTPExchange(httptest.NewRecorder(), devRequest(t, token, "127.0.0.1:1"))); ok {
+				t.Fatalf("the relaxation ran under %s=%s", pwconfig.EnvVar, environment)
 			}
 		})
 	}
 
 	t.Run("dev", func(t *testing.T) {
 		t.Setenv(pwconfig.EnvVar, pwconfig.EnvDevelopment)
-		if err := checkDevRelaxation(config); err != nil {
-			t.Fatalf("the relaxation was refused under development: %v", err)
+		if _, ok := verifier.devAdmits(HTTPExchange(httptest.NewRecorder(), devRequest(t, token, "127.0.0.1:1"))); !ok {
+			t.Fatal("the relaxation was closed under development")
 		}
 	})
 }
@@ -127,7 +129,7 @@ func TestDevRelaxationRefusesToStartOutsideDevelopment(t *testing.T) {
 // Relaxation removes checks; it does not add tolerance for malformed input.
 func TestDevRelaxationStillRefusesGarbage(t *testing.T) {
 	issuer := newTestIssuer(t)
-	verifier := testVerifier(t, issuer, func(c *JWTConfig) { c.Dev.TrustUnverifiedTokens = true })
+	verifier := testVerifier(t, issuer, nil)
 
 	for name, token := range map[string]string{
 		"not a jwt":   "hello",
@@ -144,10 +146,10 @@ func TestDevRelaxationStillRefusesGarbage(t *testing.T) {
 }
 
 // An expired hand-written token is admitted, because time is one of the checks
-// the single switch turns off.
+// the relaxation turns off.
 func TestDevRelaxationIgnoresExpiry(t *testing.T) {
 	issuer := newTestIssuer(t)
-	verifier := testVerifier(t, issuer, func(c *JWTConfig) { c.Dev.TrustUnverifiedTokens = true })
+	verifier := testVerifier(t, issuer, nil)
 	token := unsignedToken(t, map[string]any{
 		"sub": "developer",
 		"exp": time.Now().Add(-time.Hour).Unix(),

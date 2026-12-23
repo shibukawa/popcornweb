@@ -279,10 +279,10 @@ signs you in. Two claims have to be present in that hand-written token, `iss`
 and `sub` — nothing checks what the issuer says, but the account the API sees is
 derived from the pair, so changing either is how you develop as somebody else.
 
-Delete `dev.trust_unverified_tokens` once a real issuer exists. You do not have
-to remember: a binary built without the development tag refuses to start on that
-field rather than ignoring it, and so does the same configuration under
-`APP_ENV=stg` or `prod`.
+There is nothing to delete once a real issuer exists. Only `pw dev` admits
+unverified tokens, so a binary built any other way verifies every token, and so
+does `pw dev` itself under `APP_ENV=stg` or `prod`. To test against the real
+issuer under `pw dev`, set `dev.verify_tokens = true`.
 
 Then decide admission. The scaffold takes `authenticated`, which admits everyone
 the issuer verified. That is right when you control the issuer and it only mints

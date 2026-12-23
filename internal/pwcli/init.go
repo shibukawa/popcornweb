@@ -2721,15 +2721,14 @@ revocation.mode = "off"
 //
 // It is what makes a scaffolded API server developable on the first command:
 // there is no authorization server yet, and this admits a hand-written token
-// so there is something to curl. Every lock stays on — the pwdev build, a
-// development environment, this field, and a loopback address, all four at
-// once — and no other environment file carries the field at all. "pw doctor"
-// reports it as an error wherever else it appears.
+// so there is something to curl. The relaxation needs no setting: it is open
+// only in a pw dev build, in a development environment, for a loopback
+// request, and a binary built any other way does not contain it.
 func authJWTDevelopmentConfig() string {
 	return `
-# Development only, and only under "pw dev" from this machine. A token is read
-# without checking its signature, its issuer, its audience, or its expiry, so
-# any hand-written JWT signs you in:
+# Under "pw dev", from this machine, a token is read without checking its
+# signature, its issuer, its audience, or its expiry, so any hand-written JWT
+# signs you in:
 #
 #   b64() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 #   head=$(printf '{"alg":"none","typ":"at+jwt"}' | b64)
@@ -2743,9 +2742,10 @@ func authJWTDevelopmentConfig() string {
 # them, so changing either is how you develop as somebody else.
 #
 # Admission and revocation still run, so what you develop against is the real
-# rule rather than a bypass of it. A build without the development tag refuses
-# to start on this field rather than ignoring it.
-dev.trust_unverified_tokens = true
+# rule rather than a bypass of it. Only a "pw dev" build does this: a binary
+# built any other way verifies every token. To verify under "pw dev" too, set
+#
+#   dev.verify_tokens = true
 `
 }
 

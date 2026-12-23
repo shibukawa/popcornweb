@@ -314,7 +314,11 @@ type JWTRevocationConfig struct {
 // refuses to start when it sees the field rather than ignoring it, because a
 // security setting that is silently dropped reads as configured security.
 type JWTDevConfig struct {
-	TrustUnverifiedTokens bool `default:"false" key:"trust_unverified_tokens" help:"development only: admit a token without verifying it"`
+	// VerifyTokens verifies bearer tokens under pw dev as production does.
+	// Without it, a pw dev build admits an unverified token from loopback,
+	// so a hand-written JWT can be curled. A binary built without pw dev
+	// verifies always, whatever this says.
+	VerifyTokens bool `default:"false" key:"verify_tokens" help:"under pw dev, verify bearer tokens as production does"`
 }
 
 // RegistrationConfig names how a deployment admits a new account. It carries no

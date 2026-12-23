@@ -73,9 +73,7 @@ facts:
     \ in a table rule:framework-owned-tables creates, so there is no second selector\
     \ to keep consistent with the allowlist beside it, and it follows the auth.backend\
     \ answer like every other framework-owned store, per decision:auth-backend-selection\n\
-    \  jwt.dev.trust_unverified_tokens: bool, default false, per policy:dev-token-relaxation;\
-    \ a binary built without the pwdev mode fails startup on its presence rather than\
-    \ ignoring it\nmode_validation:\n  principle: validate and read only the fields\
+    \  jwt.dev.verify_tokens: bool, default false, per policy:dev-token-relaxation; true makes pw dev verify as production does, and a binary built without the pwdev mode always verifies\nmode_validation:\n  principle: validate and read only the fields\
     \ the selected mode uses, and refuse a field the mode cannot honor, because a\
     \ silently ignored provider setting reads as configured security\n  oidc_only:\n\
     \    required: the oidc issuer, client_id, client_secret, and redirect_url set\
@@ -310,9 +308,7 @@ facts:
       in a table rule:framework-owned-tables creates, so there is no second selector
       to keep consistent with the allowlist beside it, and it follows the auth.backend
       answer like every other framework-owned store, per decision:auth-backend-selection
-    jwt.dev.trust_unverified_tokens: bool, default false, per policy:dev-token-relaxation;
-      a binary built without the pwdev mode fails startup on its presence rather than
-      ignoring it
+    jwt.dev.verify_tokens: bool, default false, per policy:dev-token-relaxation; true makes pw dev verify as production does, and a binary built without the pwdev mode always verifies
   mode_validation:
     principle: validate and read only the fields the selected mode uses, and refuse
       a field the mode cannot honor, because a silently ignored provider setting reads

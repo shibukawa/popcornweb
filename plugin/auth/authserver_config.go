@@ -39,6 +39,14 @@ type AuthServerConfig struct {
 	// Scopes are the scopes a client may ask for, besides those the MCP
 	// endpoint's operations declare, which are always allowed.
 	Scopes []string `dependon:".enabled" help:"scopes a client may request beyond those the MCP operations declare"`
+	Dev    AuthServerDevConfig
+}
+
+// AuthServerDevConfig is auth.server.dev. Under pw dev, from loopback, the
+// server admits a bearer token without verifying it, so a hand-written JWT
+// can be curled; a binary built without pw dev verifies always.
+type AuthServerDevConfig struct {
+	VerifyTokens bool `default:"false" key:"verify_tokens" help:"under pw dev, verify bearer tokens as production does"`
 }
 
 // The server's own endpoints. Their paths are fixed, and the metadata names
@@ -87,7 +95,8 @@ func (c AuthServerConfig) validate(mode string) error {
 }
 
 // checkIssuerURL accepts an https URL, or plain http on this machine during
-// development, with no query, fragment or credentials.
+// development, with no query, fragment or credentials. The development half is
+// refuseLaxVerification's.
 func checkIssuerURL(key, value string) error {
 	parsed, err := url.Parse(value)
 	if err != nil || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" || parsed.User != nil {

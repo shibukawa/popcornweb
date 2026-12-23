@@ -49,8 +49,8 @@ func (c Config) refuseJWTSettings() error {
 	if c.JWT.Revocation.Mode != "" {
 		return fmt.Errorf("auth.mode %q verifies no bearer token, but auth.jwt.revocation.mode is set", c.Mode)
 	}
-	if c.JWT.Dev.TrustUnverifiedTokens {
-		return fmt.Errorf("auth.mode %q verifies no bearer token, but auth.jwt.dev.trust_unverified_tokens is set", c.Mode)
+	if c.JWT.Dev.VerifyTokens {
+		return fmt.Errorf("auth.mode %q verifies no bearer token, but auth.jwt.dev.verify_tokens is set", c.Mode)
 	}
 	return nil
 }

@@ -721,7 +721,7 @@ endpoint.
 | `revocation.mode` | *(empty)* | **required**: `off`, `token`, `subject`, or `both` |
 | `revocation.on_unavailable` | `"refuse"` | `refuse` or `admit` when the revocation store cannot answer |
 | `revocation.max_propagation_delay` | `"0s"` | revocation-result cache duration; zero disables the cache |
-| `dev.trust_unverified_tokens` | `false` | `pw dev` and loopback only; forbidden in staging and production |
+| `dev.verify_tokens` | `false` | verify tokens under `pw dev` too; without it, `pw dev` admits an unverified token from loopback |
 
 `registered` admission and every revocation mode except `off` require the
 relational auth tables and `middleware.rdb`. The other admission rules can stay
@@ -746,6 +746,7 @@ external issuer is involved.
 | `access_token_ttl` | `"10m"` | access token lifetime; at most 1 hour |
 | `refresh_token_ttl` | `"720h"` | refresh token lifetime; each use rotates it |
 | `scopes` | `[]` | scopes offered beyond those the MCP operations declare |
+| `dev.verify_tokens` | `false` | verify tokens under `pw dev` too; without it, `pw dev` admits an unverified token from loopback |
 
 The endpoints are fixed. They are `/.well-known/oauth-authorization-server`,
 `/oauth/authorize`, `/oauth/token`, `/oauth/revoke`, and `/oauth/jwks.json`.
@@ -754,7 +755,9 @@ token endpoint. Clients register through Client ID Metadata Documents:
 a client's ID is the URL of its metadata, which the server fetches with
 SSRF protections, and nothing is registered ahead of time. PKCE with S256 is
 required. A refresh token is rotated on every use, and presenting a rotated
-one again revokes the whole chain. Pair it with `server.mcp_authorization_servers =
+one again revokes the whole chain. Outside development, `issuer` and
+`resources` must be https; plain http on localhost is a development
+convenience only. Pair it with `server.mcp_authorization_servers =
 ["<issuer>"]`, so the MCP endpoint points clients here.
 
 ## A key you set that the startup summary does not show

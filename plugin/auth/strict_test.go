@@ -14,6 +14,8 @@ func TestLaxVerificationIsRefusedOutsideDevelopment(t *testing.T) {
 		{"an http JWT issuer", Config{Mode: ModeJWTOnly, JWT: JWTConfig{AllowLoopbackHTTP: true}}, "auth.jwt.allow_loopback_http"},
 		{"an http OIDC issuer", Config{Mode: ModeOIDCOnly, OIDC: OIDCConfig{AllowLoopbackHTTP: true}}, "auth.oidc.allow_loopback_http"},
 		{"an http OAuth provider", Config{Mode: ModeOAuthOnly, OAuth: OAuthConfig{AllowLoopbackHTTP: true}}, "auth.oauth.allow_loopback_http"},
+		{"an http authorization server issuer", Config{Mode: ModeOIDCOnly, Server: AuthServerConfig{Enabled: true, Issuer: "http://localhost:8080", Resources: []string{"https://app.example.com/mcp"}}}, "auth.server.issuer"},
+		{"an http authorization server resource", Config{Mode: ModeOIDCOnly, Server: AuthServerConfig{Enabled: true, Issuer: "https://app.example.com", Resources: []string{"http://127.0.0.1:8080/mcp"}}}, "auth.server.resources"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			err := refuseLaxVerification(testCase.config, false)

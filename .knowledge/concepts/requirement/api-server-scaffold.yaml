@@ -58,9 +58,7 @@ facts:
     \ port, which is the form least mistakable for a provider somebody should point\
     \ at\n      unchanged: the framework still applies no default, so an absent key\
     \ fails startup naming the field\n    replacing_them: AUTH_JWT_ISSUER and AUTH_JWT_AUDIENCE,\
-    \ named in the scaffolded comment\n  config_dev_only:\n    field: auth.jwt.dev.trust_unverified_tokens\
-    \ true\n    guarded_by: policy:dev-token-relaxation, whose build, environment,\
-    \ configuration, and loopback locks all still apply\n    effect: pw dev serves\
+    \ named in the scaffolded comment\n  config_dev_only:\n    field: none; the curl recipe only, because pw dev admits the token without one\n    guarded_by: policy:dev-token-relaxation, whose build, environment, and loopback locks all still apply\n    effect: pw dev serves\
     \ a hand-written token from loopback, so the project is developable before an\
     \ authorization server exists\n    never_elsewhere: the field is absent from every\
     \ other environment file, and rule:production-readiness-checks reports it as an\
@@ -99,10 +97,7 @@ facts:
     \ verifying tokens\n  found_by: running the scaffolded project and curling it,\
     \ which no test of the written files could have caught\nacceptance:\n  - a project\
     \ created from this preset admits the token its own scaffolded comment shows how\
-    \ to build, with no edit, and answers the verified subject\n  - a binary built\
-    \ without the development tag refuses to start on auth.jwt.dev.trust_unverified_tokens\
-    \ rather than ignoring it\n  - the development configuration carried into a stg\
-    \ or prod environment refuses to start naming that field\n  - the scaffolded main\
+    \ to build, with no edit, and answers the verified subject\n  - a binary built without the development tag verifies the scaffolded token and refuses it\n  - the development configuration carried into a stg or prod environment verifies every token\n  - the scaffolded main\
     \ links plugin/auth, so the [auth] section is read by something\n  - the authentication\
     \ question and --auth still refuse jwt_only, per decision:jwt-only-preset-scaffolding\n\
     non_goals:\n  - issuing a token, which requirement:contrib-devidp does not do\
@@ -179,9 +174,8 @@ facts:
       replacing_them: AUTH_JWT_ISSUER and AUTH_JWT_AUDIENCE, named in the scaffolded
         comment
     config_dev_only:
-      field: auth.jwt.dev.trust_unverified_tokens true
-      guarded_by: policy:dev-token-relaxation, whose build, environment, configuration,
-        and loopback locks all still apply
+      field: none; the curl recipe only, because pw dev admits the token without one
+      guarded_by: policy:dev-token-relaxation, whose build, environment, and loopback locks all still apply
       effect: pw dev serves a hand-written token from loopback, so the project is
         developable before an authorization server exists
       never_elsewhere: the field is absent from every other environment file, and
@@ -237,10 +231,8 @@ facts:
   acceptance:
   - a project created from this preset admits the token its own scaffolded comment
     shows how to build, with no edit, and answers the verified subject
-  - a binary built without the development tag refuses to start on auth.jwt.dev.trust_unverified_tokens
-    rather than ignoring it
-  - the development configuration carried into a stg or prod environment refuses to
-    start naming that field
+  - a binary built without the development tag verifies the scaffolded token and refuses it
+  - the development configuration carried into a stg or prod environment verifies every token
   - the scaffolded main links plugin/auth, so the [auth] section is read by something
   - the authentication question and --auth still refuse jwt_only, per decision:jwt-only-preset-scaffolding
   non_goals:
@@ -253,11 +245,9 @@ acceptance:
     text: a project created from this preset admits the token its own scaffolded comment
       shows how to build, with no edit, and answers the verified subject
   item-9a8f001934c8c5e0:
-    text: a binary built without the development tag refuses to start on auth.jwt.dev.trust_unverified_tokens
-      rather than ignoring it
+    text: a binary built without the development tag verifies the scaffolded token and refuses it
   item-2609e03a4ba7a8f9:
-    text: the development configuration carried into a stg or prod environment refuses
-      to start naming that field
+    text: the development configuration carried into a stg or prod environment verifies every token
   item-33447ed4832b86ef:
     text: the scaffolded main links plugin/auth, so the [auth] section is read by
       something

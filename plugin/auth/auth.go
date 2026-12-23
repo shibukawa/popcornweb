@@ -287,9 +287,6 @@ func Setup(ctx context.Context) (Step, error) {
 	if err := config.validate(); err != nil {
 		return nil, err
 	}
-	if err := checkDevRelaxation(config.JWT); err != nil {
-		return nil, err
-	}
 	if err := refuseLaxVerification(config, pwconfig.Development()); err != nil {
 		return nil, err
 	}

@@ -691,7 +691,7 @@ CSRF の秘密もここの鍵ではありません。登録されたセッショ
 | `revocation.mode` | *(空)* | **必須**。`off`, `token`, `subject`, `both` |
 | `revocation.on_unavailable` | `"refuse"` | 失効ストアが応答できないとき `refuse` または `admit` |
 | `revocation.max_propagation_delay` | `"0s"` | 失効結果のキャッシュ期間。ゼロならキャッシュしない |
-| `dev.trust_unverified_tokens` | `false` | `pw dev` かつ loopback 専用。staging と production では拒否 |
+| `dev.verify_tokens` | `false` | `pw dev` でもトークンを検証する。指定しなければ `pw dev` は loopback からの未検証トークンを通す |
 
 `registered` admission と `off` 以外の失効モードには、リレーショナルな auth テーブルと
 `middleware.rdb` が必要です。それ以外の admission は状態を持たずに使えます。
@@ -716,6 +716,7 @@ MCP クライアント向けの、内蔵の OAuth 2.1 認可サーバーです�
 | `access_token_ttl` | `"10m"` | アクセストークンの有効期間。最大 1 時間 |
 | `refresh_token_ttl` | `"720h"` | リフレッシュトークンの有効期間。使うたびに回転する |
 | `scopes` | `[]` | MCP の操作が宣言するもの以外に提供するスコープ |
+| `dev.verify_tokens` | `false` | `pw dev` でもトークンを検証する。指定しなければ `pw dev` は loopback からの未検証トークンを通す |
 
 エンドポイントの場所は固定です。`/.well-known/oauth-authorization-server`、
 `/oauth/authorize`、`/oauth/token`、`/oauth/revoke`、`/oauth/jwks.json` です。
@@ -723,7 +724,8 @@ MCP クライアント向けの、内蔵の OAuth 2.1 認可サーバーです�
 届きます。クライアントは Client ID Metadata Document で登録します。クライアント ID は
 そのメタデータの URL で、サーバーは SSRF への対策をしたうえでそれを取得します。事前の登録は
 要りません。PKCE (S256) は必須です。リフレッシュトークンは使うたびに回転し、回転済みのものが
-もう一度来たら、その系列をまとめて取り消します。MCP エンドポイントがクライアントをここへ
+もう一度来たら、その系列をまとめて取り消します。開発以外では `issuer` と `resources` は
+https でなければなりません。localhost の平文 http は開発のための便宜です。MCP エンドポイントがクライアントをここへ
 案内するように、`server.mcp_authorization_servers = ["<issuer>"]` と組み合わせて使ってください。
 
 ## 設定したのに起動サマリに出ないキー

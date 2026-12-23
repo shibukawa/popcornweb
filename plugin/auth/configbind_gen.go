@@ -56,6 +56,7 @@ func registerConfigDefinition0() {
 			"auth.server.access_token_ttl",
 			"auth.server.refresh_token_ttl",
 			"auth.server.scopes",
+			"auth.server.dev.verify_tokens",
 			"auth.oidc.issuer",
 			"auth.oidc.client_id",
 			"auth.oidc.client_secret",
@@ -115,7 +116,7 @@ func registerConfigDefinition0() {
 			"auth.jwt.revocation.mode",
 			"auth.jwt.revocation.on_unavailable",
 			"auth.jwt.revocation.max_propagation_delay",
-			"auth.jwt.dev.trust_unverified_tokens",
+			"auth.jwt.dev.verify_tokens",
 		},
 		Defaults: map[string]string{
 			"auth.enabled":                          "false",
@@ -141,6 +142,7 @@ func registerConfigDefinition0() {
 			"auth.server.enabled":                   "false",
 			"auth.server.access_token_ttl":          "10m",
 			"auth.server.refresh_token_ttl":         "720h",
+			"auth.server.dev.verify_tokens":         "false",
 			"auth.oidc.identity_claim":              "sub",
 			"auth.oidc.admission":                   "authenticated",
 			"auth.oidc.auto_provision":              "true",
@@ -168,7 +170,7 @@ func registerConfigDefinition0() {
 			"auth.jwt.auto_provision":               "false",
 			"auth.jwt.claim.match":                  "any",
 			"auth.jwt.revocation.on_unavailable":    "refuse",
-			"auth.jwt.dev.trust_unverified_tokens":  "false",
+			"auth.jwt.dev.verify_tokens":            "false",
 		},
 		DependsOn: map[string][]configbind.Dependency{
 			"auth.backend":                              {{Key: "auth.enabled"}},
@@ -204,6 +206,7 @@ func registerConfigDefinition0() {
 			"auth.server.access_token_ttl":              {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.refresh_token_ttl":             {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.scopes":                        {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
+			"auth.server.dev.verify_tokens":             {{Key: "auth.enabled"}},
 			"auth.oidc.issuer":                          {{Key: "auth.mode", Op: "=", Values: []string{"oidc_only", "oidc_passkey"}}},
 			"auth.oidc.client_id":                       {{Key: "auth.mode", Op: "=", Values: []string{"oidc_only", "oidc_passkey"}}},
 			"auth.oidc.client_secret":                   {{Key: "auth.mode", Op: "=", Values: []string{"oidc_only", "oidc_passkey"}}},
@@ -263,7 +266,7 @@ func registerConfigDefinition0() {
 			"auth.jwt.revocation.mode":                  {{Key: "auth.mode", Op: "=", Values: []string{"jwt_only"}}},
 			"auth.jwt.revocation.on_unavailable":        {{Key: "auth.mode", Op: "=", Values: []string{"jwt_only"}}},
 			"auth.jwt.revocation.max_propagation_delay": {{Key: "auth.mode", Op: "=", Values: []string{"jwt_only"}}},
-			"auth.jwt.dev.trust_unverified_tokens":      {{Key: "auth.mode", Op: "=", Values: []string{"jwt_only"}}},
+			"auth.jwt.dev.verify_tokens":                {{Key: "auth.mode", Op: "=", Values: []string{"jwt_only"}}},
 		},
 		Secrets: map[string]string{
 			"auth.assurance.hint.secret":           "mask",
@@ -316,6 +319,7 @@ func registerConfigDefinition0() {
 			{Prefix: "auth", Key: "server.access_token_ttl", Help: "access token lifetime"},
 			{Prefix: "auth", Key: "server.refresh_token_ttl", Help: "refresh token lifetime; each use rotates it"},
 			{Prefix: "auth", Key: "server.scopes", Help: "scopes a client may request beyond those the MCP operations declare", Kind: cliparser.KindArray},
+			{Prefix: "auth", Key: "server.dev.verify_tokens", Help: "under pw dev, verify bearer tokens as production does", Kind: cliparser.KindBool},
 			{Prefix: "auth", Key: "oidc.issuer", Env: "AUTH_OIDC_ISSUER"},
 			{Prefix: "auth", Key: "oidc.client_id", Env: "AUTH_OIDC_CLIENT_ID"},
 			{Prefix: "auth", Key: "oidc.client_secret", Env: "AUTH_OIDC_CLIENT_SECRET"},
@@ -375,7 +379,7 @@ func registerConfigDefinition0() {
 			{Prefix: "auth", Key: "jwt.revocation.mode", Help: "off, token, subject, or both; required in jwt_only"},
 			{Prefix: "auth", Key: "jwt.revocation.on_unavailable", Help: "refuse or admit when the store cannot answer", Enum: []string{"refuse", "admit"}},
 			{Prefix: "auth", Key: "jwt.revocation.max_propagation_delay", Help: "how stale a cached revocation answer may be; zero disables the cache"},
-			{Prefix: "auth", Key: "jwt.dev.trust_unverified_tokens", Help: "development only: admit a token without verifying it", Kind: cliparser.KindBool},
+			{Prefix: "auth", Key: "jwt.dev.verify_tokens", Help: "under pw dev, verify bearer tokens as production does", Kind: cliparser.KindBool},
 		},
 		Apply: applyConfigDefinition0,
 		Scaffold: []configbind.ScaffoldField{
@@ -417,6 +421,7 @@ func registerConfigDefinition0() {
 			{Key: "server.access_token_ttl", Kind: configbind.ScaffoldDuration, Default: "10m", Help: "access token lifetime"},
 			{Key: "server.refresh_token_ttl", Kind: configbind.ScaffoldDuration, Default: "720h", Help: "refresh token lifetime; each use rotates it"},
 			{Key: "server.scopes", Kind: configbind.ScaffoldStringSlice, Help: "scopes a client may request beyond those the MCP operations declare"},
+			{Key: "server.dev.verify_tokens", Kind: configbind.ScaffoldBool, Default: "false", Help: "under pw dev, verify bearer tokens as production does"},
 			{Key: "oidc.issuer", Kind: configbind.ScaffoldString, Env: "AUTH_OIDC_ISSUER"},
 			{Key: "oidc.client_id", Kind: configbind.ScaffoldString, Env: "AUTH_OIDC_CLIENT_ID"},
 			{Key: "oidc.client_secret", Kind: configbind.ScaffoldString, Env: "AUTH_OIDC_CLIENT_SECRET"},
@@ -476,7 +481,7 @@ func registerConfigDefinition0() {
 			{Key: "jwt.revocation.mode", Kind: configbind.ScaffoldString, Help: "off, token, subject, or both; required in jwt_only"},
 			{Key: "jwt.revocation.on_unavailable", Kind: configbind.ScaffoldString, Default: "refuse", Help: "refuse or admit when the store cannot answer", Enum: []string{"refuse", "admit"}},
 			{Key: "jwt.revocation.max_propagation_delay", Kind: configbind.ScaffoldDuration, Help: "how stale a cached revocation answer may be; zero disables the cache"},
-			{Key: "jwt.dev.trust_unverified_tokens", Kind: configbind.ScaffoldBool, Default: "false", Help: "development only: admit a token without verifying it"},
+			{Key: "jwt.dev.verify_tokens", Kind: configbind.ScaffoldBool, Default: "false", Help: "under pw dev, verify bearer tokens as production does"},
 		},
 	})
 }
@@ -722,6 +727,15 @@ func applyConfigDefinition0(dst any, o *configbind.Overlay) error {
 	}
 	if v, ok := o.GetMulti("auth.server.scopes"); ok {
 		p.Server.Scopes = v
+	}
+	if v, ok := o.GetString("auth.server.dev.verify_tokens"); ok {
+		bb, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("configbind: auth.server.dev.verify_tokens: %w", err)
+		}
+		p.Server.Dev.VerifyTokens = bb
+	} else {
+		p.Server.Dev.VerifyTokens = false
 	}
 	if v, ok := o.GetString("auth.oidc.issuer"); ok {
 		p.OIDC.Issuer = v
@@ -1031,14 +1045,14 @@ func applyConfigDefinition0(dst any, o *configbind.Overlay) error {
 		}
 		p.JWT.Revocation.MaxPropagationDelay = d
 	}
-	if v, ok := o.GetString("auth.jwt.dev.trust_unverified_tokens"); ok {
+	if v, ok := o.GetString("auth.jwt.dev.verify_tokens"); ok {
 		bb, err := strconv.ParseBool(v)
 		if err != nil {
-			return fmt.Errorf("configbind: auth.jwt.dev.trust_unverified_tokens: %w", err)
+			return fmt.Errorf("configbind: auth.jwt.dev.verify_tokens: %w", err)
 		}
-		p.JWT.Dev.TrustUnverifiedTokens = bb
+		p.JWT.Dev.VerifyTokens = bb
 	} else {
-		p.JWT.Dev.TrustUnverifiedTokens = false
+		p.JWT.Dev.VerifyTokens = false
 	}
 	return nil
 }
