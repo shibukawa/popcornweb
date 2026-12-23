@@ -53,7 +53,7 @@ func newServerFixture(t *testing.T) *serverFixture {
 			"redirect_uris": []string{asRedirect}, "token_endpoint_auth_method": "none",
 		})
 	})
-	signer, err := newTokenSigner("")
+	signer, err := newTokenSigner("", nil)
 	if err != nil {
 		t.Fatal(err)
 	}

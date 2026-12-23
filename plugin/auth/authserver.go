@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -84,6 +85,10 @@ func (serverRecordCodec) Decode(encoded []byte) (serverRecord, error) {
 // Lifetimes the threat model fixes rather than leaves to configuration: an
 // authorization code is short-lived (A1), and so is a consent page left open.
 const (
+	// jwksMaxAge is how long a client or resource server may cache the
+	// metadata and the JWKS, and so how long a key published for rotation
+	// must wait before it signs.
+	jwksMaxAge = 5 * time.Minute
 	codeTTL    = 60 * time.Second
 	consentTTL = 10 * time.Minute
 )
@@ -93,7 +98,7 @@ func newAuthServer(ctx context.Context, rt *runtime, config Config) (*authServer
 	if strings.TrimSpace(server.SigningKey) == "" && !pwconfig.Development() {
 		return nil, errors.New("auth.server.signing_key is required outside development; a generated key would invalidate every token on restart")
 	}
-	signer, err := newTokenSigner(server.SigningKey)
+	signer, err := newTokenSigner(server.SigningKey, server.VerificationKeys)
 	if err != nil {
 		return nil, err
 	}
@@ -203,7 +208,7 @@ func (s *authServer) writePublicJSON(x Exchange, body []byte) {
 	}
 	x.SetHeader("Content-Type", "application/json")
 	x.SetHeader("Access-Control-Allow-Origin", "*")
-	x.SetHeader("Cache-Control", "public, max-age=300")
+	x.SetHeader("Cache-Control", "public, max-age="+strconv.Itoa(int(jwksMaxAge.Seconds())))
 	if x.Method() == "HEAD" {
 		x.Write(200, nil)
 		return

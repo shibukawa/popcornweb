@@ -743,6 +743,7 @@ external issuer is involved.
 | `issuer` | *(empty)* | **required**: the deployment's origin, e.g. `https://app.example.com` |
 | `resources` | `[]` | **required**: resource URIs tokens are issued for, e.g. the MCP endpoint's URL |
 | `signing_key` | *(empty)* | PEM RSA private key, at least 2048 bits; also `AUTH_SERVER_SIGNING_KEY`. Required outside development |
+| `verification_keys` | `[]` | PEM RSA keys also published in the JWKS and accepted, never signed with; at most 4. For rotation |
 | `access_token_ttl` | `"10m"` | access token lifetime; at most 1 hour |
 | `refresh_token_ttl` | `"720h"` | refresh token lifetime; each use rotates it |
 | `scopes` | `[]` | scopes offered beyond those the MCP operations declare |
@@ -759,6 +760,15 @@ one again revokes the whole chain, its access tokens included. `/oauth/revoke` e
 `resources` must be https; plain http on localhost is a development
 convenience only. Pair it with `server.mcp_authorization_servers =
 ["<issuer>"]`, so the MCP endpoint points clients here.
+
+To rotate the signing key without invalidating a token, deploy three times.
+First add the new key to `verification_keys`, and wait five minutes, which is
+how long a client may cache the JWKS. Then make it `signing_key` and move the
+old key to `verification_keys`, as its public half (`PUBLIC KEY` PEM) so the
+private half can be destroyed. Once `access_token_ttl` has passed, every token
+the old key signed has expired, and you remove it. A suspected leak skips the
+waiting: replace `signing_key` at once and accept that every token is refused
+and every client signs in again.
 
 ## A key you set that the startup summary does not show
 
