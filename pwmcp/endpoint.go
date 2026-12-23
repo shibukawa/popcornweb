@@ -34,8 +34,13 @@ type EndpointSettings struct {
 	// the endpoint's access tokens. Naming any makes the endpoint a protected
 	// resource. It answers 401 without authentication, publishes RFC 9728
 	// metadata, and checks each operation's scope against the caller's.
-	// Empty serves without authentication.
+	// Empty serves without authentication, which is a deployment's choice:
+	// an open website may serve one.
 	AuthorizationServers []string
+	// Development is whether APP_ENV is development. Only there may an
+	// authorization server be named over plain http on loopback, which is how
+	// a local identity provider is reached under pw dev.
+	Development bool
 }
 
 // ResourcePath is where Resources are addressed beneath the origin. It is
@@ -85,7 +90,7 @@ func NewEndpoint(settings EndpointSettings) (*Endpoint, error) {
 		return nil, errors.New("MCP tools: " + message + "; rename one of them")
 	}
 	for _, issuer := range settings.AuthorizationServers {
-		if err := validateIssuer(issuer); err != nil {
+		if err := validateIssuer(issuer, settings.Development); err != nil {
 			return nil, err
 		}
 	}
@@ -111,8 +116,10 @@ func bundleMode(value string) (bool, error) {
 
 // validateIssuer checks one authorization server: an issuer identifier is an
 // https URL with no query or fragment (RFC 8414 section 2), or plain http on
-// this machine during development.
-func validateIssuer(issuer string) error {
+// this machine during development. Outside development, http is refused even
+// on loopback: authenticating callers and then fetching the issuer's keys in
+// the clear is verification that only looks strict.
+func validateIssuer(issuer string, development bool) error {
 	parsed, err := url.Parse(issuer)
 	if err != nil || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
 		return fmt.Errorf("server.mcp_authorization_servers: %q must be an issuer URL, e.g. https://auth.example.com", issuer)
@@ -120,10 +127,10 @@ func validateIssuer(issuer string) error {
 	if parsed.Scheme == "https" {
 		return nil
 	}
-	if host := parsed.Hostname(); parsed.Scheme == "http" && (host == "localhost" || host == "127.0.0.1" || host == "::1") {
+	if host := parsed.Hostname(); development && parsed.Scheme == "http" && (host == "localhost" || host == "127.0.0.1" || host == "::1") {
 		return nil
 	}
-	return fmt.Errorf("server.mcp_authorization_servers: %q must be https except for localhost", issuer)
+	return fmt.Errorf("server.mcp_authorization_servers: %q must be https (plain http to localhost is allowed only in development)", issuer)
 }
 
 // ValidateEndpointSettings reports what is wrong with a configured path and

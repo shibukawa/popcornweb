@@ -287,6 +287,9 @@ func Setup(ctx context.Context) (Step, error) {
 	if err := checkDevRelaxation(config.JWT); err != nil {
 		return nil, err
 	}
+	if err := refuseLaxVerification(config, pwconfig.Development()); err != nil {
+		return nil, err
+	}
 	if config.usesJWT() {
 		// A bearer request carries its own credential, so this mode needs
 		// neither a session backend nor the correlation storage every ceremony

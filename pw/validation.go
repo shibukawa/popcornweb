@@ -332,7 +332,7 @@ func validateServerConfig(config ServerConfig) error {
 	}
 	if config.MCP != "" {
 		if _, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{Path: config.MCP, Origin: config.MCPOrigin, Bundle: config.MCPBundle,
-			AuthorizationServers: config.MCPAuthorizationServers}); err != nil {
+			AuthorizationServers: config.MCPAuthorizationServers, Development: pwconfig.Development()}); err != nil {
 			return err
 		}
 	}

@@ -191,10 +191,10 @@ func TestAuthorizationServersAreValidated(t *testing.T) {
 	}{
 		{"https://auth.example.com", ""},
 		{"https://auth.example.com/tenant/v2.0", ""},
-		{"http://localhost:9000", ""},
 		{"auth.example.com", "must be an issuer URL"},
 		{"https://auth.example.com?x=1", "must be an issuer URL"},
-		{"http://auth.example.com", "https except for localhost"},
+		{"http://auth.example.com", "must be https"},
+		{"http://localhost:9000", "allowed only in development"},
 	} {
 		_, err := NewEndpoint(EndpointSettings{Path: "/mcp", Origin: "https://app.example.com",
 			Capabilities: &pwruntime.CapabilitySet{}, AuthorizationServers: []string{testCase.issuer}})
@@ -204,5 +204,18 @@ func TestAuthorizationServersAreValidated(t *testing.T) {
 		case testCase.wantErr != "" && (err == nil || !strings.Contains(err.Error(), testCase.wantErr)):
 			t.Errorf("%s: error %v, want %q", testCase.issuer, err, testCase.wantErr)
 		}
+	}
+}
+
+// A local identity provider over http is fine under pw dev, and only there.
+func TestLoopbackHTTPIssuerOnlyInDevelopment(t *testing.T) {
+	settings := EndpointSettings{Path: "/mcp", Origin: "http://localhost:8080", Capabilities: &pwruntime.CapabilitySet{},
+		AuthorizationServers: []string{"http://localhost:9000"}, Development: true}
+	if _, err := NewEndpoint(settings); err != nil {
+		t.Errorf("development: %v", err)
+	}
+	settings.Development = false
+	if _, err := NewEndpoint(settings); err == nil {
+		t.Error("an http issuer was accepted outside development")
 	}
 }

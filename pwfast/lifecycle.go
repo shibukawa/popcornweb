@@ -12,6 +12,7 @@ import (
 	"github.com/shibukawa/popcornweb/internal/apidoc"
 	"github.com/shibukawa/popcornweb/internal/requestorigin"
 	"github.com/shibukawa/popcornweb/middlewares"
+	"github.com/shibukawa/popcornweb/pwconfig"
 	"github.com/shibukawa/popcornweb/pwmcp"
 	"github.com/shibukawa/popcornweb/pwruntime"
 	"github.com/shibukawa/popcornweb/session"
@@ -309,7 +310,7 @@ func Middlewares(handler fasthttp.RequestHandler, options RuntimeOptions) (fasth
 	// transport serves and refuses exactly what the other one does.
 	mcp, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{
 		Path: settings.MCP, Origin: settings.MCPOrigin, Bundle: settings.MCPBundle, Info: pwmcp.ProgramInfo(),
-		AuthorizationServers: settings.MCPAuthorizationServers,
+		AuthorizationServers: settings.MCPAuthorizationServers, Development: pwconfig.Development(),
 	})
 	if err != nil {
 		return nil, err
