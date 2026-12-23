@@ -120,10 +120,15 @@ type Request struct {
 type Response struct {
 	Status      int
 	ContentType string
-	// Allow is set on a 405, the one answer that needs a header besides the
-	// content type.
+	// Allow is set on a 405.
 	Allow string
-	Body  []byte
+	// WWWAuthenticate is set on a 401 or 403 from a protected endpoint.
+	// Such an answer is also never cached.
+	WWWAuthenticate string
+	// AllowAnyOrigin marks a public document a browser-based client may read
+	// from any origin, as the protected-resource metadata is.
+	AllowAnyOrigin bool
+	Body           []byte
 }
 
 // Serve answers one POST to the MCP endpoint.
@@ -424,5 +429,5 @@ func errorResponse(id json.RawMessage, failure *Error) Response {
 	if status == 0 {
 		status = 200
 	}
-	return Response{Status: status, ContentType: "application/json", Body: body}
+	return Response{Status: status, ContentType: "application/json", Body: body, WWWAuthenticate: failure.WWWAuthenticate}
 }

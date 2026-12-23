@@ -58,6 +58,8 @@ type ChainSettings struct {
 	MCP       string
 	MCPOrigin string
 	MCPBundle string
+	// MCPAuthorizationServers makes the endpoint a protected resource.
+	MCPAuthorizationServers []string
 	// CSRF is the cross-site check's configuration, carried whole because the
 	// check reads most of it: the scope patterns, the token names, the cookie
 	// name and the lifetime.

@@ -30,6 +30,17 @@ type EndpointSettings struct {
 	Capabilities *pwruntime.CapabilitySet
 	// Bundle is server.mcp_bundle: "tier" (also the empty default) or "none".
 	Bundle string
+	// AuthorizationServers is server.mcp_authorization_servers: the issuers of
+	// the endpoint's access tokens. Naming any makes the endpoint a protected
+	// resource. It answers 401 without authentication, publishes RFC 9728
+	// metadata, and checks each operation's scope against the caller's.
+	// Empty serves without authentication, which is a deployment's choice:
+	// an open website may serve one.
+	AuthorizationServers []string
+	// Development is whether APP_ENV is development. Only there may an
+	// authorization server be named over plain http on loopback, which is how
+	// a local identity provider is reached under pw dev.
+	Development bool
 }
 
 // ResourcePath is where Resources are addressed beneath the origin. It is
@@ -44,6 +55,7 @@ type Endpoint struct {
 	path   string
 	origin string
 	server *Server
+	auth   *authorization
 }
 
 // NewEndpoint builds the endpoint, or returns nil when Path is empty. The
@@ -77,9 +89,19 @@ func NewEndpoint(settings EndpointSettings) (*Endpoint, error) {
 	if message, conflict := pwruntime.ExposureConflict(capabilities); conflict {
 		return nil, errors.New("MCP tools: " + message + "; rename one of them")
 	}
+	for _, issuer := range settings.AuthorizationServers {
+		if err := validateIssuer(issuer, settings.Development); err != nil {
+			return nil, err
+		}
+	}
 	server := NewServer(info)
-	Mount(server, capabilities, MountOptions{ResourceBase: origin + ResourcePath, Bundle: bundle})
-	return &Endpoint{path: settings.Path, origin: origin, server: server}, nil
+	auth := newAuthorization(origin, settings.Path, settings.AuthorizationServers, capabilities, info)
+	options := MountOptions{ResourceBase: origin + ResourcePath, Bundle: bundle}
+	if auth != nil {
+		options.Authorize, options.StepUp = authorize, true
+	}
+	Mount(server, capabilities, options)
+	return &Endpoint{path: settings.Path, origin: origin, server: server, auth: auth}, nil
 }
 
 func bundleMode(value string) (bool, error) {
@@ -90,6 +112,25 @@ func bundleMode(value string) (bool, error) {
 		return false, nil
 	}
 	return false, fmt.Errorf("server.mcp_bundle must be tier or none: %q", value)
+}
+
+// validateIssuer checks one authorization server: an issuer identifier is an
+// https URL with no query or fragment (RFC 8414 section 2), or plain http on
+// this machine during development. Outside development, http is refused even
+// on loopback: authenticating callers and then fetching the issuer's keys in
+// the clear is verification that only looks strict.
+func validateIssuer(issuer string, development bool) error {
+	parsed, err := url.Parse(issuer)
+	if err != nil || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return fmt.Errorf("server.mcp_authorization_servers: %q must be an issuer URL, e.g. https://auth.example.com", issuer)
+	}
+	if parsed.Scheme == "https" {
+		return nil
+	}
+	if host := parsed.Hostname(); development && parsed.Scheme == "http" && (host == "localhost" || host == "127.0.0.1" || host == "::1") {
+		return nil
+	}
+	return fmt.Errorf("server.mcp_authorization_servers: %q must be https (plain http to localhost is allowed only in development)", issuer)
 }
 
 // ValidateEndpointSettings reports what is wrong with a configured path and
@@ -148,13 +189,29 @@ func (e *Endpoint) Serve(ctx context.Context, request Request) Response {
 			return Response{Status: http.StatusForbidden}
 		}
 	}
+	if e.auth != nil {
+		authentication := pwruntime.RequestAuthentication(ctx)
+		if !authentication.Authenticated {
+			return e.auth.challenge()
+		}
+		if !e.auth.admitsAudience(authentication) {
+			return e.auth.wrongAudience()
+		}
+	}
 	return e.server.Serve(ctx, request)
 }
 
 // HTTPHandler serves the endpoint over net/http, with the same body limit as
 // Server.HTTPHandler.
 func (e *Endpoint) HTTPHandler() http.Handler {
-	return serveOverHTTP(e.Serve)
+	protocol := serveOverHTTP(e.Serve)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if e.IsMetadataPath(r.URL.Path) {
+			WriteHTTP(w, e.ServeMetadata(r.Method))
+			return
+		}
+		protocol.ServeHTTP(w, r)
+	})
 }
 
 // sameOrigin compares two serialized origins. The scheme and the host are

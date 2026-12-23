@@ -12,6 +12,7 @@ import (
 	"github.com/shibukawa/popcornweb/internal/apidoc"
 	"github.com/shibukawa/popcornweb/internal/requestorigin"
 	"github.com/shibukawa/popcornweb/middlewares"
+	"github.com/shibukawa/popcornweb/pwconfig"
 	"github.com/shibukawa/popcornweb/pwmcp"
 	"github.com/shibukawa/popcornweb/pwruntime"
 	"github.com/shibukawa/popcornweb/session"
@@ -309,9 +310,15 @@ func Middlewares(handler fasthttp.RequestHandler, options RuntimeOptions) (fasth
 	// transport serves and refuses exactly what the other one does.
 	mcp, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{
 		Path: settings.MCP, Origin: settings.MCPOrigin, Bundle: settings.MCPBundle, Info: pwmcp.ProgramInfo(),
+		AuthorizationServers: settings.MCPAuthorizationServers, Development: pwconfig.Development(),
 	})
 	if err != nil {
 		return nil, err
+	}
+	// Above the guard, beside the probes, for the reason the other transport
+	// gives: a client reads the metadata before it holds a credential.
+	if mcp != nil {
+		frames = append(frames, Frame{Slot: SlotOperational, Name: "mcp_metadata", Middleware: MCPMetadata(mcp)})
 	}
 	frames = append(frames, Frame{Slot: SlotAPIDoc, Name: "apidoc",
 		Middleware: DocumentationEndpoints(settings.OpenAPI, settings.APIDoc, settings.APIDocPath, catalog, mcp)})

@@ -67,3 +67,25 @@ func TestMCPEndpointRefusesBadSettingsAtStartup(t *testing.T) {
 		t.Errorf("error %v", err)
 	}
 }
+
+func TestProtectedMCPEndpoint(t *testing.T) {
+	publishChainSettings(t, pwruntime.ChainSettings{MCP: "/mcp", MCPOrigin: "https://app.example.com",
+		MCPAuthorizationServers: []string{"https://auth.example.com"}})
+	handler, err := Middlewares(func(r *fasthttp.RequestCtx) { r.SetStatusCode(fasthttp.StatusNotFound) }, RuntimeOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, header, body := serve(t, handler, "/.well-known/oauth-protected-resource/mcp")
+	if status != fasthttp.StatusOK || !strings.Contains(body, `"resource":"https://app.example.com/mcp"`) ||
+		!strings.Contains(header, "Access-Control-Allow-Origin: *") {
+		t.Errorf("metadata: %d %s\n%s", status, body, header)
+	}
+	requestHeaders := "MCP-Protocol-Version: 2026-07-28\r\nMcp-Method: server/discover\r\n" +
+		"Content-Type: application/json\r\nContent-Length: " + strconv.Itoa(len(mcpDiscover)) + "\r\n"
+	status, header, _ = serveRequest(t, handler, "POST", "/mcp", requestHeaders, mcpDiscover)
+	if status != fasthttp.StatusUnauthorized ||
+		!strings.Contains(header, `resource_metadata="https://app.example.com/.well-known/oauth-protected-resource/mcp"`) ||
+		!strings.Contains(header, "Cache-Control: no-store") {
+		t.Errorf("anonymous call: %d\n%s", status, header)
+	}
+}

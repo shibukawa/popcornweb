@@ -130,9 +130,25 @@ func buildRuntimeHandler(handler http.Handler, server ServerConfig, security Sec
 	// and its operations, and it belongs behind whatever protects the routes.
 	mcp, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{
 		Path: server.MCP, Origin: server.MCPOrigin, Bundle: server.MCPBundle, Info: pwmcp.ProgramInfo(),
+		AuthorizationServers: server.MCPAuthorizationServers, Development: pwconfig.Development(),
 	})
 	if err != nil {
 		return nil, err
+	}
+	// The protected-resource metadata is answered above the guard and the
+	// authentication frames, beside the probes. A client reads it before it
+	// holds any credential, so a deployment that guards every path must not
+	// hide it.
+	if mcp != nil {
+		frames = append(frames, chainFrame{slot: SlotOperational, name: "mcp_metadata", middleware: func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if mcp.IsMetadataPath(r.URL.Path) {
+					pwmcp.WriteHTTP(w, mcp.ServeMetadata(r.Method))
+					return
+				}
+				next.ServeHTTP(w, r)
+			})
+		}})
 	}
 	frames = append(frames, chainFrame{slot: SlotAPIDoc, name: "apidoc", middleware: func(next http.Handler) http.Handler {
 		return documentationEndpoints(next, server, catalog, mcp)

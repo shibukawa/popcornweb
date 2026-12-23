@@ -19,8 +19,14 @@ type Authentication struct {
 	// Principal is an optional application-defined typed value. Middleware must
 	// freeze or copy mutable claims before installing it.
 	Principal any
-	// Scope carries optional tenant, role, or permission values.
-	Scope           []string
+	// Scope carries optional tenant, role, or permission values. For a bearer
+	// token, it is the scopes the token grants.
+	Scope []string
+	// Audience is a bearer token's verified aud: the resources it was issued
+	// for. A resource that checks it refuses a token meant for another
+	// service, whatever the deployment's verification settings say. It is
+	// empty for a session.
+	Audience        []string
 	AuthenticatedAt time.Time
 	ExpiresAt       time.Time
 }
