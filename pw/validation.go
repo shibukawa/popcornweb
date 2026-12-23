@@ -330,6 +330,11 @@ func validateServerConfig(config ServerConfig) error {
 	if err := pwmcp.ValidateEndpointSettings(config.MCP, config.MCPOrigin); err != nil {
 		return err
 	}
+	if config.MCP != "" {
+		if _, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{Path: config.MCP, Origin: config.MCPOrigin, Bundle: config.MCPBundle}); err != nil {
+			return err
+		}
+	}
 	seen := map[string]string{}
 	for key, endpoint := range operationalEndpointPaths(config) {
 		if err := validateEndpointPath(key, endpoint); err != nil {

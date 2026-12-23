@@ -20,6 +20,7 @@ import (
 	"sync"
 
 	"github.com/shibukawa/popcornweb/internal/pwgen"
+	"github.com/shibukawa/popcornweb/pwruntime"
 	"github.com/shibukawa/tinybind-go/generator"
 	tbparser "github.com/shibukawa/tinybind-go/parser"
 	"github.com/shibukawa/tinybind-go/routetree"
@@ -175,6 +176,9 @@ func generateProject(ctx context.Context, check bool, stdout io.Writer, listPath
 		}
 		changes = append(changes, planned...)
 	}
+	if err := reportToolBudget(root, config.Generate, directories, stdout); err != nil {
+		return 0, err
+	}
 	// The second transport's page tree reads the derived handlers the stages
 	// above produced, so it is planned after them and against the tree on disk.
 	changes, err = planSecondBuildPages(root, config, check, changes, messages)
@@ -288,7 +292,11 @@ func planBootstrapLink(root string, config projectConfig, declared []resolvedPac
 	} else if !os.IsNotExist(err) {
 		return nil, err
 	}
-	if len(documents) == 0 && !hasPublic && len(declared) == 0 {
+	capabilityImports, err := capabilityPackages(root, config.Generate)
+	if err != nil {
+		return nil, err
+	}
+	if len(documents) == 0 && !hasPublic && len(declared) == 0 && len(capabilityImports) == 0 {
 		if _, err := os.Stat(target); err == nil {
 			filtered = append(filtered, fileChange{path: target, remove: true})
 		} else if !os.IsNotExist(err) {
@@ -325,6 +333,17 @@ func planBootstrapLink(root string, config projectConfig, declared []resolvedPac
 	// separate file rather than the mechanism.
 	for _, pkg := range declared {
 		imports = append(imports, pkg.ImportPath())
+	}
+	// A capability package registers its operations from init, so it has to be
+	// linked, and nothing else imports it: no handler calls a tool. Without
+	// this, an application that forgot the import would serve an empty tool
+	// list, with no error to say why.
+	for _, directory := range capabilityImports {
+		relative, err := filepath.Rel(root, directory)
+		if err != nil {
+			return nil, err
+		}
+		imports = append(imports, modulePath+"/"+filepath.ToSlash(relative))
 	}
 	sort.Strings(imports)
 	imports = slicesCompact(imports)
@@ -1927,4 +1946,73 @@ func applyFileChanges(changes []fileChange) error {
 		}
 	}
 	return nil
+}
+
+// toolBudget is how many tools one server should show a model. A client
+// shares its tool limit across every server it connects to (VS Code refuses
+// more than 128 per request), so docs/design/mcp-first-architecture.md
+// section 3.7 keeps a server near 30.
+const toolBudget = 30
+
+// reportToolBudget counts the tools a model would see, under the default
+// bundling, and warns when the count is over the budget. It counts with
+// pwruntime.ExposeTools, the rule the endpoint itself serves with, so the
+// number is the one a client will see.
+func reportToolBudget(root string, scope generationScope, directories []string, stdout io.Writer) error {
+	var refs []pwruntime.OperationRef
+	for _, directory := range directories {
+		purposes := directoryPurposes(root, scope, directory)
+		kind, ok := purposes.capabilityKind()
+		if !ok {
+			continue
+		}
+		capabilities, err := pwgen.ScanCapabilities(directory, kind, purposes.capabilityPrefix)
+		if err != nil {
+			return err
+		}
+		for _, c := range capabilities {
+			tier := pwruntime.TierRead
+			if c.Kind == pwgen.KindTool {
+				tier = pwruntime.TierOf(pwruntime.Annotations{Destructive: c.Destructive})
+			}
+			refs = append(refs, pwruntime.OperationRef{Name: c.ID, Tier: tier, AppOnly: c.AppOnly})
+		}
+	}
+	exposed := pwruntime.ExposeTools(refs, true)
+	if len(exposed) > toolBudget {
+		fmt.Fprintf(stdout, "pw: warning: the MCP endpoint shows models %d tools, over the budget of %d. "+
+			"A client shares its tool limit across every server it connects to. Put related operations in one directory "+
+			"so they share a tool, or mark UI-only operations AppOnly.\n", len(exposed), toolBudget)
+	}
+	return nil
+}
+
+// capabilityPackages lists the directories of the resources/ and tools/ trees
+// that declare at least one operation, which are the ones holding a
+// registration to link.
+func capabilityPackages(root string, scope generationScope) ([]string, error) {
+	seen := map[string]bool{}
+	var directories []string
+	err := walkSources(root, append(append([]string(nil), scope.Resources...), scope.Tools...), func(path string, entry fs.DirEntry) error {
+		directory := filepath.Dir(path)
+		if seen[directory] || !strings.HasSuffix(entry.Name(), ".go") {
+			return nil
+		}
+		seen[directory] = true
+		purposes := directoryPurposes(root, scope, directory)
+		kind, ok := purposes.capabilityKind()
+		if !ok {
+			return nil
+		}
+		capabilities, err := pwgen.ScanCapabilities(directory, kind, purposes.capabilityPrefix)
+		if err != nil {
+			return err
+		}
+		if len(capabilities) > 0 {
+			directories = append(directories, directory)
+		}
+		return nil
+	})
+	sort.Strings(directories)
+	return directories, err
 }

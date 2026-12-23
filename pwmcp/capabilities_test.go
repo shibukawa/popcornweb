@@ -164,10 +164,10 @@ func TestToolsListShowsWhatThisCallerMaySee(t *testing.T) {
 		ui        bool
 		want      string
 	}{
-		{"no authorization configured, not a host", nil, false, "users.retire"},
-		{"no authorization configured, an MCP Apps host", nil, true, "users.reorder,users.retire"},
-		{"without the scope", scopes(), true, "users.reorder"},
-		{"with the scope", scopes("users:write"), false, "users.retire"},
+		{"no authorization configured, not a host", nil, false, "announcements,users.get,users.retire"},
+		{"no authorization configured, an MCP Apps host", nil, true, "announcements,users.get,users.retire,users.reorder"},
+		{"without the scope", scopes(), true, "announcements,users.reorder"},
+		{"with the scope", scopes("users:write"), false, "announcements,users.retire"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			got := request(t, mountedServer(t, testCase.authorize), MethodToolsList, "", testCase.ui)

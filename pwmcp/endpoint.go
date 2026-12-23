@@ -28,6 +28,8 @@ type EndpointSettings struct {
 	// Capabilities is the table to serve. Nil serves the application's own,
 	// pwruntime.DefaultCapabilities.
 	Capabilities *pwruntime.CapabilitySet
+	// Bundle is server.mcp_bundle: "tier" (also the empty default) or "none".
+	Bundle string
 }
 
 // ResourcePath is where Resources are addressed beneath the origin. It is
@@ -54,6 +56,10 @@ func NewEndpoint(settings EndpointSettings) (*Endpoint, error) {
 	if err := ValidateEndpointSettings(settings.Path, settings.Origin); err != nil {
 		return nil, err
 	}
+	bundle, err := bundleMode(settings.Bundle)
+	if err != nil {
+		return nil, err
+	}
 	origin := strings.TrimSuffix(settings.Origin, "/")
 	info := settings.Info
 	if info.Name == "" {
@@ -68,9 +74,22 @@ func NewEndpoint(settings EndpointSettings) (*Endpoint, error) {
 	if capabilities == nil {
 		capabilities = pwruntime.DefaultCapabilities
 	}
+	if message, conflict := pwruntime.ExposureConflict(capabilities); conflict {
+		return nil, errors.New("MCP tools: " + message + "; rename one of them")
+	}
 	server := NewServer(info)
-	Mount(server, capabilities, MountOptions{ResourceBase: origin + ResourcePath})
+	Mount(server, capabilities, MountOptions{ResourceBase: origin + ResourcePath, Bundle: bundle})
 	return &Endpoint{path: settings.Path, origin: origin, server: server}, nil
+}
+
+func bundleMode(value string) (bool, error) {
+	switch value {
+	case "", "tier":
+		return true, nil
+	case "none":
+		return false, nil
+	}
+	return false, fmt.Errorf("server.mcp_bundle must be tier or none: %q", value)
 }
 
 // ValidateEndpointSettings reports what is wrong with a configured path and

@@ -103,6 +103,7 @@ environment variable.
 | `api_catalog_origin` | *(empty)* | absolute origin the catalog's links are built from; empty writes them relative |
 | `mcp` | *(empty)* | Model Context Protocol endpoint path, e.g. `/mcp` |
 | `mcp_origin` | *(empty)* | absolute origin this deployment is reached at, e.g. `https://app.example.com`; required with `mcp` |
+| `mcp_bundle` | `"tier"` | how operations become model-facing tools: `tier` or `none` |
 | `public.enabled` | `true` | serve the embedded static assets |
 | `public.mount` | `"/public"` | where they are mounted |
 | `public.read_local` | `false` | read from disk instead of the embedded tree |
@@ -141,8 +142,19 @@ refuse. It must be `https`, except for `http://localhost` and loopback
 addresses during development. The endpoint is excluded from the
 [CSRF check](#security) automatically, because an MCP client holds no
 session to bind a token to. The endpoint answers `server/discover` today, and
-lists the resources and tools that generation will register from the
-`resources/` and `tools/` trees, which is still being built.
+lists the resources and tools generation registers from the
+[`resources/` and `tools/` trees](/reference/build-configuration/). Every
+resource is also offered as a read-only tool of the same name, because a model
+calls tools and never reads resources itself.
+
+`mcp_bundle` keeps the tool list short. A client shares its tool limit across
+every server it connects to, so under `tier` the operations of one directory
+that share a risk tier (read, additive write, destructive) are offered as one
+tool, `users.write` for example, whose `action` argument picks the operation.
+A tier with a single operation keeps that operation's own name. Destructive
+operations are never bundled with safer ones, because a host decides per tool
+whether to ask a person first. `none` offers every operation as its own tool,
+which suits a server small enough that the list is short anyway.
 
 ## `[middleware]`
 

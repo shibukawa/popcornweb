@@ -409,6 +409,8 @@ func TeamsPage(w http.ResponseWriter, r *http.Request) {
 
 #### 束ね方を変える
 
+実装メモ (2026-12-23): 束ね方は、ビルドの設定ではなく実行時の設定 `server.mcp_bundle` (`tier` / `none`) になった。どの操作を束ねるかは、`pwruntime.ExposeTools` が集合全体から一度だけ決め、リクエストごとにはスコープで中身を絞るだけにした。こうすると、ツールの名前が呼び出し元で変わらない。`catalog` 方式と `group.go` による上書きは、まだ作っていない。予算の検査は `pw generate` が警告として出す (推定トークン数はまだ出さない)。
+
 - `popcornweb.toml` の `[mcp] bundle` で方式を選ぶ。
   - `"tier"`: 上の既定。
   - `"none"`: 操作をそのまま公開する。小さいアプリ向け。

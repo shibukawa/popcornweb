@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"strings"
 
 	"github.com/shibukawa/popcornweb/pwruntime"
@@ -29,20 +30,53 @@ type MountOptions struct {
 	// answered as if it did not exist. Admitting that it exists would tell an
 	// unauthorized caller what the application can do.
 	Authorize func(ctx context.Context, scope string) bool
+	// Bundle shares one tool among a group's operations of one risk tier
+	// (pwruntime.ExposeTools). It is server.mcp_bundle's "tier", the default.
+	// False exposes every operation as its own tool.
+	Bundle bool
 }
 
 // Mount routes tools/list, tools/call, resources/list,
 // resources/templates/list and resources/read to the set, and adds tools and
 // resources to what server/discover advertises.
 //
+// Every Resource is also offered as a read-only tool of the same name, its
+// twin. A model calls tools and never reads resources itself, so without the
+// twin nothing a model can do would reach the application's data.
+//
+// Which operations share a tool is decided here, once, from the whole set.
+// A request then only filters out the members its caller may not use, so a
+// tool's name does not change with the caller's scopes.
+//
 // The results are read through the caller's authorization, so they carry
 // cacheScope "private" and a TTL of zero. A public resource read is the one
 // exception, marked "public".
+//
+// Mount panics on a set where one tool name would mean two things, such as a
+// tool named like a bundle. That is a naming mistake in the application, and
+// NewEndpoint reports it as a startup error first.
 func Mount(server *Server, set *pwruntime.CapabilitySet, options MountOptions) {
 	if options.ResourceBase == "" {
 		panic("pwmcp: Mount needs a ResourceBase")
 	}
-	m := &mounted{set: set, options: options, logger: server}
+	if message, conflict := pwruntime.ExposureConflict(set); conflict {
+		panic("pwmcp: " + message)
+	}
+	m := &mounted{set: set, options: options, logger: server, operations: map[string]*operation{}}
+	var refs []pwruntime.OperationRef
+	for _, resource := range set.Resources() {
+		m.operations[resource.Name] = twinOperation(resource)
+		refs = append(refs, pwruntime.ResourceTwinRef(resource))
+	}
+	for _, tool := range set.Tools() {
+		m.operations[tool.Name] = toolOperation(tool)
+		refs = append(refs, pwruntime.ToolRef(tool))
+	}
+	m.exposed = pwruntime.ExposeTools(refs, options.Bundle)
+	m.exposedByName = make(map[string]pwruntime.ExposedTool, len(m.exposed))
+	for _, exposed := range m.exposed {
+		m.exposedByName[exposed.Name] = exposed
+	}
 	server.Route(MethodToolsList, m.listTools)
 	server.Route(MethodToolsCall, m.callTool)
 	server.Route(MethodResourcesList, m.listResources)
@@ -60,23 +94,98 @@ type mounted struct {
 	set     *pwruntime.CapabilitySet
 	options MountOptions
 	logger  *Server
+
+	operations    map[string]*operation
+	exposed       []pwruntime.ExposedTool
+	exposedByName map[string]pwruntime.ExposedTool
+}
+
+// operation is one Tool or one Resource's twin, as a tool caller reaches it.
+type operation struct {
+	name        string
+	title       string
+	description string
+	inputSchema string
+	// outputSchema is empty for a tool that has none.
+	outputSchema string
+	annotations  pwruntime.Annotations
+	scope        string
+	appOnly      bool
+	run          func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error)
+	// def is the input schema as a bundle embeds it: with an $id, so that its
+	// own #/$defs references keep resolving inside the bundle's schema.
+	def json.RawMessage
+}
+
+func toolOperation(tool pwruntime.Tool) *operation {
+	return withDef(&operation{
+		name: tool.Name, title: tool.Title, description: tool.Description,
+		inputSchema: tool.InputSchema, outputSchema: tool.OutputSchema,
+		annotations: tool.Annotations, scope: tool.Scope,
+		appOnly: tool.Visibility == pwruntime.VisibleToAppOnly,
+		run:     tool.Call,
+	})
+}
+
+// twinNotFound is what a twin tool reports for a Resource that is not there.
+// It is a tool result the model reads, not an error it cannot.
+const twinNotFound = "nothing was found for these arguments"
+
+func twinOperation(resource pwruntime.Resource) *operation {
+	return withDef(&operation{
+		name: resource.Name, title: resource.Title, description: resource.Description,
+		inputSchema: resource.InputSchema, outputSchema: resource.OutputSchema,
+		// Reading changes nothing, may be repeated, and stays inside this
+		// application.
+		annotations: pwruntime.Annotations{ReadOnly: true, Idempotent: true},
+		scope:       resource.Scope,
+		run: func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error) {
+			data, err := resource.Read(ctx, arguments)
+			if errors.Is(err, pwruntime.ErrResourceNotFound) {
+				return pwruntime.ToolOutcome{}, pwruntime.ToolFailure(twinNotFound)
+			}
+			if err != nil {
+				return pwruntime.ToolOutcome{}, err
+			}
+			return pwruntime.ToolOutcome{Structured: data}, nil
+		},
+	})
+}
+
+func withDef(op *operation) *operation {
+	var schema map[string]json.RawMessage
+	if json.Unmarshal([]byte(op.inputSchema), &schema) == nil && schema != nil {
+		delete(schema, "$schema")
+		id, _ := json.Marshal("urn:popcornweb:operation:" + op.name)
+		schema["$id"] = id
+		op.def, _ = json.Marshal(schema)
+	}
+	if op.def == nil {
+		op.def = json.RawMessage(op.inputSchema)
+	}
+	return op
 }
 
 func (m *mounted) allowed(ctx context.Context, scope string) bool {
 	return scope == "" || m.options.Authorize == nil || m.options.Authorize(ctx, scope)
 }
 
-// visible reports whether this caller may see a tool. An app-only tool exists
-// only for a client that declared the MCP Apps extension on this request. A
-// client that did not is not a host, and listing such a tool to it would put
-// UI plumbing into a model's context.
-func (m *mounted) visible(ctx context.Context, call *Call, tool pwruntime.Tool) bool {
-	if tool.Visibility == pwruntime.VisibleToAppOnly {
-		if _, ok := call.Meta.ClientCapabilities.Extension(UIExtension); !ok {
-			return false
+// isHost reports whether this request's client declared the MCP Apps
+// extension. Only such a client is shown the operations meant for views.
+func isHost(call *Call) bool {
+	_, ok := call.Meta.ClientCapabilities.Extension(UIExtension)
+	return ok
+}
+
+// members returns the operations of an exposed tool that this caller may use.
+func (m *mounted) members(ctx context.Context, exposed pwruntime.ExposedTool) []*operation {
+	var visible []*operation
+	for _, name := range exposed.Members {
+		if op := m.operations[name]; m.allowed(ctx, op.scope) {
+			visible = append(visible, op)
 		}
 	}
-	return m.allowed(ctx, tool.Scope)
+	return visible
 }
 
 // noCursor refuses a cursor. This server never issues one, because the whole
@@ -102,6 +211,10 @@ type wireAnnotations struct {
 	OpenWorldHint   bool `json:"openWorldHint"`
 }
 
+func annotationsOf(a pwruntime.Annotations) wireAnnotations {
+	return wireAnnotations{ReadOnlyHint: a.ReadOnly, DestructiveHint: a.Destructive, IdempotentHint: a.Idempotent, OpenWorldHint: a.OpenWorld}
+}
+
 type wireTool struct {
 	Name         string          `json:"name"`
 	Title        string          `json:"title,omitempty"`
@@ -115,40 +228,117 @@ type wireTool struct {
 // appOnlyMeta is the MCP Apps marker for a tool the model must not see.
 var appOnlyMeta = json.RawMessage(`{"ui":{"visibility":["app"]}}`)
 
+func (op *operation) wire(appOnly bool) wireTool {
+	entry := wireTool{
+		Name: op.name, Title: op.title, Description: op.description,
+		InputSchema: json.RawMessage(op.inputSchema), Annotations: annotationsOf(op.annotations),
+	}
+	if op.outputSchema != "" {
+		entry.OutputSchema = json.RawMessage(op.outputSchema)
+	}
+	if appOnly {
+		entry.Meta = appOnlyMeta
+	}
+	return entry
+}
+
+// bundleWire describes a bundle: its members' names in an action enum, and
+// each member's arguments as one branch of a oneOf keyed on that action.
+func bundleWire(exposed pwruntime.ExposedTool, members []*operation) wireTool {
+	actions := make([]string, len(members))
+	var lines []string
+	defs := map[string]json.RawMessage{}
+	branches := make([]json.RawMessage, len(members))
+	annotations := pwruntime.Annotations{
+		ReadOnly: exposed.Tier == pwruntime.TierRead, Destructive: exposed.Tier == pwruntime.TierDanger,
+		Idempotent: true,
+	}
+	for i, op := range members {
+		action := actionOf(op.name)
+		actions[i] = action
+		summary, _, _ := strings.Cut(op.description, "\n")
+		lines = append(lines, "- "+action+": "+summary)
+		defs[action] = op.def
+		actionJSON, _ := json.Marshal(action)
+		branches[i] = json.RawMessage(`{"properties":{"action":{"const":` + string(actionJSON) +
+			`},"args":{"$ref":"#/$defs/` + action + `"}}}`)
+		annotations.Idempotent = annotations.Idempotent && op.annotations.Idempotent
+		annotations.OpenWorld = annotations.OpenWorld || op.annotations.OpenWorld
+	}
+	schema, _ := json.Marshal(map[string]any{
+		"type": "object",
+		"properties": map[string]any{
+			"action": map[string]any{"type": "string", "enum": actions, "description": "The operation to run."},
+			"args":   map[string]any{"type": "object", "description": "The chosen operation's arguments."},
+		},
+		"required": []string{"action"},
+		"oneOf":    branches,
+		"$defs":    defs,
+	})
+	return wireTool{
+		Name:        exposed.Name,
+		Description: "Choose one operation with action, and pass its arguments in args:\n" + strings.Join(lines, "\n"),
+		InputSchema: schema,
+		Annotations: annotationsOf(annotations),
+	}
+}
+
+// actionOf is an operation's name inside its bundle: the last segment of its
+// ID, since every member shares the rest.
+func actionOf(name string) string {
+	if i := strings.LastIndexByte(name, '.'); i >= 0 {
+		return name[i+1:]
+	}
+	return name
+}
+
 func (m *mounted) listTools(ctx context.Context, call *Call) (json.RawMessage, error) {
 	if err := noCursor(call); err != nil {
 		return nil, err
 	}
 	tools := []wireTool{}
-	for _, tool := range m.set.Tools() {
-		if !m.visible(ctx, call, tool) {
+	listed := map[string]bool{}
+	for _, exposed := range m.exposed {
+		members := m.members(ctx, exposed)
+		if len(members) == 0 {
 			continue
 		}
-		entry := wireTool{
-			Name:        tool.Name,
-			Title:       tool.Title,
-			Description: tool.Description,
-			InputSchema: json.RawMessage(tool.InputSchema),
-			Annotations: wireAnnotations{
-				ReadOnlyHint:    tool.Annotations.ReadOnly,
-				DestructiveHint: tool.Annotations.Destructive,
-				IdempotentHint:  tool.Annotations.Idempotent,
-				OpenWorldHint:   tool.Annotations.OpenWorld,
-			},
+		if exposed.Bundled() {
+			tools = append(tools, bundleWire(exposed, members))
+		} else {
+			tools = append(tools, members[0].wire(false))
 		}
-		if tool.OutputSchema != "" {
-			entry.OutputSchema = json.RawMessage(tool.OutputSchema)
+		if !exposed.Bundled() {
+			listed[exposed.Name] = true
 		}
-		if tool.Visibility == pwruntime.VisibleToAppOnly {
-			entry.Meta = appOnlyMeta
+	}
+	// A host is also shown, as app-only tools, every operation a view may
+	// call by name: those marked AppOnly, and each member of a bundle. A view
+	// calls an operation directly, with its own schema, and these cost the
+	// model nothing, because the host keeps them out of its tool list.
+	if isHost(call) {
+		for _, name := range sortedOperationNames(m.operations) {
+			op := m.operations[name]
+			if listed[name] || !m.allowed(ctx, op.scope) {
+				continue
+			}
+			tools = append(tools, op.wire(true))
 		}
-		tools = append(tools, entry)
 	}
 	return json.Marshal(struct {
 		Tools      []wireTool `json:"tools"`
 		TTLMs      int64      `json:"ttlMs"`
 		CacheScope CacheScope `json:"cacheScope"`
 	}{tools, 0, CachePrivate})
+}
+
+func sortedOperationNames(operations map[string]*operation) []string {
+	names := make([]string, 0, len(operations))
+	for name := range operations {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	return names
 }
 
 type textContent struct {
@@ -176,19 +366,81 @@ func (m *mounted) callTool(ctx context.Context, call *Call) (json.RawMessage, er
 	if err := call.DecodeParams(&params); err != nil {
 		return nil, err
 	}
-	tool, ok := m.set.Tool(params.Name)
-	if !ok || !m.visible(ctx, call, tool) {
-		return nil, InvalidParams("unknown tool: " + params.Name)
-	}
 	arguments := params.Arguments
 	if len(arguments) == 0 || string(arguments) == "null" {
 		arguments = json.RawMessage("{}")
 	}
+
+	if exposed, ok := m.exposedByName[params.Name]; ok {
+		members := m.members(ctx, exposed)
+		if len(members) == 0 {
+			return nil, InvalidParams("unknown tool: " + params.Name)
+		}
+		if !exposed.Bundled() {
+			return m.run(ctx, members[0], arguments)
+		}
+		return m.runBundled(ctx, exposed, members, arguments)
+	}
+	// An operation by its own name, which only a host's view uses: an
+	// app-only operation, or a member of a bundle.
+	if op, ok := m.operations[params.Name]; ok && isHost(call) && m.allowed(ctx, op.scope) {
+		return m.run(ctx, op, arguments)
+	}
+	return nil, InvalidParams("unknown tool: " + params.Name)
+}
+
+func (m *mounted) runBundled(ctx context.Context, exposed pwruntime.ExposedTool, members []*operation, arguments json.RawMessage) (json.RawMessage, error) {
 	if !isObject(arguments) {
 		return toolError("arguments must be an object")
 	}
+	var chosen struct {
+		Action string          `json:"action"`
+		Args   json.RawMessage `json:"args"`
+	}
+	_ = json.Unmarshal(arguments, &chosen)
+	names := make([]string, len(members))
+	for i, op := range members {
+		names[i] = actionOf(op.name)
+		if names[i] != chosen.Action {
+			continue
+		}
+		args := chosen.Args
+		if len(args) == 0 || string(args) == "null" {
+			args = json.RawMessage("{}")
+		}
+		result, err := m.run(ctx, op, args)
+		if err == nil && isArgumentError(result) {
+			// The model can only correct a call it can see the shape of, so the
+			// error carries the chosen action's schema.
+			return toolError(firstText(result) + ". " + chosen.Action + " takes args matching: " + op.inputSchema)
+		}
+		return result, err
+	}
+	return toolError("action must be one of: " + strings.Join(names, ", "))
+}
 
-	outcome, err := tool.Call(ctx, arguments)
+// argumentErrorPrefix starts the message of a call whose arguments did not
+// bind, which is what pwruntime.ArgumentError writes.
+const argumentErrorPrefix = "invalid arguments: "
+
+func isArgumentError(result json.RawMessage) bool {
+	var r callToolResult
+	return json.Unmarshal(result, &r) == nil && r.IsError && strings.HasPrefix(firstText(result), argumentErrorPrefix)
+}
+
+func firstText(result json.RawMessage) string {
+	var r callToolResult
+	if json.Unmarshal(result, &r) != nil || len(r.Content) == 0 {
+		return ""
+	}
+	return r.Content[0].Text
+}
+
+func (m *mounted) run(ctx context.Context, op *operation, arguments json.RawMessage) (json.RawMessage, error) {
+	if !isObject(arguments) {
+		return toolError("arguments must be an object")
+	}
+	outcome, err := op.run(ctx, arguments)
 	if err != nil {
 		var argumentErr *pwruntime.ArgumentError
 		switch {
@@ -201,12 +453,12 @@ func (m *mounted) callTool(ctx context.Context, call *Call) (json.RawMessage, er
 			if message, ok := pwruntime.ToolFailureMessage(err); ok {
 				return toolError(message)
 			}
-			m.logger.logger.ErrorContext(ctx, "mcp tool failed", "tool", tool.Name, "error", err)
+			m.logger.logger.ErrorContext(ctx, "mcp tool failed", "tool", op.name, "error", err)
 			return toolError(toolFailedMessage)
 		}
 	}
-	if tool.OutputSchema != "" && len(outcome.Structured) == 0 {
-		m.logger.logger.ErrorContext(ctx, "mcp tool declared an output schema but returned no structured result", "tool", tool.Name)
+	if op.outputSchema != "" && len(outcome.Structured) == 0 {
+		m.logger.logger.ErrorContext(ctx, "mcp tool declared an output schema but returned no structured result", "tool", op.name)
 		return toolError(toolFailedMessage)
 	}
 	// Text defaults to the structured result itself. The spec asks for the

@@ -29,6 +29,7 @@ func ChainSettings(server ServerConfig, security SecurityConfig, middleware Midd
 		APICatalogOrigin: server.APICatalogOrigin,
 		MCP:              server.MCP,
 		MCPOrigin:        server.MCPOrigin,
+		MCPBundle:        server.MCPBundle,
 		CSRF:             security.CSRF.ExcludingFrameworkEndpoints(server.MCP),
 		Public:           server.Public,
 		RateLimit:        Value[RateLimitConfig](),
