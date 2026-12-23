@@ -301,3 +301,28 @@ func TestBootStyleTakesColorFromCLICOLORForce(t *testing.T) {
 		t.Fatal("NO_COLOR was overridden by CLICOLOR_FORCE")
 	}
 }
+
+// The summary prints the endpoint whole, with the command that connects to
+// it, because that URL is what a developer registers with an MCP client.
+func TestBootSummaryNamesTheMCPEndpoint(t *testing.T) {
+	report := sampleBootReport()
+	report.mcpEndpoint = "http://localhost:8080/mcp"
+	rendered := renderBootTree(report, "http://localhost:8080", bootStyle{})
+	if !strings.Contains(rendered, "MCP endpoint http://localhost:8080/mcp\n") ||
+		!strings.Contains(rendered, "claude mcp add --transport http ") || !strings.Contains(rendered, " http://localhost:8080/mcp") {
+		t.Errorf("summary:\n%s", rendered)
+	}
+	found := false
+	for _, attr := range bootRecordAttrs(report, "") {
+		if attr.Key == "mcp_endpoint" {
+			value, _ := attr.Value.AsString()
+			found = value == "http://localhost:8080/mcp"
+		}
+	}
+	if !found {
+		t.Error("the structured record lacks mcp_endpoint")
+	}
+	if strings.Contains(renderBootTree(sampleBootReport(), "", bootStyle{}), "MCP endpoint") {
+		t.Error("an application with no MCP endpoint printed one")
+	}
+}

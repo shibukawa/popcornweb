@@ -10,6 +10,7 @@ import (
 	"github.com/shibukawa/popcornweb/internal/configview"
 	"github.com/shibukawa/popcornweb/internal/pwtree"
 	"github.com/shibukawa/popcornweb/pwconfig"
+	"github.com/shibukawa/popcornweb/pwmcp"
 	"github.com/shibukawa/tinybind-go/configbind"
 )
 
@@ -50,6 +51,10 @@ type bootReport struct {
 	// under the process environment, in order; empty when none was read.
 	dotenvFiles []string
 	entries     []bootEntry
+	// mcpEndpoint is the MCP endpoint's absolute URL, or empty when
+	// server.mcp is unset. It is what a developer registers with an MCP
+	// client, so the summary prints it whole rather than as two settings.
+	mcpEndpoint string
 }
 
 var bootState struct {
@@ -124,6 +129,9 @@ func emitBootReport(listening string) {
 	}
 	bootState.emitted = true
 	report := bootState.report
+	if server := ConfigContext[ServerConfig](nil); server.MCP != "" {
+		report.mcpEndpoint = strings.TrimSuffix(server.MCPOrigin, "/") + server.MCP
+	}
 	switch resolveBootLogFormat(ConfigContext[ObservabilityConfig](nil).BootLog) {
 	case BootLogOff:
 	case BootLogTree:
@@ -191,6 +199,12 @@ func renderBootTree(report bootReport, listening string, style bootStyle) string
 	pwtree.Render(&out, lines, bootSourceTag, style.dim)
 	if listening != "" {
 		out.WriteString("\nlistening on " + style.bold(listening) + "\n")
+	}
+	if report.mcpEndpoint != "" {
+		out.WriteString("MCP endpoint " + style.bold(report.mcpEndpoint) + "\n")
+		// The command a developer types next. Claude Code is named because it
+		// is the client a coding agent working on this project runs in.
+		out.WriteString(style.dim("  connect: claude mcp add --transport http "+mcpClientName()+" "+report.mcpEndpoint) + "\n")
 	}
 	return out.String()
 }
@@ -287,6 +301,9 @@ func bootRecordAttrs(report bootReport, listening string) []Attribute {
 	if listening != "" {
 		attrs = append(attrs, String("listening", listening))
 	}
+	if report.mcpEndpoint != "" {
+		attrs = append(attrs, String("mcp_endpoint", report.mcpEndpoint))
+	}
 	for _, entry := range report.entries {
 		attrs = append(attrs, String("config."+entry.key, entry.value))
 	}
@@ -330,3 +347,12 @@ func (style bootStyle) wrap(code, text string) string {
 func (style bootStyle) bold(text string) string   { return style.wrap("1", text) }
 func (style bootStyle) dim(text string) string    { return style.wrap("2", text) }
 func (style bootStyle) accent(text string) string { return style.wrap("33", text) }
+
+// mcpClientName is the name the connect hint registers the server under: the
+// executable's name, which pwmcp also reports as serverInfo.
+func mcpClientName() string {
+	if name := pwmcp.ProgramInfo().Name; name != "" {
+		return name
+	}
+	return "app"
+}
