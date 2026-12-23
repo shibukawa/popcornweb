@@ -48,8 +48,48 @@ type AuthServerConfig struct {
 	// token and revoke endpoints. It has no off position: it is what stands
 	// between an anonymous caller and the metadata fetches /oauth/authorize
 	// makes. One person connecting a client makes a handful.
-	RequestsPerMinute int `default:"60" key:"requests_per_minute" dependon:".enabled" help:"requests one address may make to the authorize, token and revoke endpoints in a minute"`
+	RequestsPerMinute int         `default:"60" key:"requests_per_minute" dependon:".enabled" help:"requests one address may make to the authorize, token and revoke endpoints in a minute"`
+	IDJAG             IDJAGConfig `key:"id_jag"`
 	Dev               AuthServerDevConfig
+}
+
+// IDJAGConfig is auth.server.id_jag: the one IdP whose identity assertions
+// (ID-JAG) this server redeems for access tokens, and who among its people
+// may enter. Setting the issuer turns it on.
+type IDJAGConfig struct {
+	Issuer string `help:"issuer identifier of the IdP whose ID-JAGs are accepted; empty accepts none"`
+	// Tenant is the tenant claim an ID-JAG must carry. A multi-tenant IdP
+	// signs for every tenant under one issuer, so without it every other
+	// organization on that IdP would be trusted too. Empty accepts only an
+	// assertion that carries no tenant.
+	Tenant    string `help:"tenant claim the assertion must carry; set it for a multi-tenant IdP"`
+	Discovery string `default:"oauth" enum:"oidc,oauth" help:"where the IdP's keys are found: oauth (RFC 8414) or oidc"`
+	// Admission decides who among the IdP's people may enter, exactly as for
+	// a login. It has no default.
+	Admission        string      `help:"authenticated, claim, registered, or existing; required with an issuer"`
+	AutoProvision    bool        `default:"false" key:"auto_provision" help:"permit an unknown person to create an account"`
+	Claim            ClaimConfig `help:"admission rule applied when admission is claim"`
+	RegisteredClaims []string    `key:"registered_claims" help:"claims compared against the allowlist; defaults to sub"`
+	// MaxLifetime bounds exp minus iat of an assertion, which the IdP means
+	// to be redeemed at once.
+	MaxLifetime time.Duration `default:"5m" key:"max_lifetime" help:"longest exp-minus-iat accepted on an assertion"`
+}
+
+func (c IDJAGConfig) admissionRule() admissionRule {
+	return admissionRule{Admission: c.Admission, Claim: c.Claim, RegisteredClaims: c.RegisteredClaims, AutoProvision: c.AutoProvision}
+}
+
+func (c IDJAGConfig) validate() error {
+	if c.Issuer == "" {
+		return nil
+	}
+	if err := checkIssuerURL("auth.server.id_jag.issuer", c.Issuer); err != nil {
+		return err
+	}
+	if c.MaxLifetime <= 0 || c.MaxLifetime > time.Hour {
+		return errors.New("auth.server.id_jag.max_lifetime must be positive and at most 1h")
+	}
+	return validateAdmissionRule("auth.server.id_jag", c.admissionRule())
 }
 
 // AuthServerDevConfig is auth.server.dev. Under pw dev, from loopback, the
@@ -95,6 +135,9 @@ func (c AuthServerConfig) validate(mode string) error {
 	}
 	if c.RefreshTokenTTL <= 0 {
 		return errors.New("auth.server.refresh_token_ttl must be positive")
+	}
+	if err := c.IDJAG.validate(); err != nil {
+		return err
 	}
 	if c.RequestsPerMinute <= 0 {
 		return errors.New("auth.server.requests_per_minute must be positive; it has no off position")

@@ -774,6 +774,42 @@ the old key signed has expired, and you remove it. A suspected leak skips the
 waiting: replace `signing_key` at once and accept that every token is refused
 and every client signs in again.
 
+A client authenticates at the token endpoint in one of two ways. A public
+client, which is what most MCP clients are, sends only its `client_id`. A
+client whose metadata document declares `token_endpoint_auth_method =
+"private_key_jwt"` and publishes its keys (`jwks` or `jwks_uri`) signs a client
+assertion instead, and is held to that for every grant, so an intercepted code
+is worth nothing without its key.
+
+### `[auth.server.id_jag]`
+
+Enterprise-managed authorization: the server redeems an identity assertion
+(ID-JAG, the IETF draft that the MCP extension
+`io.modelcontextprotocol/enterprise-managed-authorization` profiles) from the
+organization's IdP for an access token, with no consent page. The person
+signed in to the IdP, and the client asked the IdP for an assertion naming
+this server. Setting `issuer` turns it on.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `issuer` | *(empty)* | the IdP whose assertions are accepted; empty accepts none |
+| `tenant` | *(empty)* | the `tenant` claim an assertion must carry. Set it for a multi-tenant IdP, or every other organization on it is trusted too |
+| `discovery` | `"oauth"` | where the IdP's keys are found: `oauth` (RFC 8414) or `oidc` |
+| `admission` | *(empty)* | **required** with an issuer: `authenticated`, `claim`, `registered`, or `existing`, as for a login |
+| `auto_provision` | `false` | let an unknown person create an account |
+| `claim.path`, `claim.values`, `claim.match`, `registered_claims` | | the admission rule, as under `[auth.jwt]` |
+| `max_lifetime` | `"5m"` | longest exp-minus-iat accepted on an assertion; at most 1 hour |
+
+The client must authenticate with `private_key_jwt`, and the assertion must
+name it as `client_id`, because an assertion alone is a bearer credential. The
+assertion's `typ` must be `oauth-id-jag+jwt`, its `aud` exactly this server's
+issuer, and its `resource`, when present, one of `auth.server.resources`. The
+account is resolved through admission from the IdP's `iss` and `sub`, so a
+person who also signs in through `auth.oidc` with the same IdP is the same
+account. No refresh token is issued: the client presents a fresh assertion.
+Sender-constrained assertions (`cnf`) are refused, because the server does not
+verify DPoP or mTLS.
+
 ## A key you set that the startup summary does not show
 
 Many keys above answer to a parent switch. `server.api_doc_path` depends on

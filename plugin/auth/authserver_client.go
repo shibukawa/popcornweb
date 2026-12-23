@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/shibukawa/popcornweb/contrib/jwt"
 )
 
 // Client ID Metadata Documents (CIMD), the registration MCP 2026-07-28
@@ -29,6 +31,11 @@ import (
 //   - bounds the time and the size
 
 const (
+	authMethodNone          = "none"
+	authMethodPrivateKeyJWT = "private_key_jwt"
+)
+
+const (
 	clientFetchTimeout = 5 * time.Second
 	clientDocumentMax  = 64 << 10
 	clientCacheTTL     = 5 * time.Minute
@@ -41,6 +48,10 @@ type clientDocument struct {
 	ClientURI    string   `json:"client_uri"`
 	RedirectURIs []string `json:"redirect_uris"`
 	AuthMethod   string   `json:"token_endpoint_auth_method"`
+	// JWKS or JWKSURI carry the keys of a private_key_jwt client, inline or
+	// at an https URL.
+	JWKS    json.RawMessage `json:"jwks"`
+	JWKSURI string          `json:"jwks_uri"`
 }
 
 // Host is the client ID's host, which the consent page shows a person in
@@ -64,6 +75,7 @@ type clientResolver struct {
 	http       *http.Client
 	mu         sync.Mutex
 	cache      map[string]cachedClient
+	keyCache   map[string]cachedKeys
 }
 
 type cachedClient struct {
@@ -72,7 +84,7 @@ type cachedClient struct {
 }
 
 func newClientResolver(development bool) *clientResolver {
-	resolver := &clientResolver{development: development, cache: map[string]cachedClient{}}
+	resolver := &clientResolver{development: development, cache: map[string]cachedClient{}, keyCache: map[string]cachedKeys{}}
 	dialer := &net.Dialer{Timeout: clientFetchTimeout}
 	transport := &http.Transport{
 		Proxy: nil, // a proxy would make the address check meaningless
@@ -154,25 +166,9 @@ func (r *clientResolver) resolve(ctx context.Context, clientID string) (clientDo
 		return clientDocument{}, errClientFetchLimited
 	}
 
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, clientID, nil)
+	body, err := r.fetch(ctx, clientID)
 	if err != nil {
 		return clientDocument{}, err
-	}
-	request.Header.Set("Accept", "application/json")
-	response, err := r.http.Do(request)
-	if err != nil {
-		return clientDocument{}, fmt.Errorf("client metadata could not be fetched: %w", err)
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return clientDocument{}, fmt.Errorf("client metadata answered %d", response.StatusCode)
-	}
-	body, err := io.ReadAll(io.LimitReader(response.Body, clientDocumentMax+1))
-	if err != nil {
-		return clientDocument{}, err
-	}
-	if len(body) > clientDocumentMax {
-		return clientDocument{}, errors.New("client metadata is too large")
 	}
 	var document clientDocument
 	if err := json.Unmarshal(body, &document); err != nil {
@@ -199,11 +195,24 @@ func validateClientDocument(clientID string, document clientDocument) error {
 	if len(document.RedirectURIs) == 0 {
 		return errors.New("client metadata lists no redirect_uris")
 	}
-	// This server issues tokens to public clients only, which is what MCP
-	// clients are. A client that expects to authenticate is refused, rather
-	// than served without the authentication it expects.
-	if document.AuthMethod != "" && document.AuthMethod != "none" {
-		return errors.New("client metadata asks for token_endpoint_auth_method " + document.AuthMethod + "; only none is supported")
+	// A public client (none), which is what most MCP clients are, or one that
+	// signs a client assertion with a key it publishes (private_key_jwt). A
+	// client that expects another method is refused, rather than served
+	// without the authentication it expects.
+	switch document.AuthMethod {
+	case "", authMethodNone:
+	case authMethodPrivateKeyJWT:
+		if (len(document.JWKS) == 0) == (document.JWKSURI == "") {
+			return errors.New("client metadata for private_key_jwt must carry exactly one of jwks and jwks_uri")
+		}
+		if document.JWKSURI != "" {
+			parsed, err := url.Parse(document.JWKSURI)
+			if err != nil || parsed.Scheme != "https" || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" {
+				return errors.New("client metadata jwks_uri must be an https URL")
+			}
+		}
+	default:
+		return errors.New("client metadata asks for token_endpoint_auth_method " + document.AuthMethod + "; only none and private_key_jwt are supported")
 	}
 	for _, uri := range document.RedirectURIs {
 		if err := checkRedirectURI(uri); err != nil {
@@ -251,4 +260,68 @@ func (c clientDocument) allowsRedirect(requested string) bool {
 		}
 	}
 	return false
+}
+
+// keys returns a private_key_jwt client's verification keys: its inline JWKS,
+// or the one at its jwks_uri, fetched as its metadata is (same address
+// checks, no redirects, bounded) and cached as long.
+func (r *clientResolver) keys(ctx context.Context, document clientDocument) (*jwt.JWKS, error) {
+	options := jwt.JWKSOptions{MaxBytes: clientDocumentMax, MaxKeys: 16}
+	if len(document.JWKS) > 0 {
+		return jwt.ParseJWKS(document.JWKS, options)
+	}
+	r.mu.Lock()
+	if cached, ok := r.keyCache[document.JWKSURI]; ok && time.Now().Before(cached.until) {
+		r.mu.Unlock()
+		return cached.keys, nil
+	}
+	r.mu.Unlock()
+	if r.admitFetch != nil && !r.admitFetch(ctx) {
+		return nil, errClientFetchLimited
+	}
+	body, err := r.fetch(ctx, document.JWKSURI)
+	if err != nil {
+		return nil, err
+	}
+	keys, err := jwt.ParseJWKS(body, options)
+	if err != nil {
+		return nil, errors.New("client jwks_uri is not a usable JWKS")
+	}
+	r.mu.Lock()
+	if len(r.keyCache) > 1024 {
+		r.keyCache = map[string]cachedKeys{}
+	}
+	r.keyCache[document.JWKSURI] = cachedKeys{keys: keys, until: time.Now().Add(clientCacheTTL)}
+	r.mu.Unlock()
+	return keys, nil
+}
+
+type cachedKeys struct {
+	keys  *jwt.JWKS
+	until time.Time
+}
+
+// fetch GETs one document a client named, through the guarded transport.
+func (r *clientResolver) fetch(ctx context.Context, target string) ([]byte, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return nil, err
+	}
+	request.Header.Set("Accept", "application/json")
+	response, err := r.http.Do(request)
+	if err != nil {
+		return nil, fmt.Errorf("client metadata could not be fetched: %w", err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("client metadata answered %d", response.StatusCode)
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, clientDocumentMax+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(body) > clientDocumentMax {
+		return nil, errors.New("client metadata is too large")
+	}
+	return body, nil
 }

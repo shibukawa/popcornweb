@@ -44,23 +44,30 @@ type authServer struct {
 	resourceMetadata string
 	loginPath        string
 	limit            *serverLimiter
-	now              func() time.Time
+	// idjag verifies identity assertions, or is nil when auth.server.id_jag
+	// names no IdP.
+	idjag *bearerVerifier
+	now   func() time.Time
 }
 
 // serverRecord is everything the server stores. One shape serves every kind,
 // so one namespace and one codec cover them.
 type serverRecord struct {
-	Kind        string    `json:"kind"`
-	ClientID    string    `json:"client_id,omitempty"`
-	RedirectURI string    `json:"redirect_uri,omitempty"`
-	Challenge   string    `json:"challenge,omitempty"`
-	Scope       string    `json:"scope,omitempty"`
-	Resource    string    `json:"resource,omitempty"`
-	Subject     string    `json:"subject,omitempty"`
-	State       string    `json:"state,omitempty"`
-	Family      string    `json:"family,omitempty"`
-	Current     string    `json:"current,omitempty"`
-	ExpiresAt   time.Time `json:"expires_at"`
+	Kind        string `json:"kind"`
+	ClientID    string `json:"client_id,omitempty"`
+	RedirectURI string `json:"redirect_uri,omitempty"`
+	Challenge   string `json:"challenge,omitempty"`
+	Scope       string `json:"scope,omitempty"`
+	Resource    string `json:"resource,omitempty"`
+	Subject     string `json:"subject,omitempty"`
+	State       string `json:"state,omitempty"`
+	Family      string `json:"family,omitempty"`
+	Current     string `json:"current,omitempty"`
+	// AuthMethod is how the client authenticates at the token endpoint, from
+	// its metadata when the grant began, so every later token request of the
+	// grant is held to it.
+	AuthMethod string    `json:"auth_method,omitempty"`
+	ExpiresAt  time.Time `json:"expires_at"`
 }
 
 const (
@@ -144,7 +151,12 @@ func newAuthServer(ctx context.Context, rt *runtime, config Config) (*authServer
 			s.scopes[resource.Scope] = true
 		}
 	}
-	s.metadata, err = authServerMetadata(issuer, s.scopeList())
+	if server.IDJAG.Issuer != "" {
+		if s.idjag, err = newIDJAGVerifier(server, issuer); err != nil {
+			return nil, err
+		}
+	}
+	s.metadata, err = authServerMetadata(issuer, s.scopeList(), s.idjag != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -155,22 +167,33 @@ func newAuthServer(ctx context.Context, rt *runtime, config Config) (*authServer
 // check before they use a server: S256 PKCE (ChatGPT refuses a server
 // without it), Client ID Metadata Documents, and the iss parameter (RFC 9207),
 // which lets a client tell this server's responses from another's.
-func authServerMetadata(issuer string, scopes []string) ([]byte, error) {
-	return json.Marshal(map[string]any{
-		"issuer":                                         issuer,
-		"authorization_endpoint":                         issuer + authorizePath,
-		"token_endpoint":                                 issuer + tokenPath,
-		"revocation_endpoint":                            issuer + revokePath,
-		"jwks_uri":                                       issuer + jwksPath,
-		"response_types_supported":                       []string{"code"},
-		"grant_types_supported":                          []string{"authorization_code", "refresh_token"},
-		"code_challenge_methods_supported":               []string{"S256"},
-		"token_endpoint_auth_methods_supported":          []string{"none"},
-		"revocation_endpoint_auth_methods_supported":     []string{"none"},
-		"client_id_metadata_document_supported":          true,
-		"authorization_response_iss_parameter_supported": true,
-		"scopes_supported":                               scopes,
-	})
+func authServerMetadata(issuer string, scopes []string, idjag bool) ([]byte, error) {
+	grants := []string{"authorization_code", "refresh_token"}
+	if idjag {
+		grants = append(grants, grantJWTBearer)
+	}
+	metadata := map[string]any{
+		"issuer":                                           issuer,
+		"authorization_endpoint":                           issuer + authorizePath,
+		"token_endpoint":                                   issuer + tokenPath,
+		"revocation_endpoint":                              issuer + revokePath,
+		"jwks_uri":                                         issuer + jwksPath,
+		"response_types_supported":                         []string{"code"},
+		"grant_types_supported":                            grants,
+		"code_challenge_methods_supported":                 []string{"S256"},
+		"token_endpoint_auth_methods_supported":            []string{authMethodNone, authMethodPrivateKeyJWT},
+		"token_endpoint_auth_signing_alg_values_supported": []string{"RS256"},
+		"revocation_endpoint_auth_methods_supported":       []string{authMethodNone, authMethodPrivateKeyJWT},
+		"client_id_metadata_document_supported":            true,
+		"authorization_response_iss_parameter_supported":   true,
+		"scopes_supported":                                 scopes,
+	}
+	if idjag {
+		// Draft section 7.2. It names the profile, not the trusted IdP: the
+		// allow list is not disclosed (section 9.7).
+		metadata["authorization_grant_profiles_supported"] = []string{grantProfileIDJAG}
+	}
+	return json.Marshal(metadata)
 }
 
 func (s *authServer) scopeList() []string {

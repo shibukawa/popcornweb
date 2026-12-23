@@ -94,6 +94,7 @@ func (s *authServer) authorizeRequest(rt *runtime, x Exchange) {
 	if err := s.put(x.Context(), recordConsent, consent, serverRecord{
 		ClientID: clientID, RedirectURI: redirectURI, Challenge: challenge, Scope: scope,
 		Resource: resource, Subject: data.AccountID, State: state, ExpiresAt: s.now().Add(consentTTL),
+		AuthMethod: client.AuthMethod,
 	}); err != nil {
 		x.Problem(pwruntime.ServiceUnavailable())
 		return
@@ -231,7 +232,7 @@ type tokenResponse struct {
 	AccessToken  string `json:"access_token"`
 	TokenType    string `json:"token_type"`
 	ExpiresIn    int64  `json:"expires_in"`
-	RefreshToken string `json:"refresh_token"`
+	RefreshToken string `json:"refresh_token,omitempty"`
 	Scope        string `json:"scope,omitempty"`
 }
 
@@ -250,17 +251,24 @@ func (s *authServer) handleToken(rt *runtime, x Exchange) {
 		x.Write(405, nil)
 		return
 	}
+	client, err := s.authenticateClient(x)
+	if err != nil {
+		s.clientError(x)
+		return
+	}
 	switch x.FormValue("grant_type") {
 	case "authorization_code":
-		s.exchangeCode(rt, x)
+		s.exchangeCode(rt, x, client)
 	case "refresh_token":
-		s.refresh(rt, x)
+		s.refresh(rt, x, client)
+	case grantJWTBearer:
+		s.assertionGrant(rt, x, client)
 	default:
-		s.tokenError(x, "unsupported_grant_type", "grant_type must be authorization_code or refresh_token")
+		s.tokenError(x, "unsupported_grant_type", "grant_type is not one this server supports")
 	}
 }
 
-func (s *authServer) exchangeCode(rt *runtime, x Exchange) {
+func (s *authServer) exchangeCode(rt *runtime, x Exchange, client authenticatedClient) {
 	// Take is single-use, so a code replayed after a successful exchange (or
 	// raced by an attacker) finds nothing (threat model A1).
 	record, ok := s.take(x.Context(), recordCode, tokenHash(x.FormValue("code")))
@@ -268,8 +276,13 @@ func (s *authServer) exchangeCode(rt *runtime, x Exchange) {
 	case !ok:
 		s.tokenError(x, "invalid_grant", "the code is unknown, used or expired")
 		return
-	case record.ClientID != x.FormValue("client_id") || record.RedirectURI != x.FormValue("redirect_uri"):
+	case record.ClientID != client.ID || record.RedirectURI != x.FormValue("redirect_uri"):
 		s.tokenError(x, "invalid_grant", "the code was issued to another client or redirect_uri")
+		return
+	case record.AuthMethod == authMethodPrivateKeyJWT && !client.Authenticated:
+		// A client whose metadata declares private_key_jwt is held to it, so
+		// its code is worth nothing to whoever intercepts it without its key.
+		s.clientError(x)
 		return
 	case !pkceMatches(x.FormValue("code_verifier"), record.Challenge):
 		s.tokenError(x, "invalid_grant", "code_verifier does not match the challenge")
@@ -292,7 +305,7 @@ func (s *authServer) exchangeCode(rt *runtime, x Exchange) {
 // once. Presenting one that was already rotated means two parties hold it, so
 // the whole family is revoked: the attacker's copy and the client's newest
 // token both stop working, and the person has to authorize again.
-func (s *authServer) refresh(rt *runtime, x Exchange) {
+func (s *authServer) refresh(rt *runtime, x Exchange, client authenticatedClient) {
 	presented := tokenHash(x.FormValue("refresh_token"))
 	record, ok := s.take(x.Context(), recordRefresh, presented)
 	if !ok {
@@ -304,7 +317,7 @@ func (s *authServer) refresh(rt *runtime, x Exchange) {
 		s.tokenError(x, "invalid_grant", "the refresh token is unknown, used or expired")
 		return
 	}
-	if record.ClientID != x.FormValue("client_id") {
+	if record.ClientID != client.ID || (record.AuthMethod == authMethodPrivateKeyJWT && !client.Authenticated) {
 		// Wrong client: the token goes back, so the real client keeps it.
 		_ = s.put(x.Context(), recordRefresh, presented, record)
 		s.tokenError(x, "invalid_grant", "the refresh token was issued to another client")
@@ -360,24 +373,30 @@ func (s *authServer) issue(rt *runtime, x Exchange, grant serverRecord) {
 		x.Problem(pwruntime.InternalServerError())
 		return
 	}
-	refresh, err := randomToken()
-	if err != nil {
-		x.Problem(pwruntime.InternalServerError())
-		return
-	}
-	hash := tokenHash(refresh)
-	expires := now.Add(s.config.RefreshTokenTTL)
-	stored := serverRecord{
-		ClientID: grant.ClientID, Scope: grant.Scope, Resource: grant.Resource, Subject: grant.Subject,
-		Family: grant.Family, ExpiresAt: expires,
-	}
-	if err := s.put(x.Context(), recordRefresh, hash, stored); err != nil {
-		x.Problem(pwruntime.ServiceUnavailable())
-		return
-	}
-	if err := s.put(x.Context(), recordFamily, grant.Family, serverRecord{Current: hash, ClientID: grant.ClientID, ExpiresAt: expires}); err != nil {
-		x.Problem(pwruntime.ServiceUnavailable())
-		return
+	// A grant with no family (ID-JAG) gets no refresh token: the client
+	// presents a fresh assertion instead, as the draft asks.
+	var refresh string
+	if grant.Family != "" {
+		var err error
+		refresh, err = randomToken()
+		if err != nil {
+			x.Problem(pwruntime.InternalServerError())
+			return
+		}
+		hash := tokenHash(refresh)
+		expires := now.Add(s.config.RefreshTokenTTL)
+		stored := serverRecord{
+			ClientID: grant.ClientID, Scope: grant.Scope, Resource: grant.Resource, Subject: grant.Subject,
+			Family: grant.Family, ExpiresAt: expires, AuthMethod: grant.AuthMethod,
+		}
+		if err := s.put(x.Context(), recordRefresh, hash, stored); err != nil {
+			x.Problem(pwruntime.ServiceUnavailable())
+			return
+		}
+		if err := s.put(x.Context(), recordFamily, grant.Family, serverRecord{Current: hash, ClientID: grant.ClientID, ExpiresAt: expires}); err != nil {
+			x.Problem(pwruntime.ServiceUnavailable())
+			return
+		}
 	}
 	body, _ := json.Marshal(tokenResponse{
 		AccessToken: access, TokenType: "Bearer", ExpiresIn: int64(s.config.AccessTokenTTL.Seconds()),
@@ -390,10 +409,14 @@ func (s *authServer) issue(rt *runtime, x Exchange, grant serverRecord) {
 }
 
 func (s *authServer) tokenError(x Exchange, code, description string) {
+	s.tokenErrorStatus(x, 400, code, description)
+}
+
+func (s *authServer) tokenErrorStatus(x Exchange, status int, code, description string) {
 	body, _ := json.Marshal(map[string]string{"error": code, "error_description": description})
 	x.SetHeader("Content-Type", "application/json")
 	x.SetHeader("Cache-Control", "no-store")
-	x.Write(400, body)
+	x.Write(status, body)
 }
 
 // handleRevoke revokes a token (RFC 7009). A refresh token ends its whole
@@ -408,11 +431,16 @@ func (s *authServer) handleRevoke(x Exchange) {
 		x.Write(405, nil)
 		return
 	}
-	token, clientID := x.FormValue("token"), x.FormValue("client_id")
+	client, err := s.authenticateClient(x)
+	if err != nil {
+		s.clientError(x)
+		return
+	}
+	token, clientID := x.FormValue("token"), client.ID
 	hint := x.FormValue("token_type_hint")
 	if hint != "access_token" {
 		if record, ok := s.take(x.Context(), recordRefresh, tokenHash(token)); ok {
-			if record.ClientID == clientID {
+			if record.ClientID == clientID && (record.AuthMethod != authMethodPrivateKeyJWT || client.Authenticated) {
 				s.revokeFamily(x, record.Family)
 			} else {
 				// Another client's token goes back, so its holder keeps it.

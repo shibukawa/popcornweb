@@ -740,6 +740,37 @@ https でなければなりません。localhost の平文 http は開発のた�
 待たずに `signing_key` をすぐ替え、すべてのトークンが拒否されてクライアントがサインインし直す
 ことを受け入れてください。
 
+トークンのエンドポイントでのクライアントの認証には 2 通りあります。公開クライアント (多くの MCP
+クライアントがこれです) は `client_id` だけを送ります。メタデータの文書で
+`token_endpoint_auth_method = "private_key_jwt"` を宣言して鍵 (`jwks` か `jwks_uri`) を公開している
+クライアントは、代わりに署名したクライアントアサーションを送ります。そうしたクライアントはすべての
+grant でこれを求められるので、横取りされたコードは鍵なしでは役に立ちません。
+
+### `[auth.server.id_jag]`
+
+企業が管理する認可です。組織の IdP が発行した ID アサーション (ID-JAG。MCP の拡張
+`io.modelcontextprotocol/enterprise-managed-authorization` が使う IETF のドラフト) と引き換えに、
+同意の画面なしでアクセストークンを発行します。利用者は IdP にサインイン済みで、クライアントがこの
+サーバー宛てのアサーションを IdP に出してもらいます。`issuer` を設定すると有効になります。
+
+| キー | 既定値 | 意味 |
+| --- | --- | --- |
+| `issuer` | *(空)* | アサーションを受け付ける IdP。空なら何も受け付けない |
+| `tenant` | *(空)* | アサーションに必要な `tenant` クレーム。マルチテナントの IdP では設定すること。しないと、その IdP のほかの組織もすべて信頼してしまう |
+| `discovery` | `"oauth"` | IdP の鍵の探し方。`oauth` (RFC 8414) か `oidc` |
+| `admission` | *(空)* | issuer を設定したら**必須**。ログインと同じく `authenticated`、`claim`、`registered`、`existing` |
+| `auto_provision` | `false` | 知らない利用者がアカウントを作れるようにする |
+| `claim.path`、`claim.values`、`claim.match`、`registered_claims` | | admission の規則。`[auth.jwt]` と同じ |
+| `max_lifetime` | `"5m"` | アサーションの exp − iat の上限。最大 1 時間 |
+
+アサーションだけでは持参人の資格情報なので、クライアントは `private_key_jwt` で認証し、アサーションの
+`client_id` はそのクライアントでなければなりません。アサーションの `typ` は `oauth-id-jag+jwt`、
+`aud` はこのサーバーの issuer だけ、`resource` があるならそれは `auth.server.resources` のどれかです。
+アカウントは IdP の `iss` と `sub` から admission を通して決まるので、同じ IdP で `auth.oidc` から
+サインインする人とは同じアカウントになります。リフレッシュトークンは発行しません。クライアントは
+新しいアサーションを出し直します。送信者に縛られたアサーション (`cnf`) は拒否します。このサーバーは
+DPoP も mTLS も検証しないためです。
+
 ## 設定したのに起動サマリに出ないキー
 
 上のキーの多くは、親のスイッチに従います。`server.api_doc_path` は
