@@ -44,7 +44,12 @@ type AuthServerConfig struct {
 	// Scopes are the scopes a client may ask for, besides those the MCP
 	// endpoint's operations declare, which are always allowed.
 	Scopes []string `dependon:".enabled" help:"scopes a client may request beyond those the MCP operations declare"`
-	Dev    AuthServerDevConfig
+	// RequestsPerMinute bounds one address's requests to the authorize,
+	// token and revoke endpoints. It has no off position: it is what stands
+	// between an anonymous caller and the metadata fetches /oauth/authorize
+	// makes. One person connecting a client makes a handful.
+	RequestsPerMinute int `default:"60" key:"requests_per_minute" dependon:".enabled" help:"requests one address may make to the authorize, token and revoke endpoints in a minute"`
+	Dev               AuthServerDevConfig
 }
 
 // AuthServerDevConfig is auth.server.dev. Under pw dev, from loopback, the
@@ -90,6 +95,9 @@ func (c AuthServerConfig) validate(mode string) error {
 	}
 	if c.RefreshTokenTTL <= 0 {
 		return errors.New("auth.server.refresh_token_ttl must be positive")
+	}
+	if c.RequestsPerMinute <= 0 {
+		return errors.New("auth.server.requests_per_minute must be positive; it has no off position")
 	}
 	for _, scope := range c.Scopes {
 		if scope == "" || strings.ContainsAny(scope, " \"\\") {

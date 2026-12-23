@@ -53,11 +53,17 @@ func (c clientDocument) Host() string {
 	return parsed.Host
 }
 
+// errClientFetchLimited is a fetch refused because the process has made too
+// many uncached ones in this window.
+var errClientFetchLimited = errors.New("client metadata fetches are over their limit")
+
 type clientResolver struct {
 	development bool
-	http        *http.Client
-	mu          sync.Mutex
-	cache       map[string]cachedClient
+	// admitFetch, when set, is asked before every uncached fetch.
+	admitFetch func(context.Context) bool
+	http       *http.Client
+	mu         sync.Mutex
+	cache      map[string]cachedClient
 }
 
 type cachedClient struct {
@@ -144,6 +150,9 @@ func (r *clientResolver) resolve(ctx context.Context, clientID string) (clientDo
 		return cached.document, nil
 	}
 	r.mu.Unlock()
+	if r.admitFetch != nil && !r.admitFetch(ctx) {
+		return clientDocument{}, errClientFetchLimited
+	}
 
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, clientID, nil)
 	if err != nil {

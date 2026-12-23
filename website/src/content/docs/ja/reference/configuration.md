@@ -717,12 +717,15 @@ MCP クライアント向けの、内蔵の OAuth 2.1 認可サーバーです�
 | `access_token_ttl` | `"10m"` | アクセストークンの有効期間。最大 1 時間 |
 | `refresh_token_ttl` | `"720h"` | リフレッシュトークンの有効期間。使うたびに回転する |
 | `scopes` | `[]` | MCP の操作が宣言するもの以外に提供するスコープ |
+| `requests_per_minute` | `60` | 1 つのアドレスが `/oauth/authorize`、`/oauth/token`、`/oauth/revoke` に合わせて送れる 1 分あたりのリクエスト数。無効にはできない。プロセスごとに数える |
 | `dev.verify_tokens` | `false` | `pw dev` でもトークンを検証する。指定しなければ `pw dev` は loopback からの未検証トークンを通す |
 
 エンドポイントの場所は固定です。`/.well-known/oauth-authorization-server`、
 `/oauth/authorize`、`/oauth/token`、`/oauth/revoke`、`/oauth/jwks.json` です。
 これらは guard より前で応答するので、セッションのないクライアントもトークンのエンドポイントに
-届きます。クライアントは Client ID Metadata Document で登録します。クライアント ID は
+届きます。同じ理由でデプロイメントの `security.ratelimit` はこれらを数えないので、サーバーが自分で
+制限します。アドレスごとに `requests_per_minute`、プロセス全体ではキャッシュにないクライアントの
+メタデータの取得を 1 分に 120 回までです。クライアントは Client ID Metadata Document で登録します。クライアント ID は
 そのメタデータの URL で、サーバーは SSRF への対策をしたうえでそれを取得します。事前の登録は
 要りません。PKCE (S256) は必須です。リフレッシュトークンは使うたびに回転し、回転済みのものが
 もう一度来たら、その系列をアクセストークンも含めてまとめて取り消します。`/oauth/revoke` にリフレッシュトークンを渡すとその系列を、アクセストークンを渡すとそのトークンだけを `jti` で取り消します。どちらも、トークンの発行先のクライアントからでなければ効きません。ベアラーのリクエストのたびに取り消しの記録を読むので、auth のバックエンドには消費せずに読めるものが要ります。組み込みのバックエンドはすべて対応しています。開発以外では `issuer` と `resources` は

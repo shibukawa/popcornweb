@@ -67,7 +67,7 @@ M2 の完了条件の一つは、この文書の人によるレビューであ�
 | A5' | 同意の決定の CSRF | 決定の POST は、`Origin` が発行者と同じときだけ受け付ける。同意はストアにあり、一回しか使えず、それを見せた同じアカウントのものでなければならない | `authorizeDecision` | この PR |
 | A6 | リフレッシュトークンの盗用 | 使うたびに回転する。回転済みのトークンがもう一度来たら、二者が持っているということなので、その系列 (family) の今のトークンも取り消す。別のクライアントが出したトークンは拒否する。ただし、本来のクライアントが使えなくならないように、ストアには戻す | `refresh`、`revokeFamily` | この PR |
 | A7 | 署名鍵の漏洩・管理 | 鍵は `auth.server.signing_key` (secret として扱い、ログでは伏せる) から読む。開発以外で空なら、起動を拒否する。kid は RFC 7638 の thumbprint なので、鍵を替えれば kid も変わる。ローテーションは `auth.server.verification_keys` で行う。署名には使わず、JWKS に載せて検証に使う鍵で、次の鍵の事前公開と古い鍵の猶予期間に使う。古い鍵は公開鍵だけで置けるので、秘密鍵を破棄できる。手順は 3 回のデプロイ (公開 → 交代 → `access_token_ttl` 後に削除) | `authserver_token.go`、`newAuthServer` | この PR |
-| A8 | 認可エンドポイントへの総当たり | ログインそのものは、既存のログイン手段の対策で守られる。**`/oauth/token` と `/oauth/authorize` への `pwratelimit` の適用はまだない** | — | 予定 |
+| A8 | 認可エンドポイントへの総当たり・負荷 | コード、リフレッシュトークン、PKCE の verifier は 256 ビットの乱数なので、推測は脅威ではない。脅威は負荷で、特に匿名の `/oauth/authorize` が、呼び出し側の選んだ URL からクライアントのメタデータを取得させること。デプロイメントの rate limiter は認証の frame より下にあり、これらのパスを見ないので、サーバーが自分で数える。アドレスごとに `auth.server.requests_per_minute` (既定 60、無効にはできない) を `/oauth/authorize`・`/oauth/token`・`/oauth/revoke` の合計に適用し、超えたら 429 と `Retry-After`。キャッシュにないメタデータの取得は、プロセス全体で 1 分 120 回まで (超えたら 503)。数はプロセス内なので、N 台なら N 倍になる。ログインそのものは、既存のログイン手段の対策で守られる | `authserver_limit.go`、`handles`、`clientResolver.resolve` | この PR |
 | A9 | 宛先の広すぎるトークン | `resource` (RFC 8707) を必須にし、`auth.server.resources` にあるものだけを受け付ける。`aud` はその一つだけにする。トークンの要求で別の `resource` を指定されたら拒否する。検証の側も、`aud` が `resources` にあるものだけを受け付ける | `authorizeRequest`、`exchangeCode`、`authenticateBearer` | この PR |
 | A10 | 停止したアカウントのトークンが使われ続ける | トークンを発行するときと、トークンを使うたびに、アカウントの状態を読み直す (既存の account gate) | `issue`、`authenticateBearer` | この PR |
 | A11 | トークンや認可コードが保存先から漏れる | 認可コードとリフレッシュトークンは、SHA-256 だけを保存する | `tokenHash` | この PR |
@@ -100,5 +100,5 @@ M2 の完了条件の一つは、この文書の人によるレビューであ�
 - `pwmcp/authorization_test.go`: R1、R2 (エンドポイントの側の照合)、R3、R4、R6、メタデータ、設定の検査。
 - `pw/mcp_test.go`、`pwfast/mcp_test.go`: 両方のトランスポートでの R1、R9、R11。
 - `plugin/auth/tokenscopes_test.go`: `scope` / `scp` (文字列と配列) と `aud` (文字列と配列) の読み取り。
-- `plugin/auth/authserver_test.go`: A1〜A6、A9〜A14 (A14 は `authserver_revoke_test.go`、A7 は `authserver_rotation_test.go`、A13 は `authserver_dev_pwdev_test.go`、`authserver_dev_test.go`、`strict_test.go`)。PKCE、クライアントの解決 (SSRF の拒否)、リダイレクト URI の規則、同意の決定の検査、コードの交換、発行したトークンでの認証 (改ざんと停止を含む)、リフレッシュの回転と再利用の検知、取り消し、設定の検査。
+- `plugin/auth/authserver_test.go`: A1〜A6、A9〜A14 (A14 は `authserver_revoke_test.go`、A7 は `authserver_rotation_test.go`、A8 は `authserver_limit_test.go`、A13 は `authserver_dev_pwdev_test.go`、`authserver_dev_test.go`、`strict_test.go`)。PKCE、クライアントの解決 (SSRF の拒否)、リダイレクト URI の規則、同意の決定の検査、コードの交換、発行したトークンでの認証 (改ざんと停止を含む)、リフレッシュの回転と再利用の検知、取り消し、設定の検査。
 - 未着手: ログインからトークンの取得、MCP エンドポイントの呼び出しまでを、実際のブラウザのセッションで通す結合テスト。

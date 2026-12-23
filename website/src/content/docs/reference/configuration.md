@@ -747,12 +747,16 @@ external issuer is involved.
 | `access_token_ttl` | `"10m"` | access token lifetime; at most 1 hour |
 | `refresh_token_ttl` | `"720h"` | refresh token lifetime; each use rotates it |
 | `scopes` | `[]` | scopes offered beyond those the MCP operations declare |
+| `requests_per_minute` | `60` | requests one address may make to `/oauth/authorize`, `/oauth/token` and `/oauth/revoke` together; no off position. Counted per process |
 | `dev.verify_tokens` | `false` | verify tokens under `pw dev` too; without it, `pw dev` admits an unverified token from loopback |
 
 The endpoints are fixed. They are `/.well-known/oauth-authorization-server`,
 `/oauth/authorize`, `/oauth/token`, `/oauth/revoke`, and `/oauth/jwks.json`.
 They are answered before the guard, so a client with no session reaches the
-token endpoint. Clients register through Client ID Metadata Documents:
+token endpoint. For the same reason the deployment's `security.ratelimit` does
+not see them, and the server limits them itself: `requests_per_minute` per
+address, and a fixed ceiling of 120 uncached client-metadata fetches a minute
+for the whole process. Clients register through Client ID Metadata Documents:
 a client's ID is the URL of its metadata, which the server fetches with
 SSRF protections, and nothing is registered ahead of time. PKCE with S256 is
 required. A refresh token is rotated on every use, and presenting a rotated
