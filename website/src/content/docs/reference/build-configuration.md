@@ -102,8 +102,9 @@ rather than silently picking it up.
 | `generate.firestore` | `firestore`-tagged Go types and `.pw.firestore` declarations | no |
 | `generate.resources` | roots of `resources/` trees: one read operation per file, served over MCP | no |
 | `generate.tools` | roots of `tools/` trees: one changing operation per file, served over MCP | no |
+| `generate.skills` | roots of `skills/` trees: one directory per skill, holding `SKILL.md`, served over MCP | no |
 
-Every key but `pages`, `dynamo`, `firestore`, `resources`, and `tools` is required, and `[]` is how a project says a
+Every key but `pages`, `dynamo`, `firestore`, `resources`, `tools`, and `skills` is required, and `[]` is how a project says a
 purpose generates nothing. A missing key cannot say that, which is why the empty
 list is not the same as leaving it out. The two optional keys are the ones a
 project can predate: every project scaffolded before page trees existed has
@@ -126,6 +127,16 @@ publishes it as `users.retire`. Every other exported function in a tree is an
 error rather than a helper, because anything exported there would be one rename
 away from being offered to every agent that connects. A tree cannot share
 directories with `handlers`, `templates`, `pages`, or the other tree.
+
+`skills` holds instructions for the agents that use those operations: which
+tools to call, in which order, and why. A skill costs a model nothing until its
+host activates it, which makes it the place for a workflow that would otherwise
+lengthen every tool description. Each skill is a directory whose `SKILL.md`
+begins with YAML frontmatter naming it and describing when to use it. The name
+must match the directory and use lowercase letters, digits, and hyphens. A
+skill may hold up to 512 files and 16 MiB. Generation refuses a skill that
+breaks one of these rules, because a host would refuse it. The files are
+embedded in the binary and served as `skill://<path>/<file>`.
 
 The rules on the entries themselves:
 

@@ -158,6 +158,7 @@ type capabilitySnapshot struct {
 	tools     []Tool
 	toolIndex map[string]int
 	resources []Resource
+	skills    []Skill
 }
 
 // RegisterTool adds a Tool. A definition that breaks the rules above is a
@@ -214,6 +215,7 @@ func (s *CapabilitySet) update(change func(*capabilitySnapshot)) {
 	if current := s.snapshot.Load(); current != nil {
 		next.tools = append([]Tool(nil), current.tools...)
 		next.resources = append([]Resource(nil), current.resources...)
+		next.skills = append([]Skill(nil), current.skills...)
 	}
 	reindex := func() {
 		clear(next.toolIndex)

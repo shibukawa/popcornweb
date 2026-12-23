@@ -177,6 +177,9 @@ type generationScope struct {
 	// operation IDs declared in it.
 	Resources []string
 	Tools     []string
+	// Skills lists the roots of skills/ trees: one directory per skill,
+	// holding SKILL.md, served by the MCP Skills extension.
+	Skills []string
 }
 
 // generatePurposes are the configuration keys of generationScope, in the order
@@ -199,6 +202,7 @@ var generatePurposes = []struct {
 	{key: "generate.firestore", target: func(s *generationScope) *[]string { return &s.Firestore }, optional: true},
 	{key: "generate.resources", target: func(s *generationScope) *[]string { return &s.Resources }, optional: true},
 	{key: "generate.tools", target: func(s *generationScope) *[]string { return &s.Tools }, optional: true},
+	{key: "generate.skills", target: func(s *generationScope) *[]string { return &s.Skills }, optional: true},
 }
 
 // cborGenerateConfig declares application/cbor request and response bodies
@@ -391,7 +395,7 @@ func loadProjectConfig(root string) (projectConfig, error) {
 		"build.output",
 		"packages",
 		"generate.handlers", "generate.templates", "generate.queries", "generate.config", "generate.pages",
-		"generate.dynamo", "generate.firestore", "generate.resources", "generate.tools",
+		"generate.dynamo", "generate.firestore", "generate.resources", "generate.tools", "generate.skills",
 		"generate.line_directives",
 		"generate.api.cbor.enabled", "generate.api.cbor.reject_floats", "generate.api.cbor.sorted_keys",
 		"dev.watch.includes", "dev.watch.excludes",
@@ -1036,13 +1040,14 @@ func checkCapabilityRoots(scope generationScope) error {
 	trees := []struct {
 		key   string
 		roots []string
-	}{{"generate.resources", scope.Resources}, {"generate.tools", scope.Tools}}
+	}{{"generate.resources", scope.Resources}, {"generate.tools", scope.Tools}, {"generate.skills", scope.Skills}}
 	others := []struct {
 		key     string
 		entries []string
 	}{
 		{"generate.handlers", scope.Handlers}, {"generate.templates", scope.Templates},
 		{"generate.pages", scope.Pages}, {"generate.resources", scope.Resources}, {"generate.tools", scope.Tools},
+		{"generate.skills", scope.Skills},
 	}
 	for _, tree := range trees {
 		for _, root := range tree.roots {

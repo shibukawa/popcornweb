@@ -196,6 +196,10 @@ func generateProject(ctx context.Context, check bool, stdout io.Writer, listPath
 	if err := checkPackageCompatibility(config, declared, nil); err != nil {
 		return 0, err
 	}
+	changes, err = planSkills(root, config.Generate, changes)
+	if err != nil {
+		return 0, err
+	}
 	changes, err = planBootstrapLink(root, config, declared, changes)
 	if err != nil {
 		return 0, err
@@ -334,7 +338,7 @@ func planBootstrapLink(root string, config projectConfig, declared []resolvedPac
 	for _, pkg := range declared {
 		imports = append(imports, pkg.ImportPath())
 	}
-	// A capability package registers its operations from init, so it has to be
+	// A capability or skills package registers from init, so it has to be
 	// linked, and nothing else imports it: no handler calls a tool. Without
 	// this, an application that forgot the import would serve an empty tool
 	// list, with no error to say why.
@@ -2013,6 +2017,55 @@ func capabilityPackages(root string, scope generationScope) ([]string, error) {
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	for _, source := range scope.Skills {
+		directory := filepath.Join(root, filepath.FromSlash(source))
+		skills, err := pwgen.ScanSkills(directory)
+		if err != nil {
+			return nil, err
+		}
+		if len(skills) > 0 {
+			directories = append(directories, directory)
+		}
+	}
 	sort.Strings(directories)
-	return directories, err
+	return directories, nil
+}
+
+// planSkills writes each skills root's registration: an embed of every skill
+// file and an init that registers them. A root with no skill left has its
+// registration removed.
+func planSkills(root string, scope generationScope, changes []fileChange) ([]fileChange, error) {
+	for _, source := range scope.Skills {
+		directory := filepath.Join(root, filepath.FromSlash(source))
+		skills, err := pwgen.ScanSkills(directory)
+		if err != nil {
+			return nil, err
+		}
+		target := filepath.Join(directory, pwgen.SkillFileName)
+		current, readErr := os.ReadFile(target)
+		if readErr != nil && !os.IsNotExist(readErr) {
+			return nil, readErr
+		}
+		if len(skills) == 0 {
+			if readErr == nil {
+				changes = append(changes, fileChange{path: target, remove: true})
+			}
+			continue
+		}
+		packageName := pwgen.SkillPackageName(directory)
+		if name, err := goPackageName(directory); err == nil && name != "" {
+			packageName = name
+		}
+		generated, err := pwgen.SkillRegistration(packageName, skills)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", source, err)
+		}
+		if readErr != nil || !bytes.Equal(current, generated) {
+			changes = append(changes, fileChange{path: target, source: generated})
+		}
+	}
+	return changes, nil
 }
