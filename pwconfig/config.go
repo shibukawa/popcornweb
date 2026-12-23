@@ -89,6 +89,11 @@ type ServerConfig struct {
 	// own Host header would admit the caller.
 	MCP       string `key:"mcp" help:"MCP endpoint path, e.g. /mcp; unset serves none"`
 	MCPOrigin string `key:"mcp_origin" dependon:".mcp" help:"absolute origin this deployment is reached at, e.g. https://app.example.com; required with server.mcp"`
+	// MCPBundle decides how operations become the tools a model sees. "tier"
+	// shares one tool among a group's operations of one risk tier, which keeps
+	// a server near the tool budget a client splits across its servers.
+	// "none" exposes every operation as its own tool.
+	MCPBundle string `key:"mcp_bundle" default:"tier" dependon:".mcp" help:"how operations become model-facing tools: tier (shared per group and risk) or none"`
 	// Public serves the application's embedded static assets.
 	Public PublicConfig `help:"framework-owned static asset endpoint"`
 }

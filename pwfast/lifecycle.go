@@ -308,7 +308,7 @@ func Middlewares(handler fasthttp.RequestHandler, options RuntimeOptions) (fasth
 	// Built from the shared settings by the shared constructor, so this
 	// transport serves and refuses exactly what the other one does.
 	mcp, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{
-		Path: settings.MCP, Origin: settings.MCPOrigin, Info: pwmcp.ProgramInfo(),
+		Path: settings.MCP, Origin: settings.MCPOrigin, Bundle: settings.MCPBundle, Info: pwmcp.ProgramInfo(),
 	})
 	if err != nil {
 		return nil, err

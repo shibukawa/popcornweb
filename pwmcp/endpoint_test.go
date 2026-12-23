@@ -130,3 +130,27 @@ func TestProgramInfoNamesTheExecutable(t *testing.T) {
 		t.Errorf("ProgramInfo() = %+v", info)
 	}
 }
+
+func TestNewEndpointValidatesTheBundleMode(t *testing.T) {
+	for _, mode := range []string{"", "tier", "none"} {
+		if _, err := NewEndpoint(EndpointSettings{Path: "/mcp", Origin: "https://app.example.com", Bundle: mode, Capabilities: &pwruntime.CapabilitySet{}}); err != nil {
+			t.Errorf("mode %q: %v", mode, err)
+		}
+	}
+	if _, err := NewEndpoint(EndpointSettings{Path: "/mcp", Origin: "https://app.example.com", Bundle: "all", Capabilities: &pwruntime.CapabilitySet{}}); err == nil ||
+		!strings.Contains(err.Error(), "server.mcp_bundle must be tier or none") {
+		t.Errorf("error %v", err)
+	}
+}
+
+// A naming conflict is the application's mistake, so it is a startup error
+// with a remedy, not a panic.
+func TestNewEndpointReportsAmbiguousToolNames(t *testing.T) {
+	set := bundleSet()
+	set.RegisterTool(pwruntime.Tool{Name: "users.write", InputSchema: `{"type":"object"}`,
+		Call: func(context.Context, []byte) (pwruntime.ToolOutcome, error) { return pwruntime.ToolOutcome{}, nil }})
+	_, err := NewEndpoint(EndpointSettings{Path: "/mcp", Origin: "https://app.example.com", Capabilities: set})
+	if err == nil || !strings.Contains(err.Error(), "rename one of them") {
+		t.Errorf("error %v", err)
+	}
+}

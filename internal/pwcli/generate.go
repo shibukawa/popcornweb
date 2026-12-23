@@ -20,6 +20,7 @@ import (
 	"sync"
 
 	"github.com/shibukawa/popcornweb/internal/pwgen"
+	"github.com/shibukawa/popcornweb/pwruntime"
 	"github.com/shibukawa/tinybind-go/generator"
 	tbparser "github.com/shibukawa/tinybind-go/parser"
 	"github.com/shibukawa/tinybind-go/routetree"
@@ -174,6 +175,9 @@ func generateProject(ctx context.Context, check bool, stdout io.Writer, listPath
 			return 0, err
 		}
 		changes = append(changes, planned...)
+	}
+	if err := reportToolBudget(root, config.Generate, directories, stdout); err != nil {
+		return 0, err
 	}
 	// The second transport's page tree reads the derived handlers the stages
 	// above produced, so it is planned after them and against the tree on disk.
@@ -1925,6 +1929,45 @@ func applyFileChanges(changes []fileChange) error {
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// toolBudget is how many tools one server should show a model. A client
+// shares its tool limit across every server it connects to (VS Code refuses
+// more than 128 per request), so docs/design/mcp-first-architecture.md
+// section 3.7 keeps a server near 30.
+const toolBudget = 30
+
+// reportToolBudget counts the tools a model would see, under the default
+// bundling, and warns when the count is over the budget. It counts with
+// pwruntime.ExposeTools, the rule the endpoint itself serves with, so the
+// number is the one a client will see.
+func reportToolBudget(root string, scope generationScope, directories []string, stdout io.Writer) error {
+	var refs []pwruntime.OperationRef
+	for _, directory := range directories {
+		purposes := directoryPurposes(root, scope, directory)
+		kind, ok := purposes.capabilityKind()
+		if !ok {
+			continue
+		}
+		capabilities, err := pwgen.ScanCapabilities(directory, kind, purposes.capabilityPrefix)
+		if err != nil {
+			return err
+		}
+		for _, c := range capabilities {
+			tier := pwruntime.TierRead
+			if c.Kind == pwgen.KindTool {
+				tier = pwruntime.TierOf(pwruntime.Annotations{Destructive: c.Destructive})
+			}
+			refs = append(refs, pwruntime.OperationRef{Name: c.ID, Tier: tier, AppOnly: c.AppOnly})
+		}
+	}
+	exposed := pwruntime.ExposeTools(refs, true)
+	if len(exposed) > toolBudget {
+		fmt.Fprintf(stdout, "pw: warning: the MCP endpoint shows models %d tools, over the budget of %d. "+
+			"A client shares its tool limit across every server it connects to. Put related operations in one directory "+
+			"so they share a tool, or mark UI-only operations AppOnly.\n", len(exposed), toolBudget)
 	}
 	return nil
 }

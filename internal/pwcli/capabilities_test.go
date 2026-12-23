@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -234,4 +235,53 @@ func TestGenerateRefusesOverlappingCapabilityTrees(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "cannot share directories with another purpose") {
 		t.Errorf("error %v\n%s", err, &output)
 	}
+}
+
+// The budget is counted the way the endpoint serves: operations in one group
+// and tier share a tool, and app-only operations cost nothing.
+func TestToolBudgetWarning(t *testing.T) {
+	root := t.TempDir()
+	tool := func(group, name string, extra string) {
+		directory := filepath.Join(root, "tools", group)
+		source := "package " + group + "\n\nimport (\n\t\"context\"\n\n\t\"github.com/shibukawa/popcornweb/pw\"\n)\n\n" +
+			"type " + operationName(name) + "Input struct{}\ntype " + operationName(name) + "Output struct{}\n\n" +
+			"func " + operationName(name) + "(ctx context.Context, in " + operationName(name) + "Input) (" + operationName(name) + "Output, error) { return " + operationName(name) + "Output{}, nil }\n" + extra
+		writeNestedTestFile(t, filepath.Join(directory, name+".go"), source)
+	}
+	scope := generationScope{Tools: []string{"tools"}}
+	count := func() (string, error) {
+		var directories []string
+		entries, _ := os.ReadDir(filepath.Join(root, "tools"))
+		for _, entry := range entries {
+			directories = append(directories, filepath.Join(root, "tools", entry.Name()))
+		}
+		var output bytes.Buffer
+		err := reportToolBudget(root, scope, directories, &output)
+		return output.String(), err
+	}
+
+	// Thirty groups of one tool each is exactly the budget.
+	for i := range 30 {
+		tool("g"+strconv.Itoa(i), "run", "")
+	}
+	if output, err := count(); err != nil || output != "" {
+		t.Fatalf("at the budget: %q %v", output, err)
+	}
+	// A second destructive tool in a group shares the first one's tool.
+	tool("g0", "stop", "")
+	// An app-only tool costs nothing.
+	tool("g1", "reorder", "\nvar ReorderOptions = pw.ToolOptions{AppOnly: true}\n")
+	if output, err := count(); err != nil || output != "" {
+		t.Fatalf("still at the budget: %q %v", output, err)
+	}
+	// An additive tool is a different tier, so it is a tool of its own.
+	tool("g2", "add", "\nvar AddOptions = pw.ToolOptions{Effect: pw.EffectAdditive}\n")
+	output, err := count()
+	if err != nil || !strings.Contains(output, "shows models 31 tools, over the budget of 30") {
+		t.Errorf("over the budget: %q %v", output, err)
+	}
+}
+
+func operationName(base string) string {
+	return strings.ToUpper(base[:1]) + base[1:]
 }

@@ -129,7 +129,7 @@ func buildRuntimeHandler(handler http.Handler, server ServerConfig, security Sec
 	// beneath the guard, for the same reason: it is a map of the application
 	// and its operations, and it belongs behind whatever protects the routes.
 	mcp, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{
-		Path: server.MCP, Origin: server.MCPOrigin, Info: pwmcp.ProgramInfo(),
+		Path: server.MCP, Origin: server.MCPOrigin, Bundle: server.MCPBundle, Info: pwmcp.ProgramInfo(),
 	})
 	if err != nil {
 		return nil, err
