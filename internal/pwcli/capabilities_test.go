@@ -33,12 +33,27 @@ func capabilityProject(t *testing.T, fastHTTP bool) string {
 	writeTestFile(t, filepath.Join(root, "go.mod"), "module example.test/capabilities\n\ngo 1.27.0\n\n"+
 		"require (\n\tgithub.com/shibukawa/popcornweb v0.0.0\n\tgithub.com/shibukawa/tinybind-go "+tinybind+"\n)\n\n"+
 		"replace github.com/shibukawa/popcornweb => "+filepath.ToSlash(repository)+"\n")
-	project := "[project]\nname = \"capabilities\"\nmain = \"./cmd/app\"\n"
+	project := "[project]\nname = \"capabilities\"\nmain = \"./cmd/app\"\ndatabase = \"sqlite\"\n"
 	if fastHTTP {
 		project += "fasthttp = true\n"
 	}
 	writeTestFile(t, filepath.Join(root, "popcornweb.toml"), project+"\n[generate]\n"+
-		"handlers = []\ntemplates = []\nqueries = []\nconfig = []\nresources = [\"resources\"]\ntools = [\"tools\"]\nskills = [\"skills\"]\npages = [\"pages\"]\n")
+		"handlers = []\ntemplates = []\nconfig = []\nresources = [\"resources\"]\ntools = [\"tools\"]\nskills = [\"skills\"]\npages = [\"pages\"]\nqueries = [\"queries\"]\n")
+	// The resource the page loads imports a query package this run writes, as
+	// a resource reading a database does. Compiling the page tree before that
+	// package is on disk failed every clean checkout of such a project.
+	writeNestedTestFile(t, filepath.Join(root, "queries", "doc.go"), "// Package queries is the data access.\npackage queries\n")
+	writeNestedTestFile(t, filepath.Join(root, "queries", "users.pw.sql"), `package queries
+
+type UserRow {
+  id: int
+  name: string
+}
+
+export statement FindUser(id: int): sql.one<UserRow> {
+SELECT id, name FROM users WHERE id = {id}
+}
+`)
 	// A page that reads users.get through load and posts to users.retire, so
 	// a person in a browser reaches the same code an agent does over MCP.
 	// The route root holds a Go file before generation, so the first go mod
@@ -180,6 +195,8 @@ type User struct {
 import (
 	"context"
 
+	"example.test/capabilities/queries"
+
 	"github.com/shibukawa/popcornweb/pw"
 )
 
@@ -194,6 +211,10 @@ func Get(ctx context.Context, in GetInput) (User, error) {
 }
 
 var GetOptions = pw.ResourceOptions{Title: "A user"}
+
+// The generated query this package depends on, so it cannot type-check
+// before the query stage is written.
+var _ = queries.FindUser
 `)
 	writeNestedTestFile(t, filepath.Join(root, "tools", "users", "retire.go"), `package users
 

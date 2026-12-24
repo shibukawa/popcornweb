@@ -628,3 +628,35 @@ func pageActionRegistrationArtifact(artifact generator.Artifact) (generator.Arti
 		Content:     []byte(body.String()),
 	}, true
 }
+
+// pageTreeDirectories lists the directories a page tree's generated output
+// lands in, from where its templates are: each directory holding a template,
+// and each tree root, which holds the registry and the extracted assets. It
+// compiles nothing, so it can run before the stages a template's loads
+// depend on are written.
+func pageTreeDirectories(root string, config projectConfig) (map[string][]generator.Artifact, error) {
+	found := map[string][]generator.Artifact{}
+	for _, relative := range config.Generate.Pages {
+		treeRoot, err := filepath.Abs(filepath.Join(root, filepath.FromSlash(relative)))
+		if err != nil {
+			return nil, err
+		}
+		found[treeRoot] = nil
+		err = filepath.WalkDir(treeRoot, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				if os.IsNotExist(err) {
+					return nil
+				}
+				return err
+			}
+			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".pw.html") {
+				found[filepath.Dir(path)] = nil
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return found, nil
+}
