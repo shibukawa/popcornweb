@@ -11945,245 +11945,252 @@
 13	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 14	"}"	punctuation.definition.block.end.pw
 
-## examples/todo/popcornweb/handlers/todos.pw.html [source.pw.html]
+## examples/todo/popcornweb/pages/page.pw.html [source.pw.html]
 1	"package"	keyword.control.import.pw
-1	"handlers"	entity.name.namespace.pw
-3	"// The row shape this page renders. The identical declaration in"	comment.line.pw
-4	"// queries/todos.pw.sql belongs to that package, and load() copies between them."	comment.line.pw
-5	"//"	comment.line.pw
-6	"// The two URLs are fields rather than calls: a form action is a URL attribute,"	comment.line.pw
-7	"// so it takes a url and never a string, because an id pasted into a path as"	comment.line.pw
-8	"// text is how an injected value reaches an action."	comment.line.pw
-9	"type"	storage.type.pw
-9	"Todo"	entity.name.type.pw
-9	"{"	punctuation.definition.block.begin.pw
-9	"id"	variable.other.property.pw
-9	":"	punctuation.separator.type.pw
-9	"int"	support.type.pw
-9	", "	
-9	"title"	variable.other.property.pw
-9	":"	punctuation.separator.type.pw
-9	"string"	support.type.pw
-9	", "	
-9	"done"	variable.other.property.pw
-9	":"	punctuation.separator.type.pw
-9	"bool"	support.type.pw
-9	", "	
-9	"toggleURL"	variable.other.property.pw
-9	":"	punctuation.separator.type.pw
-9	"url"	support.type.pw
-9	", "	
-9	"deleteURL"	variable.other.property.pw
-9	":"	punctuation.separator.type.pw
-9	"url"	support.type.pw
-9	"}"	punctuation.definition.block.end.pw
-11	"export"	storage.modifier.pw
-11	"component"	keyword.declaration.pw
-11	"TodoPage"	entity.name.function.pw
-11	"("	punctuation.definition.parameters.begin.pw
-11	"todos"	variable.parameter.pw
-11	":"	punctuation.separator.type.pw
-11	"Todo"	entity.name.type.pw
-11	"[]"	punctuation.definition.array.pw
-11	","	punctuation.separator.parameter.pw
-11	"count"	variable.parameter.pw
-11	":"	punctuation.separator.type.pw
-11	"int"	support.type.pw
-11	")"	punctuation.definition.parameters.end.pw
-11	":"	punctuation.separator.type.pw
-11	"html"	support.type.output.pw
-11	"{"	punctuation.definition.block.begin.pw
-12	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-12	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-12	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-12	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-12	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-12	"page"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-12	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-12	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-13	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-13	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-13	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-13	"Todo"	meta.embedded.block.html
-13	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-13	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-13	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-14	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-14	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-14	"method"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-14	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-14	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-14	"post"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-14	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-14	"action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-14	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-14	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-14	"/todos"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-14	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-14	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+1	"pages"	entity.name.namespace.pw
+3	"// The page reads the Resource todos.list and posts its forms to the tools"	comment.line.pw
+4	"// todos.add, todos.toggle and todos.delete: the same Go functions an MCP"	comment.line.pw
+5	"// client reads and calls. The page holds no data and no handler of its own."	comment.line.pw
+6	"import"	keyword.control.import.pw
+6	"\""	string.quoted.double.pw punctuation.definition.string.begin.pw
+6	"todo-popcornweb/resources/todos"	string.quoted.double.pw
+6	"\""	string.quoted.double.pw punctuation.definition.string.end.pw
+8	"load"	storage.type.pw
+8	"list"	variable.other.declaration.pw
+8	"="	keyword.operator.assignment.pw
+8	"todos"	variable.other.pw
+8	"."	punctuation.accessor.pw
+8	"List"	variable.other.property.pw
+8	"("	meta.brace.round.pw
+8	")"	meta.brace.round.pw
+10	"// Every form posts to this page's own URL with the tool it names, and the"	comment.line.pw
+11	"// page answers 303 back to itself, so the app works with no script at all."	comment.line.pw
+12	"// With the runtime loaded and html.update on, the same submit comes back as a"	comment.line.pw
+13	"// partial update instead of a full reload."	comment.line.pw
+14	"export"	storage.modifier.pw
+14	"component"	keyword.declaration.pw
+14	"Page"	entity.name.function.pw
+14	"("	punctuation.definition.parameters.begin.pw
+14	")"	punctuation.definition.parameters.end.pw
+14	":"	punctuation.separator.type.pw
+14	"html"	support.type.output.pw
+14	"{"	punctuation.definition.block.begin.pw
 15	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-15	"input"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-15	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+15	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+15	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 15	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 15	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-15	"title"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+15	"page"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 15	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-15	"autocomplete"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-15	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-15	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-15	"off"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-15	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-15	"required"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 15	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 16	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-16	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-16	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-16	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-16	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-16	"submit"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-16	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+16	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 16	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-16	"Add"	meta.embedded.block.html
+16	"Todo"	meta.embedded.block.html
 16	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-16	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+16	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 16	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-17	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+17	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
 17	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+17	"server-action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+17	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+17	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+17	"todos.add"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+17	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 17	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 18	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-18	"ul"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+18	"input"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+18	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+18	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+18	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+18	"title"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+18	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+18	"autocomplete"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+18	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+18	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+18	"off"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+18	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+18	"required"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 18	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-19	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-19	"for"	meta.embedded.block.html keyword.control.pw
-19	"todo"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
-19	"in"	meta.embedded.block.html meta.embedded.expression.pw keyword.control.pw
-19	"todos"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
-19	"}"	meta.embedded.block.html punctuation.section.embedded.pw
-20	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-20	"li"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-20	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-20	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-20	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-20	"{"	meta.embedded.block.html meta.tag.html string.quoted.double.html punctuation.section.embedded.pw
-20	"todo"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw variable.other.pw
-20	"."	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw punctuation.accessor.pw
-20	"done"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw variable.other.property.pw
-20	"?"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw keyword.operator.pw
-20	"'"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw string.quoted.single.pw
-20	"done"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw string.quoted.single.pw
-20	"'"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw string.quoted.single.pw
-20	":"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw keyword.operator.pw
-20	"'"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw string.quoted.single.pw
-20	"open"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw string.quoted.single.pw
-20	"'"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw string.quoted.single.pw
-20	"}"	meta.embedded.block.html meta.tag.html string.quoted.double.html punctuation.section.embedded.pw
-20	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+19	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+19	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+19	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+19	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+19	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+19	"submit"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+19	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+19	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+19	"Add"	meta.embedded.block.html
+19	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+19	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+19	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+20	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+20	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 20	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 21	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-21	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-21	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-21	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-21	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-21	"title"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-21	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+21	"ul"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 21	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-21	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-21	"todo"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
-21	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
-21	"title"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
-21	"}"	meta.embedded.block.html punctuation.section.embedded.pw
-21	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-21	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-21	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-22	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-22	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-22	"method"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-22	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-22	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-22	"post"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-22	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-22	"action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-22	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-22	"{"	meta.embedded.block.html meta.tag.html punctuation.section.embedded.pw
-22	"todo"	meta.embedded.block.html meta.tag.html meta.embedded.expression.pw variable.other.pw
-22	"."	meta.embedded.block.html meta.tag.html meta.embedded.expression.pw punctuation.accessor.pw
-22	"toggleURL"	meta.embedded.block.html meta.tag.html meta.embedded.expression.pw variable.other.property.pw
-22	"}"	meta.embedded.block.html meta.tag.html punctuation.section.embedded.pw
-22	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-22	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-22	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-22	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-22	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-22	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-22	"submit"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-22	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-22	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-22	"toggle"	meta.embedded.block.html
-22	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-22	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-22	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-22	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-22	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-22	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+22	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+22	"for"	meta.embedded.block.html keyword.control.pw
+22	"todo"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+22	"in"	meta.embedded.block.html meta.embedded.expression.pw keyword.control.pw
+22	"list"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+22	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+22	"Todos"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+22	"}"	meta.embedded.block.html punctuation.section.embedded.pw
 23	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-23	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-23	"method"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+23	"li"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+23	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 23	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 23	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-23	"post"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-23	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-23	"action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-23	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-23	"{"	meta.embedded.block.html meta.tag.html punctuation.section.embedded.pw
-23	"todo"	meta.embedded.block.html meta.tag.html meta.embedded.expression.pw variable.other.pw
-23	"."	meta.embedded.block.html meta.tag.html meta.embedded.expression.pw punctuation.accessor.pw
-23	"deleteURL"	meta.embedded.block.html meta.tag.html meta.embedded.expression.pw variable.other.property.pw
-23	"}"	meta.embedded.block.html meta.tag.html punctuation.section.embedded.pw
-23	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-23	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-23	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-23	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-23	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-23	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-23	"submit"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+23	"{"	meta.embedded.block.html meta.tag.html string.quoted.double.html punctuation.section.embedded.pw
+23	"todo"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw variable.other.pw
+23	"."	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw punctuation.accessor.pw
+23	"Done"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw variable.other.property.pw
+23	"?"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw keyword.operator.pw
+23	"'"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw string.quoted.single.pw
+23	"done"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw string.quoted.single.pw
+23	"'"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw string.quoted.single.pw
+23	":"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw keyword.operator.pw
+23	"'"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw string.quoted.single.pw
+23	"open"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw string.quoted.single.pw
+23	"'"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw string.quoted.single.pw
+23	"}"	meta.embedded.block.html meta.tag.html string.quoted.double.html punctuation.section.embedded.pw
 23	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 23	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-23	"delete"	meta.embedded.block.html
-23	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-23	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-23	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-23	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-23	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-23	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-24	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-24	"li"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+24	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+24	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+24	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+24	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+24	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+24	"title"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+24	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 24	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-25	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-25	"/"	meta.embedded.block.html keyword.control.pw
-25	"for"	meta.embedded.block.html keyword.control.pw
-25	"}"	meta.embedded.block.html punctuation.section.embedded.pw
-26	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-26	"ul"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+24	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+24	"todo"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+24	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+24	"Title"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+24	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+24	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+24	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+24	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+25	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+25	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+25	"server-action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+25	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+25	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+25	"todos.toggle"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+25	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+25	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+25	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+25	"input"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+25	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+25	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+25	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+25	"hidden"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+25	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+25	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+25	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+25	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+25	"id"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+25	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+25	"value"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+25	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+25	"{"	meta.embedded.block.html meta.tag.html punctuation.section.embedded.pw
+25	"todo"	meta.embedded.block.html meta.tag.html meta.embedded.expression.pw variable.other.pw
+25	"."	meta.embedded.block.html meta.tag.html meta.embedded.expression.pw punctuation.accessor.pw
+25	"ID"	meta.embedded.block.html meta.tag.html meta.embedded.expression.pw variable.other.property.pw
+25	"}"	meta.embedded.block.html meta.tag.html punctuation.section.embedded.pw
+25	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+25	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+25	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+25	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+25	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+25	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+25	"submit"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+25	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+25	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+25	"toggle"	meta.embedded.block.html
+25	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+25	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+25	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+25	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+25	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+25	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+26	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+26	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+26	"server-action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+26	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+26	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+26	"todos.delete"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+26	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 26	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-27	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-27	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-27	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-27	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-27	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-27	"count"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-27	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-27	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-27	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-27	"count"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
-27	"}"	meta.embedded.block.html punctuation.section.embedded.pw
-27	" items"	meta.embedded.block.html
+26	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+26	"input"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+26	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+26	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+26	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+26	"hidden"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+26	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+26	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+26	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+26	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+26	"id"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+26	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+26	"value"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+26	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+26	"{"	meta.embedded.block.html meta.tag.html punctuation.section.embedded.pw
+26	"todo"	meta.embedded.block.html meta.tag.html meta.embedded.expression.pw variable.other.pw
+26	"."	meta.embedded.block.html meta.tag.html meta.embedded.expression.pw punctuation.accessor.pw
+26	"ID"	meta.embedded.block.html meta.tag.html meta.embedded.expression.pw variable.other.property.pw
+26	"}"	meta.embedded.block.html meta.tag.html punctuation.section.embedded.pw
+26	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+26	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+26	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+26	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+26	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+26	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+26	"submit"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+26	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+26	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+26	"delete"	meta.embedded.block.html
+26	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+26	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+26	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+26	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+26	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+26	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 27	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-27	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+27	"li"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 27	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-28	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-28	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-28	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-29	"}"	punctuation.definition.block.end.pw
+28	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+28	"/"	meta.embedded.block.html keyword.control.pw
+28	"for"	meta.embedded.block.html keyword.control.pw
+28	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+29	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+29	"ul"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+29	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+30	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+30	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+30	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+30	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+30	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+30	"count"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+30	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+30	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+30	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+30	"list"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+30	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+30	"Count"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+30	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+30	" items"	meta.embedded.block.html
+30	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+30	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+30	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+31	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+31	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+31	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+32	"}"	punctuation.definition.block.end.pw
 
 ## examples/todo/popcornweb/queries/todos.pw.sql [source.pw.sql]
 1	"package"	keyword.control.import.pw
@@ -12191,81 +12198,97 @@
 3	"// The four statements the application runs. Each becomes a Go function whose"	comment.line.pw
 4	"// arguments and result type come from the statement itself, so a column"	comment.line.pw
 5	"// renamed in a migration stops the build rather than a request."	comment.line.pw
-7	"type"	storage.type.pw
-7	"Todo"	entity.name.type.pw
-7	"{"	punctuation.definition.block.begin.pw
-8	"id"	variable.other.property.pw
-8	":"	punctuation.separator.type.pw
-8	"int"	support.type.pw
-9	"title"	variable.other.property.pw
-9	":"	punctuation.separator.type.pw
-9	"string"	support.type.pw
-10	"done"	variable.other.property.pw
-10	":"	punctuation.separator.type.pw
-10	"bool"	support.type.pw
-11	"}"	punctuation.definition.block.end.pw
-13	"export"	storage.modifier.pw
-13	"statement"	keyword.declaration.pw
-13	"ListTodos"	entity.name.function.pw
-13	"("	punctuation.definition.parameters.begin.pw
-13	")"	punctuation.definition.parameters.end.pw
+6	"//"	comment.line.pw
+7	"// The resources/ tree reads through ListTodos and the tools/ tree changes the"	comment.line.pw
+8	"// table through the other three. The writes return the row they touched, so a"	comment.line.pw
+9	"// tool can tell its caller what the item looks like now, and an UPDATE that"	comment.line.pw
+10	"// matched nothing is told apart from one that did."	comment.line.pw
+12	"type"	storage.type.pw
+12	"Todo"	entity.name.type.pw
+12	"{"	punctuation.definition.block.begin.pw
+13	"id"	variable.other.property.pw
 13	":"	punctuation.separator.type.pw
-13	"sql.many"	support.type.output.pw
-13	"<"	punctuation.definition.typeparameters.begin.pw
-13	"Todo"	entity.name.type.pw
-13	">"	punctuation.definition.typeparameters.end.pw
-13	"{"	punctuation.definition.block.begin.pw
-14	"SELECT id, title, done FROM todos ORDER BY id"	meta.embedded.block.sql
-15	"}"	punctuation.definition.block.end.pw
-17	"export"	storage.modifier.pw
-17	"statement"	keyword.declaration.pw
-17	"CreateTodo"	entity.name.function.pw
-17	"("	punctuation.definition.parameters.begin.pw
-17	"title"	variable.parameter.pw
-17	":"	punctuation.separator.type.pw
-17	"string"	support.type.pw
-17	")"	punctuation.definition.parameters.end.pw
-17	":"	punctuation.separator.type.pw
-17	"sql.exec"	support.type.output.pw
-17	"{"	punctuation.definition.block.begin.pw
-18	"INSERT INTO todos (title) VALUES ("	meta.embedded.block.sql
-18	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-18	"title"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-18	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-18	")"	meta.embedded.block.sql
-19	"}"	punctuation.definition.block.end.pw
-21	"export"	storage.modifier.pw
-21	"statement"	keyword.declaration.pw
-21	"ToggleTodo"	entity.name.function.pw
-21	"("	punctuation.definition.parameters.begin.pw
-21	"id"	variable.parameter.pw
-21	":"	punctuation.separator.type.pw
-21	"int"	support.type.pw
-21	")"	punctuation.definition.parameters.end.pw
-21	":"	punctuation.separator.type.pw
-21	"sql.exec"	support.type.output.pw
-21	"{"	punctuation.definition.block.begin.pw
-22	"UPDATE todos SET done = NOT done WHERE id = "	meta.embedded.block.sql
-22	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-22	"id"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-22	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-23	"}"	punctuation.definition.block.end.pw
-25	"export"	storage.modifier.pw
-25	"statement"	keyword.declaration.pw
-25	"DeleteTodo"	entity.name.function.pw
-25	"("	punctuation.definition.parameters.begin.pw
-25	"id"	variable.parameter.pw
-25	":"	punctuation.separator.type.pw
-25	"int"	support.type.pw
-25	")"	punctuation.definition.parameters.end.pw
-25	":"	punctuation.separator.type.pw
-25	"sql.exec"	support.type.output.pw
-25	"{"	punctuation.definition.block.begin.pw
-26	"DELETE FROM todos WHERE id = "	meta.embedded.block.sql
-26	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-26	"id"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-26	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-27	"}"	punctuation.definition.block.end.pw
+13	"int"	support.type.pw
+14	"title"	variable.other.property.pw
+14	":"	punctuation.separator.type.pw
+14	"string"	support.type.pw
+15	"done"	variable.other.property.pw
+15	":"	punctuation.separator.type.pw
+15	"bool"	support.type.pw
+16	"}"	punctuation.definition.block.end.pw
+18	"export"	storage.modifier.pw
+18	"statement"	keyword.declaration.pw
+18	"ListTodos"	entity.name.function.pw
+18	"("	punctuation.definition.parameters.begin.pw
+18	")"	punctuation.definition.parameters.end.pw
+18	":"	punctuation.separator.type.pw
+18	"sql.many"	support.type.output.pw
+18	"<"	punctuation.definition.typeparameters.begin.pw
+18	"Todo"	entity.name.type.pw
+18	">"	punctuation.definition.typeparameters.end.pw
+18	"{"	punctuation.definition.block.begin.pw
+19	"SELECT id, title, done FROM todos ORDER BY id"	meta.embedded.block.sql
+20	"}"	punctuation.definition.block.end.pw
+22	"export"	storage.modifier.pw
+22	"statement"	keyword.declaration.pw
+22	"CreateTodo"	entity.name.function.pw
+22	"("	punctuation.definition.parameters.begin.pw
+22	"title"	variable.parameter.pw
+22	":"	punctuation.separator.type.pw
+22	"string"	support.type.pw
+22	")"	punctuation.definition.parameters.end.pw
+22	":"	punctuation.separator.type.pw
+22	"sql.one"	support.type.output.pw
+22	"<"	punctuation.definition.typeparameters.begin.pw
+22	"Todo"	entity.name.type.pw
+22	">"	punctuation.definition.typeparameters.end.pw
+22	"{"	punctuation.definition.block.begin.pw
+23	"INSERT INTO todos (title) VALUES ("	meta.embedded.block.sql
+23	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+23	"title"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+23	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+23	") RETURNING id, title, done"	meta.embedded.block.sql
+24	"}"	punctuation.definition.block.end.pw
+26	"export"	storage.modifier.pw
+26	"statement"	keyword.declaration.pw
+26	"ToggleTodo"	entity.name.function.pw
+26	"("	punctuation.definition.parameters.begin.pw
+26	"id"	variable.parameter.pw
+26	":"	punctuation.separator.type.pw
+26	"int"	support.type.pw
+26	")"	punctuation.definition.parameters.end.pw
+26	":"	punctuation.separator.type.pw
+26	"sql.optional"	support.type.output.pw
+26	"<"	punctuation.definition.typeparameters.begin.pw
+26	"Todo"	entity.name.type.pw
+26	">"	punctuation.definition.typeparameters.end.pw
+26	"{"	punctuation.definition.block.begin.pw
+27	"UPDATE todos SET done = NOT done WHERE id = "	meta.embedded.block.sql
+27	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+27	"id"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+27	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+27	" RETURNING id, title, done"	meta.embedded.block.sql
+28	"}"	punctuation.definition.block.end.pw
+30	"export"	storage.modifier.pw
+30	"statement"	keyword.declaration.pw
+30	"DeleteTodo"	entity.name.function.pw
+30	"("	punctuation.definition.parameters.begin.pw
+30	"id"	variable.parameter.pw
+30	":"	punctuation.separator.type.pw
+30	"int"	support.type.pw
+30	")"	punctuation.definition.parameters.end.pw
+30	":"	punctuation.separator.type.pw
+30	"sql.optional"	support.type.output.pw
+30	"<"	punctuation.definition.typeparameters.begin.pw
+30	"Todo"	entity.name.type.pw
+30	">"	punctuation.definition.typeparameters.end.pw
+30	"{"	punctuation.definition.block.begin.pw
+31	"DELETE FROM todos WHERE id = "	meta.embedded.block.sql
+31	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+31	"id"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+31	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+31	" RETURNING id, title, done"	meta.embedded.block.sql
+32	"}"	punctuation.definition.block.end.pw
 
 ## examples/todo/popcornweb/templates/400.pw.html [source.pw.html]
 1	"package"	keyword.control.import.pw
