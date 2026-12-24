@@ -38,7 +38,122 @@ func capabilityProject(t *testing.T, fastHTTP bool) string {
 		project += "fasthttp = true\n"
 	}
 	writeTestFile(t, filepath.Join(root, "popcornweb.toml"), project+"\n[generate]\n"+
-		"handlers = []\ntemplates = []\nqueries = []\nconfig = []\nresources = [\"resources\"]\ntools = [\"tools\"]\nskills = [\"skills\"]\n")
+		"handlers = []\ntemplates = []\nqueries = []\nconfig = []\nresources = [\"resources\"]\ntools = [\"tools\"]\nskills = [\"skills\"]\npages = [\"pages\"]\n")
+	// A page that reads users.get through load and posts to users.retire, so
+	// a person in a browser reaches the same code an agent does over MCP.
+	// The route root holds a Go file before generation, so the first go mod
+	// tidy finds the package the test imports.
+	writeNestedTestFile(t, filepath.Join(root, "pages", "doc.go"), "// Package pages is the page tree.\npackage pages\n")
+	writeNestedTestFile(t, filepath.Join(root, "pages", "users", "id_", "page.pw.html"), `package id_
+
+import "example.test/capabilities/resources/users"
+
+load user = users.Get(id: id)
+
+export component Page(id: int): html {
+  <h1>{user.Name}</h1>
+  <form server-action="users.retire">
+    <input type="hidden" name="id" value={id}/>
+    <input name="reason" required/>
+    <button>Retire</button>
+  </form>
+}
+`)
+	writeNestedTestFile(t, filepath.Join(root, "cmd", "app", "pages_test.go"), `//go:build !fasthttp
+
+package main
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"strings"
+	"testing"
+
+	"example.test/capabilities/pages"
+	"github.com/shibukawa/popcornweb/pw"
+	"github.com/shibukawa/popcornweb/pwruntime"
+)
+
+func serve(t *testing.T, request *http.Request) *httptest.ResponseRecorder {
+	t.Helper()
+	secret, err := pwruntime.NewCSRFSecret(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := pw.NewServeMux()
+	pages.Register(mux)
+	recorder := httptest.NewRecorder()
+	mux.ServeHTTP(recorder, request.WithContext(pwruntime.WithCSRFSecret(request.Context(), secret)))
+	return recorder
+}
+
+func post(t *testing.T, path string, values url.Values) *httptest.ResponseRecorder {
+	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(values.Encode()))
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	return serve(t, request)
+}
+
+func TestPagesLoadAndPost(t *testing.T) {
+	page := serve(t, httptest.NewRequest(http.MethodGet, "/users/42", nil))
+	if page.Code != 200 || !strings.Contains(page.Body.String(), "<h1>Ann</h1>") ||
+		!strings.Contains(page.Body.String(), `+"`"+`value="users.retire"`+"`"+`) {
+		t.Errorf("page: %d\n%s", page.Code, page.Body)
+	}
+	if missing := serve(t, httptest.NewRequest(http.MethodGet, "/users/404", nil)); missing.Code != 404 {
+		t.Errorf("a load of nothing: %d\n%s", missing.Code, missing.Body)
+	}
+	if retired := post(t, "/users/3", url.Values{"_action": {"users.retire"}, "id": {"3"}, "reason": {"moved"}}); retired.Code != 303 ||
+		retired.Header().Get("Location") != "/users/3" {
+		t.Errorf("retire: %d %v\n%s", retired.Code, retired.Header(), retired.Body)
+	}
+	if refused := post(t, "/users/2", url.Values{"_action": {"users.retire"}, "id": {"2"}, "reason": {"x"}}); refused.Code != 422 ||
+		!strings.Contains(refused.Body.String(), "user 2 is already retired") {
+		t.Errorf("a tool failure: %d\n%s", refused.Code, refused.Body)
+	}
+}
+`)
+	// The same page on the second build: pwfast's dispatcher and binder.
+	writeNestedTestFile(t, filepath.Join(root, "cmd", "app", "pages_fast_test.go"), `//go:build fasthttp
+
+package main
+
+import (
+	"net/url"
+	"strings"
+	"testing"
+
+	"example.test/capabilities/pages"
+	"github.com/shibukawa/popcornweb/fasttestutil"
+	"github.com/shibukawa/popcornweb/pwfast"
+	"github.com/shibukawa/popcornweb/pwruntime"
+	"github.com/shibukawa/popcornweb/pwtest"
+	"github.com/shibukawa/tinygodriver/fasthttp"
+)
+
+func TestPagesLoadAndPostOnFastHTTP(t *testing.T) {
+	secret, err := pwruntime.NewCSRFSecret(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mux := pwfast.NewServeMux()
+	pages.Register(mux)
+	handler := func(r *fasthttp.RequestCtx) {
+		pwruntime.StoreCSRFSecret(r, secret)
+		mux.Handler(r)
+	}
+	page := fasttestutil.Exchange(t, handler, pwtest.Request{Target: "/users/42"})
+	if page.Status != 200 || !strings.Contains(page.Text(), "<h1>Ann</h1>") {
+		t.Errorf("page: %d\n%s", page.Status, page.Text())
+	}
+	form := url.Values{"_action": {"users.retire"}, "id": {"3"}, "reason": {"moved"}}.Encode()
+	retired := fasttestutil.Exchange(t, handler, pwtest.Request{Method: "POST", Target: "/users/3",
+		Header: map[string][]string{"Content-Type": {"application/x-www-form-urlencoded"}}, Body: []byte(form)})
+	if retired.Status != 303 || retired.Get("Location") != "/users/3" {
+		t.Errorf("retire: %d %v\n%s", retired.Status, retired.Header, retired.Text())
+	}
+}
+`)
 	writeNestedTestFile(t, filepath.Join(root, "skills", "user-admin", "SKILL.md"),
 		"---\nname: user-admin\ndescription: How to look users up and retire them.\n---\n\nRead users.get first, then call users.retire.\n")
 	writeNestedTestFile(t, filepath.Join(root, "skills", "user-admin", "references", "policy.md"), "# Retirement policy\n")

@@ -203,51 +203,31 @@ value.
 run under this framework's default `script-src 'self'`, which is the other reason
 handlers arrive this way.
 
-## Calling a server action
+## Gating a form's submit
 
-A gesture is not the only reason to mutate. A script that decides for itself —
-after a confirmation dialog, when a drag settles, on a timer — calls the route's
-own [server actions](/guides/interactivity/server-actions/) by name:
+A handler cannot call the server by name. A change goes through a form whose
+[`server-action`](/guides/interactivity/server-actions/) names a tool, and a
+script that has to decide first, after a confirmation dialog for example,
+decides in front of that form rather than instead of it:
 
 ```js
-export function setup({ el, actions }) {
+export function setup({ el }) {
 	return {
-		async remove(event) {
-			if (!confirm("Delete this?")) return;
-			await actions.delete({ id: event.currentTarget.dataset.id });
+		confirmRemove(event) {
+			event.preventDefault();
+			if (confirm("Delete this?")) el.querySelector("form").requestSubmit();
 		},
 	};
 }
 ```
 
-`actions` holds one function per server action of the page's own route package —
-the exported handlers, and anything declared with `pw.ServerAction`. The name
-you write is the Go function's in lowerCamelCase, so `Delete` is `actions.delete`
-unless the declaration published a different one. Nothing names a URL: the
-address holds a digest of the declaring directory, which is not something a
-script could compute.
-
-The argument is sent as JSON, which `pw.Parse` reads into the same input struct
-a form posts, so one handler serves both. Call with no argument and no body is
-sent at all.
-
-What comes back depends on what the handler wrote. Regions are applied exactly
-as a gesture's are; anything else is returned to you, since you asked for it and
-have somewhere to put it:
-
-```js
-const created = await actions.draft();   // the handler's JSON body
-```
-
-Two things it does not do. There is no in-flight marking, because no element was
-activated — you started the call and know what it is waiting for. And the direct
-address carries no path parameters, so a handler that needs one reads it from
-what you sent.
-
-This is also the shape to reach for when a mutation has to be **gated**. Put the
-handler on the element and leave `server-action` off it: a template carrying
-both runs the handler and then issues the action regardless, because there is no
-cancellation channel. Deciding in JavaScript is what makes the decision visible.
+Put `on-click="confirmRemove"` on the submit button. `preventDefault` stops the
+submit the click would have made, and `requestSubmit` makes it again once the
+script has decided. That submit fires the ordinary `submit` event, so the
+runtime intercepts it like any other. A plain `form.submit()` would skip that
+event and post natively. With scripting off the handler never runs and the form
+posts without the confirmation, which is the trade a gate made in JavaScript
+always has.
 
 ## Parameters the block asks for
 

@@ -127,33 +127,42 @@ pages/files/rest__/page.pw.html   → GET /files/{rest...}
 
 | ファイル | 段 | 得られるもの |
 | --- | --- | --- |
-| `page.pw.html` | テンプレートのみ | ハンドラは全部生成される。データはテンプレート自身の `external` 呼び出しが取る |
+| `page.pw.html` | テンプレートのみ | ハンドラは全部生成される。データはテンプレートの `load` 宣言が読む |
 | `+ page.go` の `func Load(w http.ResponseWriter, r *http.Request)` | ハンドラ | 登録だけが生成される。レスポンスはハンドラ側で組み立てる |
 
 段は2つで、問いは `page.go` があるかどうかだけです。ハンドラのシグネチャでない
 `Load` は生成エラーになり、いまどうなっていて何でなければならないかを名指しします。
 
-データを取るページに専用の段は要りません。ローダを `external` として宣言し、
-[`val`](/ja/reference/template-syntax/#val--値に名前を付ける) で束縛すれば、呼び出しは
+データを取るページに専用の段は要りません。プロジェクトの `resources/` ツリーにある
+パッケージを import して
+[`load`](/ja/reference/template-syntax/#load--リソースを読む) を宣言すれば、読み込みは
 ページ自身のソースに現れます。
 
 ```html
 package id_
 
-external LoadUser(id: string): User
+import "example.com/app/resources/users"
+
+load user = users.Get(id: id)
 
 export component Page(id: string): html {
-{val user = LoadUser(id)}
-<h1>{user.name}</h1>
+<h1>{user.Name}</h1>
 }
 ```
+
+`users.Get` は `func(ctx context.Context, in GetInput) (User, error)` の形の関数で、
+MCP クライアントが Resource として読むのと同じ関数です。ページが `load` からしか
+読まないので、人がページで見られるものはすべて MCP からも読めます。ページツリーの
+`external` が `context.Context` を受け取れないのも同じ理由です。受け取れると、どの
+Resource にも出ていないデータをテンプレートに読ませてしまいます。ページツリーの external
+は、書式を整える純粋な補助関数のためのものです。例外は `external live` で、context を
+受け取ったままです。値を送り続けるフィードは、`load` で置き換えられる一回きりの読み取り
+ではないからです。
 
 かつてはこの2つの間に3つ目の段があり、`page.go` が `func Load(id string) (User, error)`
 を宣言して生成ハンドラがそれを呼んでいました。無くなりましたが、失ったというより得た
 方が大きい。あの段の引数はロードの**結果**で、結果でキーが決まるページはキャッシュ
-できません——キーを計算するのにロードが要るからです。上のように `id` でキーが決まれば、
-ページは[`@cache`](/ja/guides/frontend/rendering-cache/#コンポーネント自身のロードをキャッシュする)
-1つで取得と描画をまとめて覆えるところまで来ます。
+できません——キーを計算するのにロードが要るからです。
 
 ### 入力
 
@@ -163,10 +172,11 @@ export component Page(id: string): html {
 ```html
 package id_
 
-external LoadUser(id: string): User
+import "example.com/app/resources/users"
+
+load user = users.Get(id: id)
 
 export component Page(id: string, page: int?): html {
-{val user = LoadUser(id)}
 <h1>{user.Name}</h1>
 <p>page {page}</p>
 }
@@ -176,25 +186,22 @@ export component Page(id: string, page: int?): html {
 URL が運ぶものであって、それ以外に読む者はいません。
 
 URL はオブジェクトを運ばないので、入力はスカラーです（ひとつだけ例外があり、後述します）。
-末尾に疑問符を付けて宣言したクエリパラメータはポインタにバインドされ、それをローダが読みます。
+末尾に疑問符を付けて宣言したクエリパラメータはポインタにバインドされ、それを補助関数が読みます。
 
 ```html
-external LoadUser(id: string, page: int?): View
+external PageNumber(page: int?): int
 
 export component Page(id: string, page: int?): html {
-{val view = LoadUser(id, page)}
-<h1>{view.name}</h1>
-<p>page {view.page}</p>
+<p>page {PageNumber(page)}</p>
 }
 ```
 
 ```go
-func LoadUser(id string, page *int) (View, error) {
-	number := 1
-	if page != nil {
-		number = *page
+func PageNumber(page *int) int {
+	if page == nil {
+		return 1
 	}
-	return View{Name: "user " + id, Page: number}, nil
+	return *page
 }
 ```
 
@@ -231,36 +238,42 @@ export component Page(tag: string[]): html {
 
 省略可能な形はこのためにあります。これがないと `?page` の未指定と明示的な `?page=0` が
 同じ値になり、既定値は誰にも見えないデコーダの中に置くしかありません。あれば、`?page` の
-既定値は探す人の目に入るローダの中に置けます。
+既定値は探す人の目に入る補助関数の中に置けます。
 
-末尾の `error` が、このローダにレスポンスを決めさせます。ページ本体の最上位にある束縛は
-最初の1バイトより前に評価されるので、失敗しても残りがストリームされたままステータスを
-選べます。
+### load が失敗したとき
+
+ページの load は最初の1バイトを書く前にまとめて走るので、load のエラーはまだ
+ステータスを選べます。リソースが `pw.ErrNotFound` を返せば `404`、リソースの入力が
+拒む引数なら `400`、`pw.ToolFailure` なら `422`、それ以外は `500` です。
+`pw.Forbidden` のような [problem コンストラクタ](/ja/guides/frontend/responses/#コンストラクタ)は
+名乗ったステータスを保ちます。読み込みが1つ欠けたままページが半分だけ描画される
+ことはありません。
 
 ```go
-func LoadUser(id string, page *int) (View, error) {
-	row, ok := store.User(id)
+// resources/users/get.go
+func Get(ctx context.Context, in GetInput) (User, error) {
+	row, ok := store.User(in.ID)
 	if !ok {
-		return View{}, pw.NotFound("no user " + id)
+		return User{}, pw.ErrNotFound
 	}
-	…
+	return User{Name: row.Name}, nil
 }
 ```
 
-[problem コンストラクタ](/ja/guides/frontend/responses/#コンストラクタ)ならどれでも
-使えます——`pw.NotFound`、`pw.Forbidden`、`pw.BadRequest`。生成ハンドラが描画の戻り値を
-`pw.WriteProblem` に渡し、そこがエラーからステータスを読むからです。
-
-リダイレクトも同じ理由で、書くのではなく返します。
+リダイレクトはリソースの答えではありません。同じリソースを読む MCP クライアントには
+辿る先が無いからです。匿名の読み手をサインインへ送るページは、それをハンドラの段の
+`Load` か、ミドルウェアで決めます。リダイレクトのコンストラクタは書くのではなく
+レスポンス経路へ渡す値なので、`Load` はそれを `pw.WriteProblem` に渡します。
 
 ```go
-if _, ok := auth.User(ctx); !ok {
-	return View{}, pw.SeeOther("/auth/login")
+if _, ok := auth.User(r.Context()); !ok {
+	pw.WriteProblem(w, r, pw.SeeOther("/auth/login"))
+	return
 }
 ```
 
-名前はステータス名で、返し方は `pw.NotFound` と同じです。どちらも書くのではなく関数が
-返す値だからです。リダイレクトには軸が2本あるので4つあります。
+名前はステータス名で、渡し方は `pw.NotFound` と同じです。リダイレクトには軸が2本ある
+ので4つあります。
 
 | | メソッドが GET になりうる | メソッドを保つ |
 | --- | --- | --- |
@@ -268,13 +281,12 @@ if _, ok := auth.User(ctx); !ok {
 | 恒久的 | `pw.MovedPermanently` — 301 | `pw.PermanentRedirect` — 308 |
 
 ページからは `pw.SeeOther` を使います。元のリクエストが何であれ遷移先が GET で取得される
-ので、再読み込みが何も繰り返しません。
+ので、再読み込みが何も繰り返しません。メソッドの軸は、同じコードに POST が届きうる
+場所から効き始めます。
 
-ローダの中でメソッドの軸が効くことはあまりありません。応答している描画は GET で、そこでは
-303 と 307 を区別できないからです。同じコードに POST が届きうる場所から効き始めます。
-
-返したリダイレクトは書いたリダイレクトと同じ経路を通ります。スクリプトを走らせないと辿れ
-ない遷移先は拒否され、更新リクエストには 303 ではなく navigate 指示が返ります。
+こうして渡したリダイレクトは、直接書いたリダイレクトと同じ経路を通ります。スクリプトを
+走らせないと辿れない遷移先は拒否され、更新リクエストには 303 ではなく navigate 指示が
+返ります。
 
 ## レイアウト
 
@@ -316,7 +328,7 @@ pages/
 ├── routes_pw_gen.go     Register、Routes、Actions
 └── users/id_/
     ├── page.pw.html
-    ├── page.go          任意の Load とサーバーアクション
+    ├── page.go          任意の Load
     ├── page_pw_gen.go
     └── route_pw_gen.go
 ```
@@ -358,79 +370,43 @@ func Load(w http.ResponseWriter, r *http.Request) {
 
 ## サーバーアクション
 
-ページは `GET` ですが、ウェブサイトはそうではありません。フォームやボタンはどこかで
-Go に届かなければならず、その届け先は URL としては書きません。テンプレートが export
-された Go のハンドラを名指しし、生成がアドレスを供給します。
+ページは `GET` ですが、ウェブサイトはそうではありません。フォームはどこかで Go に
+届かなければならず、ページツリーではその届け先がプロジェクトの `tools/` ツリーにある
+ツールです。フォームはツールを操作 ID で名指しします。
 
 ```html
-<button server-action="Rename" data-target="#name">rename</button>
+<form server-action="users.retire">
+  <input type="hidden" name="id" value={id}/>
+  <input type="text" name="reason" required/>
+  <button type="submit">退会させる</button>
+</form>
 ```
 
-```go
-func Rename(w http.ResponseWriter, r *http.Request) { /* レスポンス全体を組み立てる */ }
-```
+`users.retire` を公開するのは `tools/users/retire.go` で、その `Retire(ctx,
+RetireInput)` は MCP クライアントが `tools/call` で呼ぶのと同じ関数です。生成は
+`method="post"`、操作を名指しする hidden の `_action` フィールド、CSRF フィールドを
+足し、`action` は書きません。だからフォームはページ自身の URL へ POST します。
+生成はそのパスに `POST` を登録し、そのルートは `tools/call` と同じバインダで
+ツールを走らせて、ページへの `303` を返します。
 
-属性はエンドポイントを運ぶ属性に下がり、それ以外の属性は手を付けられずに残ります。
-
-```html
-<button data-tb-action="/_action/00369cf962b6/Rename" data-target="#name">rename</button>
-```
-
-`data-tb-action` を読むのはフレームワークのランタイムです。その隣のものには手が
-入りません。だから `data-target` の意味は自分のコードが決められます。この下げ方が
-決めるのは名前からアドレスへの解決までで、クリックがページに何をするかは何も
-モデル化しません。
-
-手書きの `action="/users/42/rename"` に対してこれが買うものはコンパイラです。URL は、
-それが指すハンドラと照合されることのない文字列にすぎません。名前は解決を要求される
-シンボルです。Go の関数をリネームすれば、それを参照したテンプレートの位置で生成が
-落ちます。
-
-ハンドラは普通の `http.HandlerFunc` なので、`httptest` でテストでき、動かすのに登録は
-要りません。リクエストの読み方も他のハンドラと同じです。
-
-```go
-type renameRequest struct {
-	Name string `json:"name" check:"required"`
-}
-
-func Rename(w http.ResponseWriter, r *http.Request) {
-	request, err := pw.Parse[renameRequest](r)
-	if err != nil {
-		pw.WriteProblem(w, r, err)
-		return
-	}
-	...
-}
-```
+手書きの `action="/users/42/retire"` に対してこれが買うものはコンパイラです。生成は
+フォームをツールの入力構造体と突き合わせます。ツールが受け取らないフィールド、
+フォームがいつも送るとは限らない必須の入力、どのツールも宣言していない操作 ID、
+`<form>` 以外に置いた `server-action` は、どれもテンプレートの位置で生成を落とします。
 
 ### 何が到達可能か
 
-ルートパッケージの export されたハンドラ形の関数は、テンプレートが言及するかどうかに
-関わらず、すべてエンドポイントを得ます。広すぎるように聞こえますが、ルートパッケージ
-が何であるかを思い出すと違って見えます。生成レジストリ以外に import されないパッケージ
-であり、そこで export されたシンボルは一般的な API ではなく、そのルートの表面です。
+ページの `POST` ルートが届くのは、そのページ自身のフォームが名指しした操作だけです。
+プロジェクトのすべてのツールへ振り分けるわけではないので、別のツールを名指しする
+細工された `_action` は拒否されます。それでもルートは何の権限も与えません。誰でも
+到達でき、呼び出し側が操作してよいかはツールが決めます。セッションでログインして
+いる人はすべてのスコープを持ち、bearer トークンで呼ぶ側はツールの `Scope` に縛られます。
 
-非公開にしたければ関数を小文字にします。それがオプトアウトであり、宣言は一切要りません。
-別パッケージの生成コードは unexported なシンボルに到達できないからです。`Load` は
-除外されます。ページ自身のエントリポイントだからです。
-
-### アドレス
-
-`/_action/<hash>/<HandlerName>` です。ハッシュは宣言側ディレクトリとハンドラ名の
-ダイジェストの先頭12桁の16進数です。ビルドソルトが無いので、変更のないプロジェクトを
-再生成すれば同じアドレスが再現され、デプロイをまたいで開いたままのページもサーバーが
-認識できる先に POST します。可読な名前が一緒に乗るので、ネットワークトレースが走った
-Go の関数を名指しします。
-
-ダイジェストに入るのが配信ルートのパスではなく宣言側ディレクトリである点は、レイアウト
-で意味を持ちます。レイアウトは1回だけコンパイルされて配下の全ページで描画されるので、
-ルートパスをハッシュすると1つのハンドラがページごとに違うアドレスを持ち、ハッシュの
-存在理由である決定性が壊れます。
-
-アドレスは構造を隠しますが、何の権限も与えません。ケイパビリティトークンではないので、
-各ハンドラは依然として自分の呼び出し元を認証・認可します。生成される `Actions` テーブル
-が全エンドポイントを列挙し、それがこの表面を暗黙ではなく検査可能なものにしています。
+ルートパッケージは、export したハンドラをもう公開しません。ルートパッケージにある
+`func(w http.ResponseWriter, r *http.Request)` の形の export された関数は生成エラーに
+なり、ツールとして宣言するよう伝えます。例外はページ自身の `Load` で、これはページの
+エントリポイントだからです。失敗、スコープ、古いハンドラを `tools/` へ移す方法は
+[サーバーアクション](/ja/guides/interactivity/server-actions/)を参照してください。
 
 ## ルートテーブル
 
@@ -440,11 +416,6 @@ Go の関数を名指しします。
 var Routes = []RouteInfo{
 	{Pattern: "GET /{$}", Path: "/", Dir: "", Params: nil},
 	{Pattern: "GET /users/{id}", Path: "/users/{id}", Dir: "users/id_", Params: []string{"id"}},
-}
-
-var Actions = []ActionInfo{
-	{Pattern: "POST /_action/00369cf962b6/Rename", Path: "/_action/00369cf962b6/Rename",
-		Dir: "users/id_", Handler: "Rename", Hash: "00369cf962b6"},
 }
 ```
 
@@ -498,13 +469,12 @@ pages = ["pages"]
 この2つは同じ衝突を2度見ているにすぎません。Go の規則とルーティングの慣習が食い違う
 とき、勝つのは Go の規則のほうです。
 
-アクションはこのリストに入りません。`<form server-action>` は JavaScript 無しで
-ページ自身のパスへ POST して `303` で戻り、ランタイムが載っていれば送信を横取りして
-レスポンスをその場で適用します。トークンもフォームの中と、ランタイムが発行する全リクエストに
-載るので、手で配線するものは残っていません。
+フォームはこのリストに入りません。`<form server-action>` は JavaScript 無しで
+ページ自身のパスへ POST して `303` で戻ります。ランタイムが載っていれば送信を横取りし、
+ページへ戻るナビゲーションをします。トークンもフォームの中と、ランタイムが発行する
+全リクエストに載るので、手で配線するものは残っていません。
 [サーバーアクション](/ja/guides/interactivity/server-actions/)を参照してください。
 
-そこで残るのは欠落というより規則です。ページの描画もリンクによる遷移も JavaScript を
-必要とせず、フォームのアクションはそれを保ちます。ボタンに直接置いた `server-action` は
-保ちません。HTML にはフォームの外のボタンを起動する仕組みが無いからです。それはページが
-ぶつかった限界ではなく、ページが選んだことです。
+そこで残るのは欠落というより規則です。ページの描画も、リンクによる遷移も、フォームの
+送信も JavaScript を必要としません。`server-action` は `<form>` にしか置けないので、
+ページがうっかりこの規則から外れることもありません。

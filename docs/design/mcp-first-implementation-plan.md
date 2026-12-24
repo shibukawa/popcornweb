@@ -171,6 +171,8 @@ U1 は、tinybind-go v0.6.1 として出た (2026-12-23)。依頼からの変更
 
 進み具合 (2026-12-23): #1 は未着手 (実機が要る)。#2 は済 (U1 は上流で実装、v0.6.1)。#3・#4 は #15、#5 は #17、#6 はこの計画の次の PR で入った。CI は #16 で入った。
 
+進み具合 (2026-12-24): #7〜#10 と #12・#13 は入った (内蔵の認可サーバー、jti の失効、鍵のローテーション、レート制限、ID-JAG、E2E のテスト)。U2 は tinybind v0.6.2、ページの POST の登録 (U5: `RegistryRoute.Operations` と `Symbols.DispatchOperations`) は v0.6.3 で上流に入った。`external live` を context の禁止から外すこと (U6) は v0.6.4 で入った。#16 は、`load`、操作 ID の `server-action`、フォームと入力の照合、`pw.ServerAction` とページのハンドラーの server function の削除までを入れた。ページの `Load(w, r)` の削除は、`examples/auction` の書き直しと合わせて #18 に回す。
+
 一つの PR を、一つの観察できる変化にする。
 
 | # | PR | 依存 |

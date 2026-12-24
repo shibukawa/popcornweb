@@ -50,6 +50,8 @@ skipped. See [Build Tool Configuration](/reference/build-configuration/#generate
 | `external Name(…): T` | a Go function in the same package, called from markup |
 | `external async Name(…): T` | the same, run concurrently and awaited |
 | `external live Name(…): T` | a Go function returning a sequence the boundary re-renders on |
+| `import "path"` | a Go package whose exported functions a `load` may call; `import "path" as alias` renames it |
+| `load name = alias.Func(field: expr, …)` | a value read from an imported package before the page renders; see [`load`](#load--reading-a-resource) |
 
 Record fields are separated by commas or newlines, so
 `type User { name: string, active: bool }` and the multi-line form are the same
@@ -425,7 +427,69 @@ That is how a value belonging to the request rather than to the page — a reque
 id, a nonce, a locale — reaches markup without travelling through the parameter
 struct of every page. A function called this way must not write the response.
 
+**In a page tree, an external may not take a `context.Context`.** Generation
+fails at the declaration. `external live` is the exception and keeps its
+context, because a live feed is not a one-shot read `load` could replace. A
+page reads data only through
+[`load`](#load--reading-a-resource), so that everything a person can see is
+also readable over MCP. An external in a page tree is a pure helper such as a
+formatter. The rule applies only to `generate.pages` trees. Templates listed
+under `generate.templates` keep the behavior above.
+
 An external declared `: html` returns a fragment and renders as a subtree.
+
+## `load` — reading a resource
+
+```html
+package id_
+
+import "example.com/app/resources/users"
+
+load user = users.Get(id: id)
+
+export component Page(id: string): html {
+  <h1>{user.Name}</h1>
+}
+```
+
+```go
+// resources/users/get.go
+type GetInput struct {
+	ID string `input:"id" check:"required"`
+}
+
+func Get(ctx context.Context, in GetInput) (User, error) { … }
+```
+
+`load <name> = <alias>.<Func>(<field>: <expr>, …)` is a module-level
+declaration, written beside `external` in a page or layout template of a page
+tree. A layout declares its own loads. `<alias>` must name an `import` of the
+same file, and the callee must be an exported function of that package with the
+shape `func(context.Context, In) (Out, error)`, where `In` is a named struct.
+These are the same functions the project's `resources/` tree exposes to MCP
+clients as Resources.
+
+Each argument is named by a field of `In`: by its `input` tag, falling back to
+the Go field name. A field no argument names keeps its zero value, and a
+`default` on it does not apply. An argument may read only the component's
+parameters, never another load, because the loads of one render run together.
+A field the struct does not have, or a value of the wrong type, is a generation
+error at the argument.
+
+`<name>` is then a value of type `Out` in the components of the module, and its
+fields are read with their Go names: `{user.Name}`, not `{user.name}`. A load is
+called once per render however many times it is read, and every load of the
+render runs concurrently before any byte is written.
+
+A load's error stops the page before anything is written, so it never renders
+with one read missing. `pw.ErrNotFound` answers `404`, an argument the input's
+`check` rules reject answers `400`, a `pw.ToolFailure` answers `422`, a
+[problem constructor](/guides/frontend/responses/#constructors) keeps the status
+it names, and anything else is a `500`.
+
+Generation also refuses a load that nothing reads, since it would run on every
+render for nothing, and a load read only by components that no exported
+component renders.
 
 ## `val` — naming a value
 
@@ -545,8 +609,8 @@ runs where it runs and can only end the render.
 One call per directive. There is no name to share, so two guards are two
 directives, and generation says so. The expression must be a call: a field path
 or a literal has no error to check. A leading `context.Context` on the Go side
-works as it does for any external, and both `.pw.html` and `.pw.sql` accept the
-directive.
+works as it does for any external outside a page tree, and both `.pw.html` and
+`.pw.sql` accept the directive.
 
 There is no async `check`. Declaring an `external async` or `external live` with
 no result fails generation, because a boundary's failure lands after the shell
@@ -571,7 +635,7 @@ external async LoadUser(id: string): User
 
 ```go
 func LoadUser(id string) (User, error)
-func LoadPosts(ctx context.Context, id string) ([]Post, error) // context optional, as above
+func LoadPosts(ctx context.Context, id string) ([]Post, error) // context optional outside a page tree
 ```
 
 An async result exists only inside the boundary that waits for it, so calling
@@ -648,7 +712,9 @@ func WatchMetrics(ctx context.Context, id string) iter.Seq2[Point, error]
 
 A live source binds in an ordinary `await` block — there is no second clause
 keyword. The leading `context.Context` is **required** here rather than
-optional, because an endless source needs something that makes it return.
+optional, because an endless source needs something that makes it return. A
+page tree allows it, although it refuses a context on every other external: see
+[External functions](#external-functions).
 
 Every value carries the whole state of the region rather than an increment, and
 the primary subtree is rendered again for each one. One clause may bind a
@@ -828,44 +894,45 @@ destructuring the declaration of what the component publishes to the browser.
 
 ## `server-action` in a page tree
 
-Inside a [page tree](/guides/cross-layer/discovered-routing/), an element may
-name a Go handler instead of a URL:
+Inside a [page tree](/guides/cross-layer/discovered-routing/), a `<form>` may
+name an operation ID of a tool from the project's `tools/` tree instead of a
+URL:
 
 ```html
-<button server-action="Rename" data-target="#name">rename</button>
+<form server-action="users.retire">
+  <input type="hidden" name="id" value={id}/>
+  <input type="text" name="reason" required/>
+  <button type="submit">retire</button>
+</form>
 ```
 
-Generation resolves the name against the tree's handlers. What it lowers to
-depends on the element, because a form can submit by itself and a button cannot.
-
-On anything that is not a form, one attribute the runtime reads:
-
-```html
-<button data-tb-action="/_action/00369cf962b6/Rename" data-target="#name">rename</button>
-```
-
-On a form, that attribute plus the markup a browser needs on its own — and no
-`action`, so a native submit goes to the document's own URL with this page's
-path parameters already in it:
+`users.retire` is the operation `tools/users/retire.go` publishes. Generation
+lowers the form to `method="post"`, a hidden `_action` field carrying the
+operation ID, and the `_csrf` field, and writes no `action`, so a native submit
+goes to the document's own URL:
 
 ```html
-<form data-tb-action="/_action/d71506d06c1e/Retire" method="post">
-  <input type="hidden" name="_action" value="d71506d06c1e/Retire" />
+<form data-tb-action="/_tool/users.retire" method="post">
+  <input type="hidden" name="_action" value="users.retire" />
   <input type="hidden" name="_csrf" value="…" />
 ```
 
-A form also makes generation register `POST` on the page's own pattern, and the
-generated dispatcher branches on the hidden selector.
+`data-tb-action` is a marker the runtime reads, not an address anything
+requests. The form also makes generation register `POST` on the page's own
+pattern. That route accepts only the operations the page's own forms name, runs
+the selected one through the binder MCP `tools/call` uses, and answers `303`
+back to the page.
 
-Every other attribute on that element survives unread, so what a click does
-beyond posting there stays your markup. A name that resolves to no handler is a
-generation error rather than a dead element, and so is a name that resolves to a
-[typed action](/guides/interactivity/server-actions/#a-function-a-script-calls):
-that one returns a value a form has nowhere to put, and the error says so and
-names what a script would call it instead.
+Generation checks every form against its tool's input struct. Each of these is
+a generation error at the form: an operation ID that no tool declares,
+`server-action` on any element other than `<form>`, a field the tool does not
+take, and an input marked `check:"required"` that the form does not always send.
+A field inside an `{if}` does not count as always sent. Field names beginning
+with `_` belong to the framework and are not checked.
 
-See [Server actions](/guides/interactivity/server-actions/) for which element to
-choose and what the handler owes.
+Every other attribute on the form survives unread. See
+[Server actions](/guides/interactivity/server-actions/) for failures, scopes,
+and when not to use one.
 
 ## Common generation errors
 
@@ -883,6 +950,13 @@ choose and what the handler owes.
   value anywhere else
 - calling a failing external anywhere but the whole value of a `val`, or a
   result-less one anywhere but a `check`
+- in a page tree, an external other than `external live` whose Go function
+  takes a `context.Context`
+- a `load` whose alias names no `import`, whose callee is not
+  `func(context.Context, In) (Out, error)`, whose argument names no field of
+  `In` or reads another load, or that nothing reads
+- `server-action` on an element other than `<form>`, naming no tool, or on a
+  form whose fields disagree with the tool's input
 - a `val` reusing a name already visible, or two calls in one `check`
 - an `await` block with no `fallback`
 - a form control inside a live boundary's primary subtree

@@ -134,23 +134,25 @@ single file and one of them a file plus a handler, and neither registered by you
 
 ### Why this `Load` takes a request
 
-Most pages that fetch never write a `Load` at all. They declare the loader as an
-`external` and bind it in the template, so the call sits in the page's own
-source and the generated handler stays generated:
+Most pages that fetch never write a `Load` at all. They declare a `load` that
+calls a function in the project's `resources/` tree, the same function an MCP
+client reads as a Resource, so the generated handler stays generated and an
+agent can read what the page shows:
 
 ```html
-external LoadMemos(): Memo[]
+import "memoapp/resources/memos"
+
+load memos = memos.List()
 
 export component Page(): html {
-{val memos = LoadMemos()}
 …
 }
 ```
 
-That shape has no request in it, and no context either. This page needs
-`auth.User` and a database pool, and both arrive on the request context — so it
-takes the other rung instead: `func Load(w, r)` generates the registration and
-leaves the response to you.
+This chapter's page writes `func Load(w, r)` instead, which generates the
+registration and leaves the response to you. It is the rung for a page that
+needs the whole request. Where a resource can say what the page shows, prefer
+`load`; see [Discovered routing](/guides/cross-layer/discovered-routing/).
 
 Two rungs, then, and the signature picks. A `Load` that is not `func(w, r)`
 fails generation naming what it is and what it must be.

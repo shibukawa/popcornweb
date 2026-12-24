@@ -3,11 +3,11 @@
 package pages
 
 import (
+	"net/http"
+
 	"github.com/shibukawa/popcornweb/internal/pagesfixture/pages/users/id_"
 	"github.com/shibukawa/popcornweb/pw"
 	"github.com/shibukawa/popcornweb/pwpage"
-	"github.com/shibukawa/popcornweb/pwruntime"
-	"net/http"
 )
 
 // Register installs every discovered route on mux.
@@ -22,7 +22,7 @@ func Register(mux pwpage.Router, options ...pwpage.Option) {
 				pw.WriteProblem(w, r, err)
 				return
 			}
-			_ = route
+			_ = route // a route with no dynamic segment and no query input reads nothing
 			params := PageParams{}
 			wrappers := []pwpage.Wrapper{
 				BindLayout(LayoutParams{}),
@@ -38,7 +38,7 @@ func Register(mux pwpage.Router, options ...pwpage.Option) {
 				pw.WriteProblem(w, r, err)
 				return
 			}
-			_ = route
+			_ = route // a route with no dynamic segment and no query input reads nothing
 			params := id_.PageParams{
 				Id:   route.ID,
 				Page: route.Page,
@@ -53,16 +53,10 @@ func Register(mux pwpage.Router, options ...pwpage.Option) {
 	mux.HandleFunc("POST /users/{id}",
 		func(w http.ResponseWriter, r *http.Request) {
 			switch pw.ActionSelector(r, "_action") {
-			case "d71506d06c1e/Retire":
-				pw.DispatchAction(w, r, id_.Retire)
 			default:
-				pw.WriteProblem(w, r, pw.BadRequest(pw.Problem{Code: "unknown_action", Message: "no server function on this page matches the submitted selector"}))
+				pw.DispatchOperations(w, r, "users.retire")
 			}
 		})
-
-	mux.HandleFunc("POST /_action/00369cf962b6/Rename", id_.Rename)
-	mux.HandleFunc("POST /_action/d71506d06c1e/Retire", id_.Retire)
-	mux.HandleFunc("POST /_action/d0775f011114/profile", id_.ActionProfile)
 }
 
 // Routes lists what the filesystem knows about each route, so a
@@ -96,11 +90,7 @@ type RouteInfo struct {
 //
 // An endpoint grants nothing: the path hides structure but is not a capability
 // token, so each handler still authenticates and authorizes its own caller.
-var Actions = []ActionInfo{
-	{Pattern: "POST /_action/00369cf962b6/Rename", Path: "/_action/00369cf962b6/Rename", Dir: "users/id_", Handler: "Rename", Hash: "00369cf962b6", Published: "rename", Typed: false},
-	{Pattern: "POST /_action/d71506d06c1e/Retire", Path: "/_action/d71506d06c1e/Retire", Dir: "users/id_", Handler: "Retire", Hash: "d71506d06c1e", Published: "retire", Typed: false},
-	{Pattern: "POST /_action/d0775f011114/profile", Path: "/_action/d0775f011114/profile", Dir: "users/id_", Handler: "profile", Hash: "d0775f011114", Published: "profile", Typed: true},
-}
+var Actions = []ActionInfo{}
 
 // ActionInfo is one entry of Actions.
 type ActionInfo struct {
@@ -119,12 +109,4 @@ type ActionInfo struct {
 	// A typed action is reached only by a call; no template can name one.
 	Published string
 	Typed     bool
-}
-
-func init() {
-	pwruntime.RegisterPageActions("GET /users/{id}",
-		pwruntime.PageAction{Name: "rename", Path: "/_action/00369cf962b6/Rename"},
-		pwruntime.PageAction{Name: "retire", Path: "/_action/d71506d06c1e/Retire"},
-		pwruntime.PageAction{Name: "profile", Path: "/_action/d0775f011114/profile"},
-	)
 }

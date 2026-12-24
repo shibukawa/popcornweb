@@ -132,36 +132,44 @@ request and the render.
 
 | Files | Rung | What you get |
 | --- | --- | --- |
-| `page.pw.html` | template only | the whole handler is generated; the template's own `external` calls fetch the data |
+| `page.pw.html` | template only | the whole handler is generated; the template's `load` declarations read the data |
 | `+ page.go` with `func Load(w http.ResponseWriter, r *http.Request)` | handler | only the registration is generated; the response is yours |
 
 Two rungs, and the question is only whether `page.go` exists. A `Load` that is
 not the handler signature fails generation naming what it is and what it must
 be.
 
-A page that fetches does not need a rung of its own. It declares its loader as
-an `external` and binds it with
-[`val`](/reference/template-syntax/#val--naming-a-value), so the call sits in
-the page's own source:
+A page that fetches does not need a rung of its own. It imports a package from
+the project's `resources/` tree and declares a
+[`load`](/reference/template-syntax/#load--reading-a-resource), so the read sits
+in the page's own source:
 
 ```html
 package id_
 
-external LoadUser(id: string): User
+import "example.com/app/resources/users"
+
+load user = users.Get(id: id)
 
 export component Page(id: string): html {
-{val user = LoadUser(id)}
-<h1>{user.name}</h1>
+<h1>{user.Name}</h1>
 }
 ```
+
+`users.Get` is a function of the shape `func(ctx context.Context, in GetInput)
+(User, error)`, the same function an MCP client reads as a Resource. Because a
+page reads only through `load`, everything a person can see on it is also
+readable over MCP. That is also why an `external` in a page tree may not take a
+`context.Context`: it would let a template read data that no Resource exposes.
+Externals in a page tree are for pure formatting helpers. The exception is
+`external live`, which keeps its context, because a feed that keeps pushing
+values is not a one-shot read that `load` could replace.
 
 There used to be a third rung between these two, where `page.go` declared
 `func Load(id string) (User, error)` and the generated handler called it. It is
 gone, and losing it is a gain: its parameters were the *result* of the load, and
-a page keyed on its result cannot be cached — computing the key would need the
-load. Keyed on the `id` above, the page is one
-[`@cache`](/guides/frontend/rendering-cache/#caching-a-components-own-load) away
-from covering the fetch and the render together.
+a page keyed on its result cannot be cached, because computing the key would
+need the load.
 
 ### Inputs
 
@@ -172,10 +180,11 @@ query parameters keyed by parameter name.
 ```html
 package id_
 
-external LoadUser(id: string): User
+import "example.com/app/resources/users"
+
+load user = users.Get(id: id)
 
 export component Page(id: string, page: int?): html {
-{val user = LoadUser(id)}
 <h1>{user.Name}</h1>
 <p>page {page}</p>
 }
@@ -187,15 +196,13 @@ are what the URL carries, and nothing else reads them.
 A URL carries no objects, so inputs are scalars — with one exception below. That
 leaves one thing a plain scalar cannot express: an absent `?page` and an
 explicit `?page=0` would arrive as the same zero. A trailing question mark keeps
-them apart by binding a pointer, which the loader then reads:
+them apart by binding a pointer, which a helper then reads:
 
 ```html
-external LoadUser(id: string, page: int?): View
+external PageNumber(page: int?): int
 
 export component Page(id: string, page: int?): html {
-{val view = LoadUser(id, page)}
-<h1>{view.name}</h1>
-<p>page {view.page}</p>
+<p>page {PageNumber(page)}</p>
 }
 ```
 
@@ -232,48 +239,53 @@ A path segment cannot be an array: a segment carries one value, and a catch-all
 binds its whole remainder as one string.
 
 ```go
-func LoadUser(id string, page *int) (View, error) {
-	number := 1
-	if page != nil {
-		number = *page
+func PageNumber(page *int) int {
+	if page == nil {
+		return 1
 	}
-	return View{Name: "user " + id, Page: number}, nil
+	return *page
 }
 ```
 
-The default for an absent `?page` lives in the loader, where a reader looking
-for it will find it, rather than inside a decoder nobody wrote.
+The default for an absent `?page` lives in that function, where a reader
+looking for it will find it, rather than inside a decoder nobody wrote.
 
-The trailing `error` is what lets that loader decide the response. A binding at
-the top of a page's body is evaluated before the first byte, so a failure still
-picks the status while the rest of the page streams:
+### When a load fails
+
+The loads of a page run together before the first byte is written, so a load's
+error still picks the status. `pw.ErrNotFound` from the resource answers `404`,
+an argument the resource's input rejects answers `400`, a `pw.ToolFailure`
+answers `422`, and anything else is a `500`. A
+[problem constructor](/guides/frontend/responses/#constructors) such as
+`pw.Forbidden` keeps the status it names. The page never renders half of itself
+with one read missing:
 
 ```go
-func LoadUser(id string, page *int) (View, error) {
-	row, ok := store.User(id)
+// resources/users/get.go
+func Get(ctx context.Context, in GetInput) (User, error) {
+	row, ok := store.User(in.ID)
 	if !ok {
-		return View{}, pw.NotFound("no user " + id)
+		return User{}, pw.ErrNotFound
 	}
-	…
+	return User{Name: row.Name}, nil
 }
 ```
 
-Any [problem constructor](/guides/frontend/responses/#constructors) works
-there — `pw.NotFound`, `pw.Forbidden`, `pw.BadRequest` — because the generated
-handler passes what the render returned to `pw.WriteProblem`, which reads the
-status off the error.
-
-A redirect is returned rather than written, for the same reason:
+A redirect is not a resource's answer, because an MCP client reading the same
+resource has nowhere to follow it. A page that sends an anonymous reader to sign
+in decides that on the handler rung, in its `Load`, or in middleware. The
+redirect constructors are values handed to the response path rather than
+written, so `Load` passes one to `pw.WriteProblem`:
 
 ```go
-if _, ok := auth.User(ctx); !ok {
-	return View{}, pw.SeeOther("/auth/login")
+if _, ok := auth.User(r.Context()); !ok {
+	pw.WriteProblem(w, r, pw.SeeOther("/auth/login"))
+	return
 }
 ```
 
-These are named for their status and returned the same way `pw.NotFound` is —
-both are values a function hands back rather than writes. A redirect has two
-axes, so there are four:
+They are named for their status and handed over the same way `pw.NotFound` is.
+A redirect has two axes, so there are four:
 
 | | method may become GET | method preserved |
 | --- | --- | --- |
@@ -281,15 +293,12 @@ axes, so there are four:
 | permanent | `pw.MovedPermanently` — 301 | `pw.PermanentRedirect` — 308 |
 
 `pw.SeeOther` is the one a page reaches for: the target is fetched with GET
-whatever the request was, so a reload repeats nothing.
-
-The method axis rarely decides anything in a loader, because the render
-answering it is a GET and 303 and 307 are indistinguishable there. It starts
+whatever the request was, so a reload repeats nothing. The method axis starts
 mattering wherever a POST can reach the same code.
 
-A returned redirect takes the same path as a written one: the target is refused
-if a browser could only follow it by running script, and an update request gets
-a navigate directive instead of a 303.
+A redirect handed over this way takes the same path as one written directly:
+the target is refused if a browser could only follow it by running script, and
+an update request gets a navigate directive instead of a 303.
 
 ## Layouts
 
@@ -334,7 +343,7 @@ pages/
 ├── routes_pw_gen.go     Register, Routes, and Actions
 └── users/id_/
     ├── page.pw.html
-    ├── page.go          optional Load, and server actions
+    ├── page.go          optional Load
     ├── page_pw_gen.go
     └── route_pw_gen.go
 ```
@@ -380,82 +389,46 @@ them.
 
 ## Server actions
 
-Pages are `GET`; websites are not. A form or a button has to reach Go somewhere,
-and that somewhere is not written as a URL. The template names an exported Go
-handler and generation supplies the address.
+Pages are `GET`; websites are not. A form has to reach Go somewhere, and in a
+page tree that somewhere is a tool in the project's `tools/` tree. The form
+names the tool by its operation ID:
 
 ```html
-<button server-action="Rename" data-target="#name">rename</button>
+<form server-action="users.retire">
+  <input type="hidden" name="id" value={id}/>
+  <input type="text" name="reason" required/>
+  <button type="submit">retire</button>
+</form>
 ```
 
-```go
-func Rename(w http.ResponseWriter, r *http.Request) { /* owns the whole response */ }
-```
+`users.retire` is published by `tools/users/retire.go`, whose `Retire(ctx,
+RetireInput)` is the same function an MCP client calls with `tools/call`.
+Generation adds `method="post"`, a hidden `_action` field naming the operation,
+and the CSRF field, and writes no `action`, so the form posts to the page's own
+URL. Generation registers `POST` on that path. The route runs the tool through
+the same binder `tools/call` uses and answers `303` back to the page.
 
-The attribute lowers to one carrying the endpoint, and every other attribute is
-left alone:
-
-```html
-<button data-tb-action="/_action/00369cf962b6/Rename" data-target="#name">rename</button>
-```
-
-`data-tb-action` is what the framework runtime reads. Everything beside it is
-untouched, so what `data-target` means is still your own code's decision — the
-lowering resolves a name to an address and models nothing about what a click
-should then do to the page.
-
-What this buys over a handwritten `action="/users/42/rename"` is the compiler. A
-URL is a string that is never checked against the handler it names. A name is a
-symbol that must resolve: rename the Go function and generation fails at the
-template that referenced it.
-
-The handler is an ordinary `http.HandlerFunc`, so it can be tested with
-`httptest` and needs no registration to run. It reads a typed request the same
-way any handler does:
-
-```go
-type renameRequest struct {
-	Name string `json:"name" check:"required"`
-}
-
-func Rename(w http.ResponseWriter, r *http.Request) {
-	request, err := pw.Parse[renameRequest](r)
-	if err != nil {
-		pw.WriteProblem(w, r, err)
-		return
-	}
-	...
-}
-```
+What this buys over a handwritten `action="/users/42/retire"` is the compiler.
+Generation holds the form to the tool's input struct. A field the tool does not
+take, a required input the form does not always send, an operation ID no tool
+declares, and `server-action` on anything but a `<form>` all fail generation at
+the template.
 
 ### What is reachable
 
-Every exported handler-shaped function in a route package gets an endpoint,
-whether or not a template mentions it. That sounds broad until you remember what
-a route package is: nothing imports it but the generated registry, so its
-exported symbols are that route's surface rather than a general API.
+A page's `POST` route reaches only the operations its own forms name. It does
+not dispatch to every tool in the project, so a crafted `_action` naming some
+other tool is refused. The route still grants nothing: it is publicly
+reachable, and the tool decides whether its caller may act. A person signed in
+with a session holds every scope, and a bearer-token caller is held to the
+tool's `Scope`.
 
-To keep one private, lowercase it. That is the opt-out, and it needs no
-declaration, because generated code in another package cannot reach an
-unexported symbol. `Load` is excluded — it is the page's own entry point.
-
-### Addresses
-
-`/_action/<hash>/<HandlerName>`. The hash is the leading 12 hex digits of a
-digest over the declaring directory and the handler name. There is no build
-salt, so regenerating an unchanged project reproduces the same address and a page
-left open across a deploy posts somewhere the server still recognizes. The
-readable name rides along, so a network trace names the Go function that ran.
-
-The digest covers the declaring directory rather than the serving path, which
-matters for layouts: a layout compiles once and renders under every page below
-it, so hashing the route path would give one handler a different address per page
-and destroy the determinism the hash exists for.
-
-An address hides structure but grants nothing. It is not a capability token, so
-each handler still authenticates and authorizes its own caller. The generated
-`Actions` table lists every endpoint, which is what makes that surface
-inspectable rather than implicit.
+A route package no longer publishes its exported handlers. An exported function
+shaped like `func(w http.ResponseWriter, r *http.Request)` in a route package is
+a generation error that tells you to declare it as a tool instead. The page's
+own `Load` is the exception, because it is the page's entry point. See
+[Server actions](/guides/interactivity/server-actions/) for failures, scopes,
+and moving an old handler into `tools/`.
 
 ## The route table
 
@@ -465,11 +438,6 @@ The registry publishes what the filesystem knows, and deliberately nothing else.
 var Routes = []RouteInfo{
 	{Pattern: "GET /{$}", Path: "/", Dir: "", Params: nil},
 	{Pattern: "GET /users/{id}", Path: "/users/{id}", Dir: "users/id_", Params: []string{"id"}},
-}
-
-var Actions = []ActionInfo{
-	{Pattern: "POST /_action/00369cf962b6/Rename", Path: "/_action/00369cf962b6/Rename",
-		Dir: "users/id_", Handler: "Rename", Hash: "00369cf962b6"},
 }
 ```
 
@@ -524,13 +492,12 @@ template that makes it one.
 These are the same collision twice: where Go's rules and routing convention
 disagree, Go's rules win.
 
-Actions are not on that list. A `<form server-action>` posts to the page's own
-path and answers `303` with no JavaScript at all; with the runtime loaded the
-submit is intercepted and the response applied in place; and the token is in the
-form and on every request the runtime issues, so nothing is left to wire by
-hand. See [Server actions](/guides/interactivity/server-actions/).
+Forms are not on that list. A `<form server-action>` posts to the page's own
+path and answers `303` with no JavaScript at all. With the runtime loaded, the
+submit is intercepted and the runtime navigates back to the page. The token is
+in the form and on every request the runtime issues, so nothing is left to wire
+by hand. See [Server actions](/guides/interactivity/server-actions/).
 
-What that leaves is not a gap so much as a rule: a page renders and a link
-navigates with no JavaScript, and a form action keeps that true. A bare
-`server-action` on a button does not, because nothing in HTML invokes a button
-outside a form — which is a choice the page makes rather than a limit it meets.
+What that leaves is not a gap so much as a rule: a page renders, a link
+navigates, and a form submits with no JavaScript. `server-action` is accepted
+only on a `<form>`, so a page cannot opt out of that by accident.

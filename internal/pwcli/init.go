@@ -2536,19 +2536,10 @@ enabled = false
 ` + why + `[security]
 csrf.enabled = true
 `
-	// TOML refuses a key written twice, so the include list is decided here
-	// and written once: a page action is a POST reachable with ambient
-	// credentials, and nothing else stands in front of it, so it is the one
-	// prefix a page tree must not leave out.
-	if hasDiscoveredPages(options) {
-		section += `# Page actions are POST endpoints reachable with the session cookie, so the
-# action prefix belongs in the include list of any page tree.
-csrf.include = ["/_action/**", "/**"]
+	// A page's form posts to the page's own path, which the include list
+	// already covers, so a page tree needs no prefix of its own here.
+	section += `csrf.include = ["/**"]
 `
-	} else {
-		section += `csrf.include = ["/**"]
-`
-	}
 	section += `# Exclude what a browser never posts: a webhook has no session and carries its
 # own authentication.
 csrf.exclude = []

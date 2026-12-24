@@ -493,7 +493,7 @@ func WriteHTMLChain(w http.ResponseWriter, r *http.Request, wrappers []HTMLWrapp
 			writeHTMLProblem(w, r, wrappers, mapProblem(unrecovered.Err))
 			return
 		}
-		WriteProblem(w, r, InternalServerError(err))
+		WriteProblem(w, r, renderFailure(err))
 		return
 	}
 	// Written after the document rather than into it, for the reason the streamed
@@ -670,7 +670,7 @@ func WriteHTMLFragment(w http.ResponseWriter, r *http.Request, fragment HTMLFrag
 			WriteProblem(w, r, InternalServerError(unrecovered.Err))
 			return
 		}
-		WriteProblem(w, r, InternalServerError(err))
+		WriteProblem(w, r, renderFailure(err))
 		return
 	}
 	render.wrote(body.Len())
@@ -760,7 +760,7 @@ func streamHTMLChain(w http.ResponseWriter, r *http.Request, wrappers []HTMLWrap
 				// reason it is safe to answer at all.
 				w.Header().Del("Content-Encoding")
 				abortWriter()
-				WriteProblem(w, r, InternalServerError(err))
+				WriteProblem(w, r, renderFailure(err))
 				return
 			}
 			// The status is already on the wire, so this is for the operator
@@ -1221,4 +1221,16 @@ func requestContext(r *http.Request) context.Context {
 		return context.Background()
 	}
 	return r.Context()
+}
+
+// renderFailure is the error a failed render is answered with. A load's
+// failure is the Resource's own, and says what went wrong in its terms: a
+// Resource that names nothing is a 404, a page the person may not see is a
+// 403. Anything else that stops a render is the server's fault.
+func renderFailure(err error) error {
+	var load *htmlbind.LoadError
+	if errors.As(err, &load) {
+		return err
+	}
+	return InternalServerError(err)
 }

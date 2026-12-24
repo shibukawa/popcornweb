@@ -305,21 +305,21 @@ Three properties make this the right shape for a server-rendered application:
 
 ### Where an island posts
 
-An island that changes something needs an address, and hardcoding
-`/users/42/rename` in a template puts a string where a symbol belongs. Inside a
-page tree, `server-action="Rename"` names the exported Go handler instead, and
-generation lowers it to `data-tb-action="/_action/…/Rename"`. Rename the
-function and generation fails at the template that referenced it, rather than
-the click failing at runtime.
+An island that changes something needs somewhere to send the change, and
+hardcoding `/users/42/rename` in a template puts a string where a symbol
+belongs. Inside a page tree, wrap the island's controls in
+`<form server-action="users.rename">`, which names a tool from the project's
+`tools/` tree. Generation checks the form's fields against the tool's input, so
+renaming the tool or dropping a required field fails generation at the template
+rather than at the submit.
 
-The framework runtime is what acts on that attribute. It intercepts the click,
-posts to the address, applies whatever regions come back, and puts the current
-`pw_csrf` cookie into the `X-CSRF-Token` header on the way — so an island that
-fires an action wires none of that up itself. Where the island has to decide
-before the mutation, leave `server-action` off the element and issue the request
-yourself with `window.popcornweb.updateHeaders()` and
-`window.popcornweb.apply()`, which carry the same token and apply the same
-regions. See [Server actions](/guides/interactivity/server-actions/) and
+The form posts to the page's own URL, which runs the tool and redirects back to
+the page. With the framework runtime loaded, the submit is intercepted and
+carries the current `pw_csrf` token, so an island wires none of that up itself.
+Where the island has to decide before the mutation, keep the form and call
+`form.requestSubmit()` from its own code once it has decided, so the submit
+still goes through the runtime. See
+[Server actions](/guides/interactivity/server-actions/) and
 [Integrating React](/guides/interactivity/react/#writing-back-to-the-server).
 
 Prefer light DOM. A shadow root buys encapsulation you rarely need here and

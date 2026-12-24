@@ -558,15 +558,6 @@ func TestEmulatorScaffoldDerivesTheRedirectFromTheRequest(t *testing.T) {
 	}
 }
 
-// A page tree's action endpoints are POSTs reachable with the session cookie
-// and nothing else in front of them, so the prefix must be in the include list.
-func TestScaffoldCoversThePageActionPrefix(t *testing.T) {
-	pages := scaffoldFiles(initOptions{Name: "demo", Auth: authOIDC, Router: routerDiscovered})[pwenv.FileName(pwenv.Development)]
-	if !strings.Contains(pages, `csrf.include = ["/_action/**", "/**"]`) {
-		t.Errorf("a page tree did not cover the action prefix:\n%s", pages)
-	}
-}
-
 // TOML refuses a key written twice, and a login with a page tree once wrote
 // csrf.include for the login and again for the page actions, so the scaffolded
 // file did not parse at all. Every scaffold that writes the section is parsed
@@ -587,10 +578,8 @@ func TestScaffoldedSecuritySectionParsesWithOneIncludeList(t *testing.T) {
 		if got := strings.Count(config, "\ncsrf.include = "); got != 1 {
 			t.Errorf("%+v: csrf.include is written %d times:\n%s", options, got, config)
 		}
+		// A page's form posts to the page's own path, which "/**" covers.
 		want := `csrf.include = ["/**"]`
-		if hasDiscoveredPages(options) {
-			want = `csrf.include = ["/_action/**", "/**"]`
-		}
 		if !strings.Contains(config, want) {
 			t.Errorf("%+v: the include list is not %s:\n%s", options, want, config)
 		}

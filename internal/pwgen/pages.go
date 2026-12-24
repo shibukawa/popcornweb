@@ -131,6 +131,7 @@ func PageEmitter() (*routetree.Emitter, error) {
 	emitter.Symbols.ErrorImport = pwPackage
 	emitter.Symbols.ErrorAlias = "pw"
 	emitter.Symbols.WriteError = "WriteProblem"
+	emitter.Symbols.DispatchOperations = "DispatchOperations"
 
 	// The two admission rules travel together: a function is an action by
 	// having the handler shape or by being declared, and this is where both are
@@ -198,6 +199,7 @@ func FastPageEmitter() (*routetree.Emitter, error) {
 	emitter.Symbols.ErrorImport = pwFastPackage
 	emitter.Symbols.ErrorAlias = "pwfast"
 	emitter.Symbols.WriteError = "WriteProblem"
+	emitter.Symbols.DispatchOperations = "DispatchOperations"
 
 	// The transport itself is named only for the handler's parameter type.
 	emitter.Symbols.HTTPImport = fastHTTPPackage

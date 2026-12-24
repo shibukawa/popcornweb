@@ -130,23 +130,24 @@ func Load(w http.ResponseWriter, r *http.Request) {
 
 ### この `Load` がリクエストを取る理由
 
-データを取るページの多くは `Load` を書きません。ローダを `external` として宣言して
-テンプレートで束縛するので、呼び出しはページ自身のソースに現れ、ハンドラは生成された
-ままです。
+データを取るページの多くは `Load` を書きません。プロジェクトの `resources/` ツリーの
+関数を呼ぶ `load` を宣言します。MCP クライアントが Resource として読むのと同じ関数なので、
+ハンドラは生成されたままで、ページに出るものをエージェントも読めます。
 
 ```html
-external LoadMemos(): Memo[]
+import "memoapp/resources/memos"
+
+load memos = memos.List()
 
 export component Page(): html {
-{val memos = LoadMemos()}
 …
 }
 ```
 
-このシグネチャでは、リクエストやコンテキストを受け取れません。ここでは `auth.User` と
-データベースの接続プールが必要で、どちらもリクエストコンテキストから取得します。そのため、
-もう一方の形式を使います。`func Load(w, r)` ではルート登録だけが生成され、レスポンスは
-ハンドラ側で組み立てます。
+この章のページは代わりに `func Load(w, r)` を書きます。ルート登録だけが生成され、
+レスポンスはハンドラ側で組み立てます。リクエスト全体が要るページのための段です。
+ページに出るものを Resource で言えるなら `load` を選んでください。
+[探索型ルーティング](/ja/guides/cross-layer/discovered-routing/)を参照してください。
 
 段は2つで、シグネチャが選びます。`func(w, r)` でない `Load` は、いま持っている形と
 そうあるべき形を挙げて生成が止まります。

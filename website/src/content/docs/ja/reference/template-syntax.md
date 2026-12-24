@@ -50,6 +50,8 @@ export component Card(user: User): html { … }
 | `external Name(…): T` | 同じパッケージにある Go 関数。マークアップから呼ぶ |
 | `external async Name(…): T` | 同じものを並行に走らせ、await する |
 | `external live Name(…): T` | 境界が再描画に使うシーケンスを返す Go 関数 |
+| `import "path"` | `load` が関数を呼べる Go パッケージ。`import "path" as alias` で別名を付ける |
+| `load name = alias.Func(field: expr, …)` | ページの描画前に import したパッケージから読む値。[`load`](#load--リソースを読む)を参照 |
 
 レコードのフィールドはカンマか改行で区切ります。`type User { name: string, active: bool }`
 と複数行の書き方は同じ宣言です。
@@ -408,7 +410,66 @@ func RequestID(ctx context.Context) string { … }
 すべてのページのパラメータ構造体を通らずにマークアップへ届くのはこの経路です。この呼び方を
 する関数はレスポンスに書き込んではいけません。
 
+**ページツリーでは、external は `context.Context` を受け取れません。** 生成は宣言の
+位置で落ちます。例外は `external live` で、context を受け取ったままです。live なフィードは、
+`load` で置き換えられる一回きりの読み取りではないからです。ページは [`load`](#load--リソースを読む) からしかデータを
+読まないので、人が見られるものはすべて MCP からも読めます。ページツリーの external は、
+書式を整えるような純粋な補助関数です。この規則がかかるのは `generate.pages` のツリー
+だけで、`generate.templates` に並べたテンプレートは上のとおりに動きます。
+
 `: html` と宣言された external はフラグメントを返し、部分木として描画されます。
+
+## `load` —— リソースを読む
+
+```html
+package id_
+
+import "example.com/app/resources/users"
+
+load user = users.Get(id: id)
+
+export component Page(id: string): html {
+  <h1>{user.Name}</h1>
+}
+```
+
+```go
+// resources/users/get.go
+type GetInput struct {
+	ID string `input:"id" check:"required"`
+}
+
+func Get(ctx context.Context, in GetInput) (User, error) { … }
+```
+
+`load <name> = <alias>.<Func>(<field>: <expr>, …)` はモジュールレベルの宣言で、
+ページツリーのページテンプレートとレイアウトテンプレートに、`external` と並べて書きます。
+レイアウトは自分の load を宣言します。`<alias>` は同じファイルの `import` を指して
+いなければならず、呼ばれる側はそのパッケージの export された関数で、形は
+`func(context.Context, In) (Out, error)`、`In` は名前付きの構造体です。これは
+プロジェクトの `resources/` ツリーが MCP クライアントに Resource として公開するのと
+同じ関数です。
+
+引数はそれぞれ `In` のフィールドで名指しします。`input` タグで、無ければ Go の
+フィールド名で照合します。どの引数も名指ししないフィールドはゼロ値のままで、
+そのフィールドの `default` も効きません。引数が読めるのはコンポーネントの
+パラメータだけで、別の load は読めません。1回の描画の load はまとめて走るからです。
+構造体に無いフィールドや型の違う値は、その引数の位置で生成エラーになります。
+
+すると `<name>` は、そのモジュールのコンポーネントの中で `Out` 型の値になり、
+フィールドは Go の名前で読みます。`{user.name}` ではなく `{user.Name}` です。load は
+何度読まれても1回の描画につき1回だけ呼ばれ、描画のすべての load は、1バイトも
+書かれる前に並行に走ります。
+
+load のエラーは、何も書かれないうちにページを止めます。読み込みが1つ欠けたまま
+描画されることはありません。`pw.ErrNotFound` は `404`、入力の `check` 規則が拒む
+引数は `400`、`pw.ToolFailure` は `422`、
+[problem コンストラクタ](/ja/guides/frontend/responses/#コンストラクタ)は名乗った
+ステータスのまま、それ以外は `500` です。
+
+誰も読まない load も生成が拒否します。描画のたびに無駄に走るだけだからです。
+どの export されたコンポーネントも描画しないコンポーネントからしか読まれない load も
+同じです。
 
 ## `val` —— 値に名前を付ける
 
@@ -512,8 +573,9 @@ func Authorize(user User) error {
 
 1つのディレクティブにつき呼び出しは1つです。共有する名前が無い以上、門番が2つなら
 ディレクティブも2つで、生成もそう言います。式は呼び出しでなければなりません。フィールドパスや
-リテラルには検査すべきエラーがないからです。Go 側の先頭の `context.Context` は他の external
-と同じように働き、`.pw.html` と `.pw.sql` の両方がこのディレクティブを受け付けます。
+リテラルには検査すべきエラーがないからです。Go 側の先頭の `context.Context` は、ページツリーの
+外では他の external と同じように働き、`.pw.html` と `.pw.sql` の両方がこのディレクティブを
+受け付けます。
 
 async な `check` はありません。結果型を持たない `external async` や `external live` の宣言は
 生成に失敗します。境界の失敗が届くのはシェルがコミットされた後で、しかも `recover` 節が
@@ -536,7 +598,7 @@ external async LoadUser(id: string): User
 
 ```go
 func LoadUser(id string) (User, error)
-func LoadPosts(ctx context.Context, id string) ([]Post, error) // context は上と同じく任意
+func LoadPosts(ctx context.Context, id string) ([]Post, error) // context はページツリーの外では任意
 ```
 
 async の結果は、それを待つ境界の中にしか存在しません。だから `await` の束縛以外の場所で
@@ -610,7 +672,8 @@ func WatchMetrics(ctx context.Context, id string) iter.Seq2[Point, error]
 
 live なソースは普通の `await` ブロックで束縛します。2つ目の句のキーワードはありません。
 先頭の `context.Context` はここでは任意ではなく**必須**です。終わりの無いソースには、
-それを返らせる何かが要るからです。
+それを返らせる何かが要るからです。ページツリーはほかの external の context を拒否しますが、
+これは許します。[外部関数](#外部関数)を参照してください。
 
 各値は差分ではなく領域の状態そのものを運び、値ごとに主部分木が描き直されます。1つの句が
 1回で確定する呼び出しと live なソースを同時に束縛することもできます。
@@ -779,43 +842,41 @@ an application registers a passthrough entry for each Web Component it uses
 
 ## ページツリーの `server-action`
 
-[ページツリー](/ja/guides/cross-layer/discovered-routing/)の中では、要素が URL の代わりに
-Go のハンドラを名指せます。
+[ページツリー](/ja/guides/cross-layer/discovered-routing/)の中では、`<form>` が URL の
+代わりに、プロジェクトの `tools/` ツリーにあるツールの操作 ID を名指せます。
 
 ```html
-<button server-action="Rename" data-target="#name">rename</button>
+<form server-action="users.retire">
+  <input type="hidden" name="id" value={id}/>
+  <input type="text" name="reason" required/>
+  <button type="submit">退会させる</button>
+</form>
 ```
 
-生成はその名前をツリーのハンドラに対して解決します。何へ降ろされるかは要素によって違います。
-フォームは自力で送信できて、ボタンはできないからです。
-
-フォーム以外では、ランタイムが読む属性1つ。
-
-```html
-<button data-tb-action="/_action/00369cf962b6/Rename" data-target="#name">rename</button>
-```
-
-フォームでは、その属性に加えてブラウザが単体で必要とするマークアップ。`action` は書かれない
-ので、ネイティブな送信はドキュメント自身の URL — このページのパスパラメータが既に入っている
-URL — へ行きます。
+`users.retire` は `tools/users/retire.go` が公開する操作です。生成はフォームを
+`method="post"`、操作 ID を運ぶ hidden の `_action` フィールド、`_csrf` フィールドへ
+降ろし、`action` は書きません。だからネイティブな送信はドキュメント自身の URL へ
+行きます。
 
 ```html
-<form data-tb-action="/_action/d71506d06c1e/Retire" method="post">
-  <input type="hidden" name="_action" value="d71506d06c1e/Retire" />
+<form data-tb-action="/_tool/users.retire" method="post">
+  <input type="hidden" name="_action" value="users.retire" />
   <input type="hidden" name="_csrf" value="…" />
 ```
 
-フォームがあると、生成はそのページ自身のパターンに `POST` も登録し、生成されたディスパッチャ
-が hidden のセレクタで分岐します。
+`data-tb-action` はランタイムが読む印で、何かがリクエストするアドレスではありません。
+フォームがあると、生成はそのページ自身のパターンに `POST` も登録します。そのルートは
+ページ自身のフォームが名指しした操作だけを受け付け、選ばれた操作を MCP の
+`tools/call` と同じバインダで走らせて、ページへの `303` を返します。
 
-どの要素を選ぶか、ハンドラが何を負うかは
+生成はすべてのフォームを、そのツールの入力構造体と突き合わせます。どのツールも
+宣言していない操作 ID、`<form>` 以外の要素に置いた `server-action`、ツールが受け取らない
+フィールド、フォームがいつも送るとは限らない `check:"required"` の入力は、どれも
+フォームの位置で生成エラーになります。`{if}` の中のフィールドは「いつも送る」に
+数えません。`_` で始まるフィールド名はフレームワークのもので、照合しません。
+
+フォームの他の属性はすべて読まれずに残ります。失敗、スコープ、使わないほうがよい場面は
 [サーバーアクション](/ja/guides/interactivity/server-actions/)にあります。
-
-その要素の他の属性はすべて読まれずに残ります。だからクリックがそこへ POST する以外に何を
-するかは、自分のマークアップのままです。どのハンドラにも解決しない名前は、死んだ要素では
-なく生成エラーになります。[型付きアクション](/ja/guides/interactivity/server-actions/#スクリプトが呼ぶ関数)
-に解決する名前も同じです。返すのはフォームに置き場所のない値なので、エラーがそう言い、
-スクリプトから呼ぶときの名前を示します。
 
 ## よくある生成エラー
 
@@ -832,6 +893,13 @@ URL — へ行きます。
 - `await` の束縛の外での `external async` の呼び出し、それ以外の場所での `async` 値の読み取り
 - 失敗しうる external の、`val` の値そのもの以外での呼び出し。結果型を持たない external の、
   `check` 以外での呼び出し
+- ページツリーでの、Go の関数が `context.Context` を受け取る、`external live` 以外の
+  external
+- 別名がどの `import` も指していない、呼ぶ関数が `func(context.Context, In) (Out, error)`
+  でない、引数が `In` のどのフィールドも指していないか別の load を読む、または誰も読まない
+  `load`
+- `<form>` 以外の要素への `server-action`、どのツールも指さない `server-action`、
+  フィールドがツールの入力と食い違うフォームの `server-action`
 - すでに見えている名前を使う `val`、1つの `check` に書かれた2つの呼び出し
 - `fallback` の無い `await` ブロック
 - live 境界の主部分木の中のフォーム部品

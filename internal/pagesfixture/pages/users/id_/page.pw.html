@@ -1,8 +1,8 @@
 package id_
 
-type View { name: string, page: int }
+import "github.com/shibukawa/popcornweb/internal/pagesfixture/resources/users"
 
-external LoadUser(id: string, page: int?): View
+load user = users.Get(id: id)
 
 export component Page(id: string, page: int?): html {
   <script component>
@@ -15,12 +15,11 @@ export component Page(id: string, page: int?): html {
   }
 </script>
   <section>
-    {val view = LoadUser(id, page)}
-    <h1 on-click="highlight">{view.name}</h1>
-    <p>page {view.page}</p>
-    <button server-action="Rename" data-target="#name">rename</button>
-    <form server-action="Retire">
-      <input type="text" name="reason"/>
+    <h1 on-click="highlight">{user.Name}</h1>
+    <p>page {page}</p>
+    <form server-action="users.retire">
+      <input type="hidden" name="id" value={id}/>
+      <input type="text" name="reason" required/>
       <button type="submit">retire</button>
     </form>
   </section>

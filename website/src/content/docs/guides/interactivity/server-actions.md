@@ -1,219 +1,172 @@
 ---
 title: Server actions
-description: Name a Go function from a template instead of writing its URL, and let one build serve a browser with the runtime and one without.
+description: Point a page's form at a tool from the project's tools/ tree, so a person submitting the form and an agent calling the tool over MCP run the same code.
 sidebar:
   order: 8
 ---
 
-A form that mutates needs an address, and an address written by hand is a string
-no compiler checks against the function it targets. Rename the handler and
-nothing fails until somebody clicks.
+A form that changes something has to run Go somewhere. If that Go sits in the
+page, a person can do something an agent connected over MCP cannot, and you end
+up writing and securing the same rule twice. So a page owns no mutations. The
+change is a tool in the project's `tools/` tree, and the form names the tool by
+its operation ID:
 
-`server-action` names the function instead:
-
-```html
+```go
+// tools/users/retire.go
 package users
 
-export component Page(user: User): html {
-  <form server-action="Retire">
-    <label>Reason <input type="text" name="reason" /></label>
+import (
+	"context"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// RetireInput is what Retire takes. The input tags are the names a form's
+// fields and an MCP client's arguments both use.
+type RetireInput struct {
+	ID     string `input:"id" check:"required"`
+	Reason string `input:"reason" check:"required"`
+}
+
+// Retired reports the retirement.
+type Retired struct {
+	ID string `json:"id"`
+}
+
+// Retire marks a user as retired.
+func Retire(ctx context.Context, in RetireInput) (pw.ToolResult[Retired], error) {
+	if in.ID == "busy" {
+		return pw.ToolResult[Retired]{}, pw.ToolFailure("this user cannot be retired right now")
+	}
+	// …store the change…
+	return pw.ToolResult[Retired]{Structured: Retired{ID: in.ID}, Text: "retired " + in.ID}, nil
+}
+```
+
+```html
+<!-- pages/users/id_/page.pw.html -->
+package id_
+
+import "example.com/app/resources/users"
+
+load user = users.Get(id: id)
+
+export component Page(id: string): html {
+  <h1>{user.Name}</h1>
+  <form server-action="users.retire">
+    <input type="hidden" name="id" value={id}/>
+    <label>Reason <input type="text" name="reason" required/></label>
     <button type="submit">retire</button>
   </form>
 }
 ```
 
-```go
-package users
-
-// Retire is an exported handler in the route package, beside the template that
-// names it. Nothing is generated around it: registration is all there is.
-func Retire(w http.ResponseWriter, r *http.Request) {
-	request, err := pw.Parse[retireRequest](r)
-	if err != nil {
-		pw.WriteProblem(w, r, err)
-		return
-	}
-	if err := retire(r.Context(), pw.PathValue(r, "id"), request.Reason); err != nil {
-		pw.WriteProblem(w, r, err)
-		return
-	}
-}
-
-type retireRequest struct {
-	Reason string `json:"reason" check:"required"`
-}
-```
-
-Rename `Retire` in Go and generation fails at the attribute that referenced it.
-That is the whole reason to name a function rather than a path.
+`tools/users/retire.go` publishes `users.retire`. That one function is what an
+MCP `tools/call` runs, and it is also what this form runs. The page reads the
+user through [`load`](/reference/template-syntax/#load--reading-a-resource), and
+it changes the user through the tool. The page holds no Go of its own.
 
 :::note[Before you start]
-This is a [page tree](/guides/cross-layer/discovered-routing/) feature: the
-handler lives in the route package the template belongs to. It also needs
-`security.csrf` configured, which `pw init` writes for you — see
-[When the check is off](#when-the-check-is-off) for what happens otherwise.
+This is a [page tree](/guides/cross-layer/discovered-routing/) feature. The
+tool's directory has to be listed under
+[`generate.tools`](/reference/build-configuration/#generate), and the form
+needs `security.csrf` configured. `pw init` writes the CSRF setting for you. See
+[When the check is off](#when-the-check-is-off) for what happens without it.
 :::
 
-## Put it on a form
+## What the form becomes
 
-A `<form>` carrying `server-action` works whether or not the browser runs the
-framework runtime, and that is the reason to prefer it.
+Generation writes `method="post"`, a hidden `_action` field carrying
+`users.retire`, and the `_csrf` token. It deliberately writes **no** `action`.
+A form without one posts to the document's own URL, so the page's own `POST`
+route receives it, and generation registers that route beside the `GET`.
 
-Generation writes `method="post"`, a hidden field naming the handler, and the
-CSRF token. It deliberately writes **no** `action`, because a form without one
-posts to the document's own URL — which already has this page's path parameters
-filled in. So the same markup does two things:
+That route runs the tool exactly as `tools/call` does. The same binder reads the
+fields into `RetireInput`, so `check:"required"` and every other rule apply
+whether a person or an agent sent the input. When the tool succeeds, the route
+answers `303` back to the page. A reload then does not resubmit, and the page
+renders again from its loads, which is how the reader sees what changed.
 
-- With no JavaScript, the browser posts natively and the handler answers.
-- With the runtime loaded, the submit is intercepted, posted with `fetch`, and
-  the response applied as [regions](/guides/cross-layer/partial-updates/) rather
-  than a whole page.
+The same markup works in two ways and nothing configures which one. With no
+JavaScript, the browser posts natively and follows the redirect. With the
+runtime loaded, the runtime intercepts the submit, posts it with `fetch`, and is
+told to navigate back to the page. The runtime makes the round trip smoother.
+It does not make it possible.
 
-Nothing configures that. The runtime's presence is what picks the path, the same
-way a link works because it is a link and the runtime only makes it faster.
+## What generation checks
 
-## A bare button costs the no-script path
+Generation reads the tool's input struct and holds each form to it. If a form
+sends a field the tool does not take, or does not always send an input marked
+`check:"required"`, `pw generate` fails at the form. It also fails on an
+operation ID that no tool declares, and on `server-action` placed on anything
+other than a `<form>`. A field inside an `{if}` counts as not always sent, which
+is why the hidden `id` above is unconditional.
 
-`server-action` is accepted on any element, and on anything that is not a form
-it lowers to one attribute the runtime reads:
+That hidden field is required because the tool never sees the URL. `id` is a
+path parameter of the page, and a tool takes only its input. The page has to
+pass the ID along as a field, just as an agent passes it as an argument.
 
-```html
-<button server-action="Rename">rename</button>
-```
+## Choosing the shape
 
-With scripting off, that button does nothing. No lowering can change it —
-nothing in HTML invokes a button outside a form.
+**One form, one operation** is the default, and it covers most pages: a form
+holds the fields one tool takes and names that tool.
 
-It also posts to a different address, and that address carries less. A form goes
-to the page URL, so `pw.PathValue(r, "id")` reads the id. A bare button goes to
-`/_action/<hash>/Rename`, which is a compile-time constant with no path
-parameters in it at all. A handler reached that way cannot tell which user it is
-about.
+**Several operations on one page** means several forms, each naming its own
+tool. The hidden `_action` field selects between them, and the page's `POST`
+route accepts only the operations its own forms name. A crafted request naming
+any other tool is refused, even if the tool exists.
 
-So: **put a server action on a form** unless the interaction genuinely has no
-fields and no instance, and you have accepted that scripting-off does nothing.
+**When the reader needs to see a result**, make the result readable rather than
+returned. The redirect drops what the tool returned. The page shows the change
+because its loads read the new state, so anything the reader should see after
+the submit belongs in a resource the page loads. An agent can then read the
+same thing.
 
-## What the handler owes
+## Who may submit
 
-An ordinary `http.HandlerFunc` that owns its whole response. It can be called
-directly from a test with `httptest` and no registration.
+The address grants nothing. The `POST` route is publicly reachable like any
+other, so the tool decides whether its caller may act. A person signed in with
+a session holds every scope, so a tool's `Scope` does not stop them. A caller
+using a bearer token is held to the tool's `Scope` and gets a `403` without it.
 
-Writing nothing is meaningful: the form entry point answers `303` back to the
-page, so a reload does not resubmit and the address bar keeps showing the page.
-Write a status, a header, or a body and that response stands instead — which is
-how a handler redirects elsewhere, renders the page inline with validation
-errors, or streams.
+The scope only covers the operation as a whole. The hidden `id` is something
+the browser sends and anyone can edit, so a tool that acts on one record has to
+check that this caller may touch that record. A form is not a reason to trust an
+ID more than an MCP argument.
 
-The address grants nothing. Both entry points are publicly reachable, so the
-handler authenticates and authorizes its own caller exactly as any route does.
-Every exported handler-shaped function in a route package gets an endpoint
-whether or not a template mentions it; lower-case the ones that should not.
+## When it fails
 
-### Answering by caller
+A failed submission does not redirect. Missing or invalid input is a `400`,
+`pw.ErrNotFound` from the tool is a `404`, and a `pw.ToolFailure` is a `422`
+whose message is the one you wrote, meant for the person who submitted. Each
+comes back as a [problem response](/guides/frontend/responses/#errors).
 
-Owning the whole response means the handler can answer each caller with what
-that caller can use:
-
-```go
-func Rename(w http.ResponseWriter, r *http.Request) {
-	// …mutate…
-	switch {
-	case pw.WantsValue(r):
-		// A script called this by name and is holding the answer.
-		pw.WriteAPI(w, r, renamed{Name: request.Name})
-	case pw.WantsUpdate(r):
-		// The runtime intercepted a gesture, so answer with the regions that
-		// changed and it applies them in place.
-		pw.WriteUpdate(w, r, http.StatusOK, pw.Replace("name", Name(NameParams{Value: request.Name})))
-	default:
-		// A native submit, with a document waiting for a page.
-		pw.RedirectSeeOther(w, r, "/users/"+id)
-	}
-}
-```
-
-Ask neither question and one response goes to everybody, which is right for a
-handler with nothing to return. Ask the first and a form submit will not be shown
-a JSON document.
-
-### Why the signature is not typed
-
-Owning the response is exactly what a typed signature cannot express: redirects,
-conditional statuses, downloads and streaming are all legitimate answers, and no
-fixed return covers them.
-
-The input is still typed — `pw.Parse` recovers the struct, and generation checks
-form field names against its fields. What stays untyped is the signature and the
-return, and that is the price of answering a form.
-
-A function that answers only a script pays nothing for it. That is the shape
-below.
-
-## A function a script calls
-
-A form has to be answered with a response. A script asking a question does not —
-it wants a value back. Declare an ordinary Go function and it becomes one:
-
-```go
-package users
-
-// The declaration is what publishes it. Put it above the function, so a reader
-// meeting the function learns it is reachable.
-var _ = pw.ServerAction(profile)
-
-func profile(ctx context.Context, id string) (Profile, error) {
-	return load(ctx, id)
-}
-```
-
-```js
-const p = await actions.profile({ id: "42" });   // a Profile, decoded
-```
-
-Both ends are typed. Arguments arrive from the call's payload by name, the
-result comes back encoded, and an error becomes a
-[problem response](/guides/frontend/responses/#errors) with the status the
-framework already maps.
-
-Four things follow from the declaration being what admits it:
-
-- **The function can be unexported.** Nothing is published by merely existing
-  here, which is the opposite of the handler shape above.
-- **Any signature works.** A leading `context.Context` is optional and receives
-  the request's, so the database handle and the signed-in reader are both in
-  reach.
-- **It is called by its published name.** `GetUser` is `actions.getUser`; pass a
-  string to `pw.ServerAction` to publish a different one, which is what a rename
-  must not move.
-- **A template cannot name it.** `server-action="profile"` fails generation,
-  because a form reaching it would be shown a value it cannot render.
-
-Reach for this when a script wants an answer, and for the handler shape when a
-form wants a response. A page may have both.
-
-## Errors that come back
-
-A rejected submission returns `4xx` and the regions it carries are the
-validation errors. The runtime applies them whatever the status says, because
-that is the point of returning them — see
-[Forms](/guides/interactivity/forms/) for what the re-rendered form shows.
-
-A handler that fails outright is a different answer. A `500`, or a `403` from
-the CSRF check, comes back as a problem document rather than as regions, so
-there is nothing to apply, and nothing can safely redo a mutation. The runtime
-leaves the page as it is and reports it: an error in the console naming the
-action and its status, and a `failed` event to whatever listens through
-`window.popcornweb.subscribe`.
+A native submit shows that response as the browser's next page. With the runtime
+loaded, the page stays as it is and the runtime reports the failure: it logs an
+error in the console with the status, and sends a `failed` event to whatever
+listens through `window.popcornweb.subscribe`.
 
 ```js
 window.popcornweb.subscribe((kind, detail) => {
-  if (kind === "failed" && detail.action) showToast("That did not go through.");
+  if (kind === "failed") showToast("That did not go through.");
 });
 ```
 
-That listener is where an application says so in its own words. Without one the
-control simply leaves its busy state, which reads to a user as a button that did
-nothing.
+That listener is where an application tells the person in its own words.
+Without one, the control just leaves its busy state, which looks like a button
+that did nothing. Mark inputs `required` in the markup as well, as above, so the
+browser catches the common mistake before anything is posted.
+
+## If generation names a server function
+
+Earlier versions let a route package export a handler such as
+`func Rename(w http.ResponseWriter, r *http.Request)` and reach it at
+`/_action/<hash>/Rename`. That model is gone, and so is `pw.ServerAction`.
+`pw generate` now fails on an exported handler-shaped function in a route
+package and says to declare it as a tool. Move the logic into a file under
+`tools/` with the `func(ctx, In) (pw.ToolResult[T], error)` shape, then put the
+operation ID in the form's `server-action`. A page package's own `Load(w, r)`
+is unaffected.
 
 ## When the check is off
 
@@ -224,10 +177,10 @@ secret rides a sealed cookie while the session is anonymous, so a crawler that
 merely loads the page writes no server record. What it does need is
 `session.enabled`, since the secret is a session slot.
 
-With `security.csrf.enabled = false`, the form still renders — with an empty
-token field, and nothing verifying the submission. That is what turning the
-check off means, and it is worth knowing that adopting a server action is the
-moment a project acquires an unsafe form it did not have before.
+With `security.csrf.enabled = false`, the form still renders, but its token
+field is empty and nothing verifies the submission. That is what turning the
+check off means. Adding a server action is the moment a project gains an
+unsafe form it did not have before.
 
 ## One page, one POST
 
@@ -235,9 +188,9 @@ A template declaring a form action makes generation register `POST` on the
 page's own path, beside its `GET`.
 
 If your application already hand-registers a `POST` at that same path, startup
-panics on the duplicate — Go's router names both registration sites, one of
-which will be the generated registry. Remove yours, or move the mutation into
-the action.
+panics on the duplicate. Go's router names both registration sites, and one of
+them will be the generated registry. Remove yours, or move the mutation into a
+tool.
 
 ## When not to use it
 
@@ -247,24 +200,22 @@ refines the page it is on is an ordinary `GET` form the runtime already
 intercepts.
 
 If it runs in the browser, it is a client handler rather than a server one. It
-is named the same way and resolved the same way, and comes from the component's
-own script block instead — see
+is named the same way, from the component's own script block. See
 [Component scripts](/guides/interactivity/component-scripts/#handlers-the-markup-can-name).
 
-And if the mutation has to be gated — a confirmation, a check only the browser
-can make — put the client handler on the element and leave `server-action` off
-it, then call the action from JavaScript. A template carrying both runs the
-handler and issues the action regardless. See
-[Calling a server action](/guides/interactivity/component-scripts/#calling-a-server-action).
+If the submit has to be gated, for example by a confirmation or a check only
+the browser can make, keep the form and its `server-action`. Put a client
+handler on the submit button that calls `event.preventDefault()`, then call
+`form.requestSubmit()` once it has decided. The runtime intercepts that submit
+like any other. A script cannot currently call an operation by name without a
+form.
 
-If it changes something and you are not in a page tree, write an ordinary route.
-Server actions are a page's implementation detail: they appear in no OpenAPI
-document and nothing versions them, so a caller outside the page has no contract
-to hold on to.
+If the change has nothing to do with a page tree, a tool on its own is still
+available to MCP clients. For a plain HTTP API, write an ordinary route.
 
 ## Reference
 
 [`server-action` in a page tree](/reference/template-syntax/#server-action-in-a-page-tree)
 has the attribute's exact lowering, and
-[Discovered routing](/guides/cross-layer/discovered-routing/) has the route
-package model the handler lives in.
+[Build Tool Configuration](/reference/build-configuration/#generate) has how
+the `tools/` tree is declared and how a file names its operation.
