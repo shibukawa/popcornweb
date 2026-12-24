@@ -85,6 +85,10 @@ func CSRF(config CSRFConfig, cookie session.CookieOptions, sameSite http.SameSit
 				next.ServeHTTP(w, r)
 				return
 			}
+			if pwruntime.CSRFHeaderCredential(r.Header.Get("Authorization")) {
+				next.ServeHTTP(w, r)
+				return
+			}
 			path, ok := pathpattern.CanonicalPath(r)
 			if !ok {
 				// A path that cannot be matched unambiguously could select a

@@ -56,6 +56,7 @@ type Endpoint struct {
 	origin string
 	server *Server
 	auth   *authorization
+	set    *pwruntime.CapabilitySet
 }
 
 // NewEndpoint builds the endpoint, or returns nil when Path is empty. The
@@ -101,7 +102,7 @@ func NewEndpoint(settings EndpointSettings) (*Endpoint, error) {
 		options.Authorize, options.StepUp = authorize, true
 	}
 	Mount(server, capabilities, options)
-	return &Endpoint{path: settings.Path, origin: origin, server: server, auth: auth}, nil
+	return &Endpoint{path: settings.Path, origin: origin, server: server, auth: auth, set: capabilities}, nil
 }
 
 func bundleMode(value string) (bool, error) {

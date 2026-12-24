@@ -59,8 +59,35 @@ func WriteHTTP(w http.ResponseWriter, response Response) {
 	if response.AllowAnyOrigin {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 	}
+	if response.CacheControl != "" {
+		w.Header().Set("Cache-Control", response.CacheControl)
+	}
 	w.WriteHeader(response.Status)
 	if len(response.Body) > 0 {
 		_, _ = w.Write(response.Body)
 	}
+}
+
+// DirectHTTPHandler serves the endpoint's direct entries, GET /_r/… and
+// POST /_tool/…, over net/http.
+func (e *Endpoint) DirectHTTPHandler() http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body []byte
+		if r.Method == http.MethodPost {
+			read, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBodyBytes))
+			if err != nil {
+				var tooLarge *http.MaxBytesError
+				if errors.As(err, &tooLarge) {
+					w.WriteHeader(http.StatusRequestEntityTooLarge)
+					return
+				}
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			body = read
+		}
+		WriteHTTP(w, e.ServeDirect(r.Context(), DirectRequest{
+			Method: r.Method, Path: r.URL.Path, RawQuery: r.URL.RawQuery, Header: r.Header.Get, Body: body,
+		}))
+	})
 }

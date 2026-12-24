@@ -224,14 +224,20 @@ func documentationEndpoints(next http.Handler, config ServerConfig, catalog pwru
 	if config.OpenAPI == "" && apiDoc == nil && !catalog.Enabled() && mcp == nil {
 		return next
 	}
-	var mcpHandler http.Handler
+	var mcpHandler, directHandler http.Handler
 	if mcp != nil {
 		mcpHandler = mcp.HTTPHandler()
+		directHandler = mcp.DirectHTTPHandler()
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case mcp != nil && r.URL.Path == mcp.Path():
 			mcpHandler.ServeHTTP(w, r)
+			return
+		// A Resource's URI is a URL a script can fetch, and a Tool has an
+		// HTTP entry beside tools/call, both under the endpoint's own rules.
+		case mcp != nil && pwmcp.IsDirectPath(r.URL.Path):
+			directHandler.ServeHTTP(w, r)
 			return
 		case catalog.Enabled() && r.URL.Path == pwruntime.APICatalogPath:
 			if !operationalMethod(w, r) {

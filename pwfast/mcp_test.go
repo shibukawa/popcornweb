@@ -89,3 +89,27 @@ func TestProtectedMCPEndpoint(t *testing.T) {
 		t.Errorf("anonymous call: %d\n%s", status, header)
 	}
 }
+
+// The direct entries answer on this transport too, under the endpoint's
+// rules: an anonymous read of a protected endpoint is challenged, and an
+// unknown operation is a problem document.
+func TestDirectEntriesAreServed(t *testing.T) {
+	publishChainSettings(t, pwruntime.ChainSettings{MCP: "/mcp", MCPOrigin: "https://app.example.com",
+		MCPAuthorizationServers: []string{"https://auth.example.com"}})
+	handler, err := Middlewares(func(r *fasthttp.RequestCtx) { r.SetStatusCode(fasthttp.StatusNotFound) }, RuntimeOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, header, _ := serve(t, handler, "/_r/nothing/here")
+	if status != fasthttp.StatusNotFound || !strings.Contains(header, "application/problem+json") {
+		t.Errorf("an unknown resource: %d\n%s", status, header)
+	}
+	status, header, _ = serveRequest(t, handler, "POST", "/_tool/nothing", "Content-Type: application/json\r\nContent-Length: 2\r\n", "{}")
+	if status != fasthttp.StatusNotFound || !strings.Contains(header, "Cache-Control: no-store") {
+		t.Errorf("an unknown operation: %d\n%s", status, header)
+	}
+	status, _, _ = serveRequest(t, handler, "POST", "/_tool/nothing", "Origin: https://evil.example\r\nContent-Length: 0\r\n", "")
+	if status != fasthttp.StatusForbidden {
+		t.Errorf("another site's page: %d", status)
+	}
+}

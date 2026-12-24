@@ -33,6 +33,9 @@ func writeMCPResponse(r *fasthttp.RequestCtx, response pwmcp.Response) {
 	if response.AllowAnyOrigin {
 		r.Response.Header.Set("Access-Control-Allow-Origin", "*")
 	}
+	if response.CacheControl != "" {
+		r.Response.Header.Set("Cache-Control", response.CacheControl)
+	}
 	r.SetStatusCode(response.Status)
 	if len(response.Body) > 0 {
 		r.SetBody(response.Body)
@@ -52,4 +55,22 @@ func MCPMetadata(endpoint *pwmcp.Endpoint) Middleware {
 			writeMCPResponse(r, endpoint.ServeMetadata(string(r.Method())))
 		}
 	}
+}
+
+// serveDirect answers the endpoint's direct entries, GET /_r/… and
+// POST /_tool/….
+func serveDirect(r *fasthttp.RequestCtx, endpoint *pwmcp.Endpoint) {
+	header := func(name string) string { return string(r.Request.Header.Peek(name)) }
+	var body []byte
+	if r.IsPost() {
+		if len(r.PostBody()) > pwmcp.MaxBodyBytes {
+			r.SetStatusCode(fasthttp.StatusRequestEntityTooLarge)
+			return
+		}
+		body = r.PostBody()
+	}
+	writeMCPResponse(r, endpoint.ServeDirect(r, pwmcp.DirectRequest{
+		Method: string(r.Method()), Path: string(r.Path()), RawQuery: string(r.URI().QueryString()),
+		Header: header, Body: body,
+	}))
 }

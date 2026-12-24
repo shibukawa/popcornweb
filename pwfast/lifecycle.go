@@ -482,6 +482,8 @@ func DocumentationEndpoints(openAPIPath, docKind, docPath string,
 			switch path := string(r.Path()); {
 			case mcp != nil && path == mcp.Path():
 				serveMCP(r, mcp)
+			case mcp != nil && pwmcp.IsDirectPath(path):
+				serveDirect(r, mcp)
 			case catalog.Enabled() && path == pwruntime.APICatalogPath:
 				if !operationalMethod(r) {
 					return

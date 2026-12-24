@@ -281,3 +281,25 @@ func TestCSRFBehindATerminatingProxy(t *testing.T) {
 		}
 	})
 }
+
+// A request authenticated by a bearer token is not forgeable: a page on
+// another site cannot add the header, so the check lets it through even with
+// no session and no token.
+func TestCSRFLetsABearerRequestThrough(t *testing.T) {
+	csrf, err := CSRF(enabledCSRF(), session.CookieOptions{Path: "/"}, http.SameSiteLaxMode, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := csrf(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	for authorization, want := range map[string]int{"Bearer abc": http.StatusNoContent, "Basic abc": http.StatusForbidden, "": http.StatusForbidden} {
+		request := httptest.NewRequest(http.MethodPost, "/_tool/notes.ping", nil)
+		if authorization != "" {
+			request.Header.Set("Authorization", authorization)
+		}
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		if recorder.Code != want {
+			t.Errorf("Authorization %q: %d, want %d", authorization, recorder.Code, want)
+		}
+	}
+}
