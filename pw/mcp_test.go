@@ -118,3 +118,34 @@ func TestProtectedMCPEndpoint(t *testing.T) {
 		t.Errorf("anonymous call: %d %v", response.Code, response.Header())
 	}
 }
+
+// The direct entries answer on this transport too, under the endpoint's
+// rules.
+func TestDirectEntriesAreServed(t *testing.T) {
+	server, security, middleware, _ := validRuntimeConfigs()
+	server.MCP, server.MCPOrigin = "/mcp", "https://app.example.com"
+	server.MCPAuthorizationServers = []string{"https://auth.example.com"}
+	handler, err := buildRuntimeHandler(http.NotFoundHandler(), server, security, middleware, pwruntime.Resources{}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/_r/nothing/here", nil))
+	if response.Code != http.StatusNotFound || response.Header().Get("Content-Type") != "application/problem+json" {
+		t.Errorf("an unknown resource: %d %v", response.Code, response.Header())
+	}
+	request := httptest.NewRequest(http.MethodPost, "/_tool/nothing", strings.NewReader("{}"))
+	request.Header.Set("Content-Type", "application/json")
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusNotFound || response.Header().Get("Cache-Control") != "no-store" {
+		t.Errorf("an unknown operation: %d %v", response.Code, response.Header())
+	}
+	request = httptest.NewRequest(http.MethodPost, "/_tool/nothing", nil)
+	request.Header.Set("Origin", "https://evil.example")
+	response = httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	if response.Code != http.StatusForbidden {
+		t.Errorf("another site's page: %d", response.Code)
+	}
+}

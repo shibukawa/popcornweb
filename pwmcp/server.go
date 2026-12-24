@@ -128,7 +128,9 @@ type Response struct {
 	// AllowAnyOrigin marks a public document a browser-based client may read
 	// from any origin, as the protected-resource metadata is.
 	AllowAnyOrigin bool
-	Body           []byte
+	// CacheControl, when set, is written as Cache-Control.
+	CacheControl string
+	Body         []byte
 }
 
 // Serve answers one POST to the MCP endpoint.

@@ -148,6 +148,20 @@ lists the resources and tools generation registers from the
 resource is also offered as a read-only tool of the same name, because a model
 calls tools and never reads resources itself.
 
+The same operations have two plain HTTP entries beside the endpoint. A
+resource's URI, `<mcp_origin>/_r/users/42`, is also a URL: `GET` answers the
+resource's JSON, so a script or a crawler fetches exactly what an MCP client
+reads. `POST /_tool/<operation ID>` calls a tool with a JSON object of its
+arguments (or a form) and answers its structured result. Both follow the
+endpoint's rules: the browser `Origin` check, and, with
+`mcp_authorization_servers`, sign-in (a resource marked `Public` excepted), a
+token issued for this endpoint, and the operation's scope, which a bearer
+token must hold and a person's own session always holds. A failure answers
+`application/problem+json`. Unlike the endpoint, `/_tool/` keeps the CSRF
+check, because a page's script calls it with the session cookie. A request
+carrying `Authorization: Bearer` passes the CSRF check anywhere, since a page on
+another site cannot add that header.
+
 `mcp_bundle` keeps the tool list short. A client shares its tool limit across
 every server it connects to, so under `tier` the operations of one directory
 that share a risk tier (read, additive write, destructive) are offered as one

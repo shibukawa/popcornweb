@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"io"
+	"strings"
 
 	"github.com/shibukawa/tinybind-go/htmlbind"
 )
@@ -200,6 +201,21 @@ func AppendCSRFOption(options []htmlbind.Option, token string, disabled bool) []
 // nothing but the session read it would have made anyway.
 func CSRFRendersHTML(secFetchDest, accept, updateRender, responseMode string) bool {
 	return AnnouncesPage(secFetchDest, accept, updateRender, responseMode)
+}
+
+// CSRFHeaderCredential reports a request authenticated by a bearer token in
+// its Authorization header, which the cross-site check lets through.
+//
+// Forgery rides on what a browser attaches by itself, which is a cookie. A
+// page on another site cannot add an Authorization header to a cross-site
+// request without a CORS preflight this framework never grants, so a request
+// carrying one was sent by a client that holds the token, and the token is
+// what authenticates it. Without this, a client calling POST /_tool/… with a
+// token and no session would be refused for having no session to bind a CSRF
+// token to.
+func CSRFHeaderCredential(authorization string) bool {
+	scheme, token, found := strings.Cut(strings.TrimSpace(authorization), " ")
+	return found && strings.EqualFold(scheme, "Bearer") && strings.TrimSpace(token) != ""
 }
 
 // CSRFSafeMethod reports whether a method is one the cross-site check lets

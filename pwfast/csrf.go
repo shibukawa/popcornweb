@@ -99,6 +99,10 @@ func CSRF(config CSRFConfig, cookie session.CookieOptions, sameSite http.SameSit
 				next(r)
 				return
 			}
+			if pwruntime.CSRFHeaderCredential(string(r.Request.Header.Peek("Authorization"))) {
+				next(r)
+				return
+			}
 			// rawPath, not the whole request target: an encoded slash in a
 			// query value is not an ambiguous path. See its doc comment.
 			path, ok := pathpattern.CanonicalPathOf(string(r.Path()), rawPath(r))
