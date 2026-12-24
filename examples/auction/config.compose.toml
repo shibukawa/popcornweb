@@ -55,7 +55,7 @@ allow_loopback_http = true
 
 [security]
 csrf.enabled = true
-csrf.include = ["/rooms", "/rooms/**", "/auth/logout"]
+csrf.include = ["/", "/rooms/**", "/_tool/**", "/auth/logout"]
 csrf.exclude = []
 
 [html.update]

@@ -31,10 +31,13 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// Installed before Run: the framework calls these while it serves a login.
+	// Installed before Run: the framework calls the resolver while it serves a
+	// login, and that is where an account is provisioned.
 	handlers.RegisterAccounts()
-	// The page routes join the handler mux. Registration order does not
-	// matter; a duplicate pattern would panic here rather than shadow.
+	// The page tree registers itself: every route below pages/ is discovered
+	// at generation time. The resources/ and tools/ trees need no line here;
+	// the generated bootstrap links them, and server.mcp serves them to MCP
+	// clients from the same registry the pages' load and forms use.
 	mux := handlers.Handlers()
 	pages.Register(mux)
 	if err := pw.Run(context.Background(), mux); err != nil {

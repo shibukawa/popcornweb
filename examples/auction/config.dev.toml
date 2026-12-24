@@ -11,6 +11,15 @@ openapi = "/openapi.json"
 # (/docs). Leave this key out of staging and production configs to keep the UI
 # private.
 api_doc = "scalar"
+# The MCP endpoint, serving the resources/ and tools/ trees to agents: the
+# Resources me.get, rooms.list and rooms.get, and the tools rooms.create,
+# rooms.join, rooms.bid, rooms.message and rooms.close, the same functions the
+# pages read and post to. Every one of them declares viewer.SignedIn as its
+# Authorize, so an anonymous client is shown none of them; with no
+# server.mcp_authorization_servers the endpoint authenticates a caller by the
+# browser session only. Plain http is accepted only for a loopback origin.
+mcp = "/mcp"
+mcp_origin = "http://127.0.0.1:8080"
 
 [observability]
 minimum_level = "debug"
@@ -69,7 +78,11 @@ post_login_path = "/"
 # the bytes has no basis to make that statement.
 session.ttl = "12h"
 session.idle_timeout = "1h"
-# Opt in per path; everything else stays public.
+# Opt in per path; everything else stays public. This is the pages' sign-in
+# requirement: an anonymous visitor to the lobby or a room is sent to the login
+# before the page runs, so no page carries a check of its own. MCP, /_r/ and
+# /_tool/ are not listed: the operations behind them refuse an anonymous caller
+# themselves (internal/viewer), whichever way they are reached.
 protection.include = ["/", "/rooms", "/rooms/**"]
 protection.unauthenticated = "redirect"
 
@@ -97,11 +110,13 @@ allow_loopback_http = true
 enabled = false
 # validator_key = "${HTML_UPDATE_VALIDATOR_KEY}"
 
-# The lobby creates and joins rooms with the authenticated session cookie, so
-# those mutation paths and logout require a request token.
+# Every form posts to its own page with the tool it names: the lobby to /, a
+# room to /rooms/{id}. Those posts, a script's POST /_tool/, and logout all
+# carry the session cookie, so each requires a request token. A bearer-token
+# caller is exempt, because no browser attaches a token by itself.
 [security]
 csrf.enabled = true
-csrf.include = ["/rooms", "/rooms/**", "/auth/logout"]
+csrf.include = ["/", "/rooms/**", "/_tool/**", "/auth/logout"]
 # Exclude what a browser never posts: a webhook has no session and carries its
 # own authentication.
 csrf.exclude = []

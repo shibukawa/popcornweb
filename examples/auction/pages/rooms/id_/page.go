@@ -1,83 +1,39 @@
+// Package id_ is one auction room at /rooms/{id}. The page reads the
+// Resources me.get and rooms.get, and posts its forms to the rooms tools. It
+// holds no data and no handler of its own.
 package id_
 
 import (
 	"context"
 	"iter"
-	"net/http"
-	"net/url"
 	"strconv"
 	"time"
 
 	"auction/internal/lobby"
-	"auction/queries"
-	"github.com/shibukawa/popcornweb/plugin/auth"
+	"auction/resources/rooms"
+
 	"github.com/shibukawa/popcornweb/pw"
 )
 
-func Load(w http.ResponseWriter, r *http.Request) {
-	user, ok := auth.User(r.Context())
-	if !ok {
-		pw.WriteProblem(w, r, pw.Unauthorized())
-		return
-	}
-	route, err := DecodeRoute(r)
-	if err != nil {
-		pw.WriteProblem(w, r, err)
-		return
-	}
-	roomID, err := strconv.Atoi(route.ID)
-	if err != nil || roomID < 1 {
-		pw.WriteProblem(w, r, pw.BadRequest("room id must be a positive number"))
-		return
-	}
-	room, err := queries.GetAuctionRoom(r.Context(), roomID, user.AccountID)
-	if err != nil {
-		pw.WriteProblem(w, r, err)
-		return
-	}
-	if room == nil {
-		pw.WriteProblem(w, r, pw.NotFound("no such auction room"))
-		return
-	}
-	params := PageParams{
-		Room:            toAuctionRoom(*room),
-		ViewerAccountID: user.AccountID,
-		DisplayName:     user.DisplayName,
-		Email:           user.Email,
-		BidPath:         BidPath(roomID),
-		MessagePath:     MessagePath(roomID),
-		ClosePath:       ClosePath(roomID),
-		Live:            pw.WantsLive(r),
-	}
-	pw.WriteHTML(w, r, Page(params))
-}
-
-func WatchAuction(ctx context.Context, roomID int, viewerAccountID string) iter.Seq2[AuctionSnapshot, error] {
+// WatchAuction is the room's live feed. It reads the Resource rooms.get, the
+// same function the page loads and an MCP client reads, once now and again
+// each time a tool reports a change to this room, so a bid or a comment
+// appears on every open screen without a reload.
+//
+// It takes the request's context because it is a live external, the one kind
+// of external a page may give one: a feed is what load cannot express.
+func WatchAuction(ctx context.Context, roomID int) iter.Seq2[AuctionSnapshot, error] {
 	return func(yield func(AuctionSnapshot, error) bool) {
 		changed, unsubscribe := lobby.SubscribeRoom(roomID)
 		defer unsubscribe()
 
 		for {
-			room, err := queries.GetAuctionRoom(ctx, roomID, viewerAccountID)
+			room, err := rooms.Get(ctx, rooms.GetInput{ID: roomID})
 			if err != nil {
 				yield(AuctionSnapshot{}, err)
 				return
 			}
-			if room == nil {
-				yield(AuctionSnapshot{}, pw.NotFound("no such auction room"))
-				return
-			}
-			events, err := loadEvents(ctx, roomID)
-			if err != nil {
-				yield(AuctionSnapshot{}, err)
-				return
-			}
-			snapshot := AuctionSnapshot{
-				Room:      toAuctionRoom(*room),
-				Events:    events,
-				HasEvents: len(events) > 0,
-			}
-			if !yield(snapshot, nil) {
+			if !yield(snapshotOf(room), nil) {
 				return
 			}
 			if room.Status == "closed" {
@@ -97,14 +53,22 @@ func WatchAuction(ctx context.Context, roomID int, viewerAccountID string) iter.
 	}
 }
 
-func loadEvents(ctx context.Context, roomID int) ([]AuctionEvent, error) {
-	events := make([]AuctionEvent, 0)
-	for event, err := range queries.ListAuctionHistory(ctx, roomID) {
-		if err != nil {
-			return nil, err
-		}
-		events = append(events, AuctionEvent{
-			Id:         event.Id,
+// snapshotOf copies the Resource into the type the template declares.
+func snapshotOf(room rooms.Room) AuctionSnapshot {
+	out := AuctionSnapshot{
+		Room: AuctionRoom{
+			Status:           room.Status,
+			StartingAmount:   room.StartingAmount,
+			CurrentAmount:    room.CurrentAmount,
+			CreatedAt:        room.CreatedAt,
+			ParticipantCount: room.ParticipantCount,
+		},
+		Events:     make([]AuctionEvent, 0, len(room.Events)),
+		EventCount: room.EventCount,
+	}
+	for _, event := range room.Events {
+		out.Events = append(out.Events, AuctionEvent{
+			Id:         event.ID,
 			EventType:  event.EventType,
 			Amount:     event.Amount,
 			AuthorName: event.AuthorName,
@@ -112,29 +76,11 @@ func loadEvents(ctx context.Context, roomID int) ([]AuctionEvent, error) {
 			CreatedAt:  event.CreatedAt,
 		})
 	}
-	return events, nil
+	return out
 }
 
-func toAuctionRoom(room queries.AuctionRoom) AuctionRoom {
-	return AuctionRoom{
-		Id:                  room.Id,
-		Path:                url.URL{Path: "/rooms/" + strconv.Itoa(room.Id)},
-		CreatorName:         room.CreatorName,
-		Title:               room.Title,
-		Subject:             room.Subject,
-		SubjectDescription:  room.SubjectDescription,
-		Status:              room.Status,
-		StartingAmount:      room.StartingAmount,
-		CurrentAmount:       room.CurrentAmount,
-		HasWinningBid:       room.HasWinningBid,
-		WinningBidderName:   room.WinningBidderName,
-		CreatedAt:           room.CreatedAt,
-		ParticipantCount:    room.ParticipantCount,
-		ViewerIsCreator:     room.ViewerIsCreator,
-		ViewerIsParticipant: room.ViewerIsParticipant,
-	}
-}
-
+// FormatDollars renders the whole dollars of an amount in cents, grouped by
+// thousands.
 func FormatDollars(cents int) string {
 	digits := strconv.Itoa(cents / 100)
 	for index := len(digits) - 3; index > 0; index -= 3 {
@@ -143,6 +89,7 @@ func FormatDollars(cents int) string {
 	return digits
 }
 
+// FormatCents renders the two cent digits of an amount in cents.
 func FormatCents(cents int) string {
 	remainder := cents % 100
 	if remainder < 10 {
@@ -157,18 +104,7 @@ func AmountValue(cents int) string {
 	return strconv.Itoa(cents/100) + "." + FormatCents(cents)
 }
 
+// FormatCreatedAt renders when something happened.
 func FormatCreatedAt(createdAt time.Time) string {
 	return createdAt.Local().Format("Jan 2, 15:04")
-}
-
-func BidPath(roomID int) url.URL {
-	return url.URL{Path: "/rooms/" + strconv.Itoa(roomID) + "/bid"}
-}
-
-func MessagePath(roomID int) url.URL {
-	return url.URL{Path: "/rooms/" + strconv.Itoa(roomID) + "/message"}
-}
-
-func ClosePath(roomID int) url.URL {
-	return url.URL{Path: "/rooms/" + strconv.Itoa(roomID) + "/close"}
 }
