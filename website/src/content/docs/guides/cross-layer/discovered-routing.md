@@ -289,12 +289,29 @@ not answer anonymous callers still refuses them itself, with
 `pw.Unauthorized()` or an `Authorize` rule, because the guard covers only the
 paths it lists.
 
-A redirect that depends on who is looking, such as sending a reader without a
-role to a page that requests it, is the one exception, and it lives in the
-Resource's `Authorize`. Returning `pw.SeeOther(url)` there answers the page's
-load with `303`, while an MCP client reading the same Resource is simply
-refused. Any other redirect, such as a retired address, is a registered route
-that writes it. [Redirects](/guides/frontend/responses/#redirects) shows both.
+A page that must send some visitors elsewhere for a reason that is not about the
+data, such as a person who has not finished setting up, loads a resource whose
+`Authorize` returns the redirect. The load fails with it before anything is
+written, so the page answers the redirect instead:
+
+```go
+// resources/onboarding/status.go
+var StatusOptions = pw.ResourceOptions{Authorize: onboarded}
+
+func onboarded(ctx context.Context) error {
+	if !setup.Done(ctx) { // your application's own rule
+		return pw.SeeOther("/welcome")
+	}
+	return nil
+}
+```
+
+An MCP client is refused that resource and not shown it, which is the right
+answer there: the redirect is a screen's concern. Use this only for a decision
+about who is looking. A redirect that depends on the record, such as from a
+closed auction to the lobby, is still not a resource's answer; show the closed
+state instead. A retired address is a registered route that writes the
+redirect; see [Redirects](/guides/frontend/responses/#redirects).
 
 ## Layouts
 
