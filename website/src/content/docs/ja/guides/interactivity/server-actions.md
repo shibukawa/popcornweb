@@ -191,7 +191,10 @@ window.popcornweb.subscribe((kind, detail) => {
 ルートパッケージが export したハンドラ形の関数で落ち、ツールとして宣言するよう
 伝えます。処理を `tools/` の下のファイルに `func(ctx, In) (pw.ToolResult[T], error)`
 の形で移し、操作 ID をフォームの `server-action` に書いてください。ページ
-パッケージ自身の `Load(w, r)` は影響を受けません。
+パッケージ自身の `func Load(w, r)` も同じように拒否されます。ページにはもう
+それが無いからです。読み取りは `resources/` の関数の
+[`load`](/ja/reference/template-syntax/#load--リソースを読む) に、変更はツールに、
+サインインの確認は `auth.protection.include` に移します。
 
 ## チェックを切っているとき
 

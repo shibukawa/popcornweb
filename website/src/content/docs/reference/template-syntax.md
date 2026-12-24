@@ -695,6 +695,11 @@ An `async` parameter is not callable and the only place it may be read is an
 may carry settled and pending members together, which is what lets a `fallback`
 render `customer.name` while the orders behind the boundary are still pending.
 
+Something has to start the handle, so an `async` parameter belongs to a template
+a handler renders. A page in a
+[page tree](/guides/cross-layer/discovered-routing/) has no Go of its own to
+start one.
+
 An unset handle of an optional type settles immediately as absent. An unset
 handle of a required type is a caller bug and surfaces as
 `pw.UnsetPendingError`. See

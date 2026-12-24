@@ -59,7 +59,7 @@ pages = ["pages"]
 | --- | --- | --- |
 | ルートの出どころ | Go で書いた登録 | `page.pw.html` を持つディレクトリ |
 | メソッド | 任意 | ページは `GET`、アクションは `POST` |
-| レスポンス | ハンドラが書いたもの | 描画されたページ（ハンドラの段を取らない限り） |
+| レスポンス | ハンドラが書いたもの | 常に描画されたページ |
 | 入力 | パス、クエリ、ヘッダ、Cookie、ボディ、multipart | パスとクエリ |
 | OpenAPI 生成 | 出る | 設計として出ない |
 | 失敗する条件 | パターンがコンパイル時定数でない | ディレクトリ名が正当な Go パッケージ名でない |
@@ -122,20 +122,18 @@ pages/files/rest__/page.pw.html   → GET /files/{rest...}
 
 ## ページとは何か
 
-1つのファイルがページです。その隣に何を置くかで、リクエストと描画の間で走る Go の
-量が決まります。
+ページはテンプレートです。リクエストと描画の間に、自分で書くものはありません。ハンドラが
+担っていたはずの仕事には、それぞれ別の置き場所があります。
 
-| ファイル | 段 | 得られるもの |
-| --- | --- | --- |
-| `page.pw.html` | テンプレートのみ | ハンドラは全部生成される。データはテンプレートの `load` 宣言が読む |
-| `+ page.go` の `func Load(w http.ResponseWriter, r *http.Request)` | ハンドラ | 登録だけが生成される。レスポンスはハンドラ側で組み立てる |
+| 仕事 | 置き場所 |
+| --- | --- |
+| データを読む | プロジェクトの `resources/` ツリーにある関数を `load` で呼ぶ |
+| データを変える | フォームの `server-action` が名指しする `tools/` のオペレーション |
+| サインインを求める | `auth.protection.include` と `protection.unauthenticated` |
+| 誰が読めるか・操作できるかの規則 | オペレーションの `pw.ResourceOptions` / `pw.ToolOptions` の `Authorize` |
 
-段は2つで、問いは `page.go` があるかどうかだけです。ハンドラのシグネチャでない
-`Load` は生成エラーになり、いまどうなっていて何でなければならないかを名指しします。
-
-データを取るページに専用の段は要りません。プロジェクトの `resources/` ツリーにある
-パッケージを import して
-[`load`](/ja/reference/template-syntax/#load--リソースを読む) を宣言すれば、読み込みは
+データを取るページは `resources/` ツリーのパッケージを import して
+[`load`](/ja/reference/template-syntax/#load--リソースを読む) を宣言します。読み込みは
 ページ自身のソースに現れます。
 
 ```html
@@ -150,19 +148,31 @@ export component Page(id: string): html {
 }
 ```
 
-`users.Get` は `func(ctx context.Context, in GetInput) (User, error)` の形の関数で、
-MCP クライアントが Resource として読むのと同じ関数です。ページが `load` からしか
-読まないので、人がページで見られるものはすべて MCP からも読めます。ページツリーの
+`users.Get` は `func(ctx context.Context, in GetInput) (User, error)` の形の関数で、隣に
+`GetURI` 定数を持ちます。MCP クライアントが Resource として読むのと同じ関数です。ページが
+`load` からしか読まないので、人がページで見られるものはすべて MCP からも読めます。ページツリーの
 `external` が `context.Context` を受け取れないのも同じ理由です。受け取れると、どの
 Resource にも出ていないデータをテンプレートに読ませてしまいます。ページツリーの external
 は、書式を整える純粋な補助関数のためのものです。例外は `external live` で、context を
 受け取ったままです。値を送り続けるフィードは、`load` で置き換えられる一回きりの読み取り
 ではないからです。
 
-かつてはこの2つの間に3つ目の段があり、`page.go` が `func Load(id string) (User, error)`
-を宣言して生成ハンドラがそれを呼んでいました。無くなりましたが、失ったというより得た
-方が大きい。あの段の引数はロードの**結果**で、結果でキーが決まるページはキャッシュ
-できません——キーを計算するのにロードが要るからです。
+誰がサインインしているかも、ほかと同じデータです。それを表示するページは、
+`auth.User(ctx)` を読む Resource を load します。ログインを持つ探索型だけのプロジェクトには、
+`pw init` がちょうどその形を書きます。`resources/account/get.go` が `Viewer` を返し、
+ルートのページが `load viewer = account.Get()` を宣言します。
+
+テンプレートの隣の `page.go` は任意で、置くのはそうした補助関数とライブのソースだけです。
+かつてページには、レスポンスを自分で組み立てる `func Load(w http.ResponseWriter,
+r *http.Request)` という入口がありました。それは無くなり、まだ `Load` を宣言している
+`page.go` は、上の表と同じ行き先を告げて生成が止まります。
+
+```
+pages/users/id_/page.go declares Load, which pages no longer have: read data with a load of a resources/ function, change it with a tools/ operation named in server-action, and require sign-in with auth.protection.include
+```
+
+本当にレスポンスを自分で持たなければならないもの、たとえばファイルを流す、Webhook に答える、
+といったものは最初からページではありません。ルートとして登録してください。
 
 ### 入力
 
@@ -182,8 +192,8 @@ export component Page(id: string, page: int?): html {
 }
 ```
 
-このリストは `page.go` の有無にかかわらずコンポーネントのものです。ページの入力とは
-URL が運ぶものであって、それ以外に読む者はいません。
+このリストはコンポーネントのものです。ページの入力とは URL が運ぶものであって、
+それ以外に読む者はいません。
 
 URL はオブジェクトを運ばないので、入力はスカラーです（ひとつだけ例外があり、後述します）。
 末尾に疑問符を付けて宣言したクエリパラメータはポインタにバインドされ、それを補助関数が読みます。
@@ -261,32 +271,14 @@ func Get(ctx context.Context, in GetInput) (User, error) {
 ```
 
 リダイレクトはリソースの答えではありません。同じリソースを読む MCP クライアントには
-辿る先が無いからです。匿名の読み手をサインインへ送るページは、それをハンドラの段の
-`Load` か、ミドルウェアで決めます。リダイレクトのコンストラクタは書くのではなく
-レスポンス経路へ渡す値なので、`Load` はそれを `pw.WriteProblem` に渡します。
-
-```go
-if _, ok := auth.User(r.Context()); !ok {
-	pw.WriteProblem(w, r, pw.SeeOther("/auth/login"))
-	return
-}
-```
-
-名前はステータス名で、渡し方は `pw.NotFound` と同じです。リダイレクトには軸が2本ある
-ので4つあります。
-
-| | メソッドが GET になりうる | メソッドを保つ |
-| --- | --- | --- |
-| 一時的 | `pw.SeeOther` — 303 | `pw.TemporaryRedirect` — 307 |
-| 恒久的 | `pw.MovedPermanently` — 301 | `pw.PermanentRedirect` — 308 |
-
-ページからは `pw.SeeOther` を使います。元のリクエストが何であれ遷移先が GET で取得される
-ので、再読み込みが何も繰り返しません。メソッドの軸は、同じコードに POST が届きうる
-場所から効き始めます。
-
-こうして渡したリダイレクトは、直接書いたリダイレクトと同じ経路を通ります。スクリプトを
-走らせないと辿れない遷移先は拒否され、更新リクエストには 303 ではなく navigate 指示が
-返ります。
+辿る先が無いからです。そしてページにはそれを書く自分の Go が無いので、リダイレクトには
+ページ単位の置き場所がそもそもありません。ページがふつう欲しがるもの、つまり匿名の読み手を
+サインインへ送るリダイレクトは `auth.protection` から来ます。パスを `protection.include` に
+並べて `protection.unauthenticated = "redirect"` にすれば、ページやその load が動く前に
+ガードがリダイレクトします。匿名の呼び出しに答えてはいけない Resource は、それでも
+`pw.Unauthorized()` か `Authorize` の規則で自分でも拒みます。ガードが守るのは列挙したパス
+だけだからです。それ以外のリダイレクト、たとえば廃止したアドレスは、それを書く登録型の
+ルートです。[リダイレクト](/ja/guides/frontend/responses/#リダイレクト)を参照してください。
 
 ## レイアウト
 
@@ -328,7 +320,7 @@ pages/
 ├── routes_pw_gen.go     Register、Routes、Actions
 └── users/id_/
     ├── page.pw.html
-    ├── page.go          任意の Load
+    ├── page.go          任意の純粋な補助関数
     ├── page_pw_gen.go
     └── route_pw_gen.go
 ```
@@ -338,31 +330,6 @@ pages/
 を import するので、ルートがリーフを import すると循環になります。したがって合成は
 レジストリに置かれ、生成される import はすべてツリーの下向きになり、上向きの辺は
 どこにも存在しません。
-
-この制約はハンドラの段まで届きます。手書きの `Load` は自分より上の composer を呼べない
-ので、ハンドラ段のページは自分でチェーンを組みます。祖先のレイアウトごとに生成された
-`BindLayout` を外側から順に並べ、葉を `pwpage.Render` で包みます。下の段でレジストリが
-組み立てているものを、そのまま書き下したものです。
-
-```go
-func Load(w http.ResponseWriter, r *http.Request) {
-	route, err := DecodeRoute(r)
-	if err != nil {
-		pw.WriteProblem(w, r, err)
-		return
-	}
-	_ = route
-	wrappers := []pwpage.Wrapper{BindLayout(LayoutParams{})}
-	if err := pwpage.Render(w, r, wrappers, Page(PageParams{})); err != nil {
-		pw.WriteProblem(w, r, err)
-	}
-}
-```
-
-`BindLayout` はレイアウトを持つパッケージに生成されるので、木の深いところにあるページは
-祖先のものを名前で呼びます。ルートのぶんは `pages.BindLayout(...)`、以下同様です。
-
-レスポンスを自分で組み立てるための階層では、妥当なトレードオフです。
 
 すべてのページはクラシックなハンドラと同じレスポンス経路で描画されます。ドキュメント
 シェル、[非同期レンダリング](/ja/guides/cross-layer/async-rendering/)、クローラの扱い、圧縮、
@@ -404,8 +371,7 @@ RetireInput)` は MCP クライアントが `tools/call` で呼ぶのと同じ�
 
 ルートパッケージは、export したハンドラをもう公開しません。ルートパッケージにある
 `func(w http.ResponseWriter, r *http.Request)` の形の export された関数は生成エラーに
-なり、ツールとして宣言するよう伝えます。例外はページ自身の `Load` で、これはページの
-エントリポイントだからです。失敗、スコープ、古いハンドラを `tools/` へ移す方法は
+なり、ツールとして宣言するよう伝えます。失敗、スコープ、古いハンドラを `tools/` へ移す方法は
 [サーバーアクション](/ja/guides/interactivity/server-actions/)を参照してください。
 
 ## ルートテーブル
@@ -439,7 +405,8 @@ pw new page
 ```
 
 URL を尋ね、ディレクトリに変換し（`/users/{id}` → `users/id_/`）、何かを書く前に
-全セグメントを検証し、どの段にするかを尋ねます。ページは何も登録しないので、後から
+全セグメントを検証し、テンプレートの隣に純粋なローダー補助関数を持つ `page.go` を置くかを
+尋ねます。ページは何も登録しないので、後から
 配線する作業はありません。
 
 ツリーのルートが `pages` なのは `pw init` がそう書くからであって、その名前に意味が

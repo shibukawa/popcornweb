@@ -61,7 +61,7 @@ carry either or both.
 | --- | --- | --- |
 | Where a route comes from | a registration you wrote in Go | a directory holding `page.pw.html` |
 | Methods | any | `GET` for pages, `POST` for actions |
-| Response | whatever the handler writes | the rendered page, unless you take the handler rung |
+| Response | whatever the handler writes | the rendered page, always |
 | Inputs | path, query, headers, cookies, body, multipart | path and query |
 | Generated OpenAPI | yes | no, by design |
 | Fails when | a pattern is not a compile-time constant | a directory name is not a legal Go package name |
@@ -127,20 +127,17 @@ site with one page would answer 200 everywhere.
 
 ## What a page is
 
-One file is a page. What you put beside it decides how much Go runs between the
-request and the render.
+A page is a template, and nothing between the request and the render is yours
+to write. Each job a handler would have done has its own place:
 
-| Files | Rung | What you get |
-| --- | --- | --- |
-| `page.pw.html` | template only | the whole handler is generated; the template's `load` declarations read the data |
-| `+ page.go` with `func Load(w http.ResponseWriter, r *http.Request)` | handler | only the registration is generated; the response is yours |
+| The job | Where it goes |
+| --- | --- |
+| reading data | a `load` of a function in the project's `resources/` tree |
+| changing data | a `tools/` operation named by a form's `server-action` |
+| requiring sign-in | `auth.protection.include`, with `protection.unauthenticated` |
+| a rule about who may read or act | `Authorize` in the operation's `pw.ResourceOptions` or `pw.ToolOptions` |
 
-Two rungs, and the question is only whether `page.go` exists. A `Load` that is
-not the handler signature fails generation naming what it is and what it must
-be.
-
-A page that fetches does not need a rung of its own. It imports a package from
-the project's `resources/` tree and declares a
+A page that fetches imports a package from the `resources/` tree and declares a
 [`load`](/reference/template-syntax/#load--reading-a-resource), so the read sits
 in the page's own source:
 
@@ -157,19 +154,30 @@ export component Page(id: string): html {
 ```
 
 `users.Get` is a function of the shape `func(ctx context.Context, in GetInput)
-(User, error)`, the same function an MCP client reads as a Resource. Because a
-page reads only through `load`, everything a person can see on it is also
-readable over MCP. That is also why an `external` in a page tree may not take a
-`context.Context`: it would let a template read data that no Resource exposes.
-Externals in a page tree are for pure formatting helpers. The exception is
-`external live`, which keeps its context, because a feed that keeps pushing
-values is not a one-shot read that `load` could replace.
+(User, error)` with a `GetURI` constant beside it, the same function an MCP
+client reads as a Resource. Because a page reads only through `load`, everything
+a person can see on it is also readable over MCP. That is also why an `external`
+in a page tree may not take a `context.Context`: it would let a template read
+data that no Resource exposes. Externals in a page tree are for pure formatting
+helpers. The exception is `external live`, which keeps its context, because a
+feed that keeps pushing values is not a one-shot read that `load` could replace.
 
-There used to be a third rung between these two, where `page.go` declared
-`func Load(id string) (User, error)` and the generated handler called it. It is
-gone, and losing it is a gain: its parameters were the *result* of the load, and
-a page keyed on its result cannot be cached, because computing the key would
-need the load.
+Who is signed in is data like any other, so a page that shows it loads a
+resource that reads `auth.User(ctx)`. `pw init` scaffolds exactly that for a
+discovered-only project with a login: `resources/account/get.go` returns a
+`Viewer`, and the root page declares `load viewer = account.Get()`.
+
+`page.go` beside a template is optional and holds those helpers and live
+sources, nothing else. Pages used to have a `func Load(w http.ResponseWriter,
+r *http.Request)` entry point that owned the response. It is gone, and a
+`page.go` that still declares `Load` fails generation, naming where each of its jobs went:
+
+```
+pages/users/id_/page.go declares Load, which pages no longer have: read data with a load of a resources/ function, change it with a tools/ operation named in server-action, and require sign-in with auth.protection.include
+```
+
+A page that genuinely has to own its response, such as one that streams a file
+or answers a webhook, was never a page. Register it as a route.
 
 ### Inputs
 
@@ -190,8 +198,8 @@ export component Page(id: string, page: int?): html {
 }
 ```
 
-That list is the component's, whether or not `page.go` exists — a page's inputs
-are what the URL carries, and nothing else reads them.
+That list is the component's — a page's inputs are what the URL carries, and
+nothing else reads them.
 
 A URL carries no objects, so inputs are scalars — with one exception below. That
 leaves one thing a plain scalar cannot express: an absent `?page` and an
@@ -272,33 +280,15 @@ func Get(ctx context.Context, in GetInput) (User, error) {
 ```
 
 A redirect is not a resource's answer, because an MCP client reading the same
-resource has nowhere to follow it. A page that sends an anonymous reader to sign
-in decides that on the handler rung, in its `Load`, or in middleware. The
-redirect constructors are values handed to the response path rather than
-written, so `Load` passes one to `pw.WriteProblem`:
-
-```go
-if _, ok := auth.User(r.Context()); !ok {
-	pw.WriteProblem(w, r, pw.SeeOther("/auth/login"))
-	return
-}
-```
-
-They are named for their status and handed over the same way `pw.NotFound` is.
-A redirect has two axes, so there are four:
-
-| | method may become GET | method preserved |
-| --- | --- | --- |
-| temporary | `pw.SeeOther` — 303 | `pw.TemporaryRedirect` — 307 |
-| permanent | `pw.MovedPermanently` — 301 | `pw.PermanentRedirect` — 308 |
-
-`pw.SeeOther` is the one a page reaches for: the target is fetched with GET
-whatever the request was, so a reload repeats nothing. The method axis starts
-mattering wherever a POST can reach the same code.
-
-A redirect handed over this way takes the same path as one written directly:
-the target is refused if a browser could only follow it by running script, and
-an update request gets a navigate directive instead of a 303.
+resource has nowhere to follow it. And a page has no Go of its own to write one,
+so a redirect has no page-level place at all. The one a page usually wants,
+sending an anonymous reader to sign in, comes from `auth.protection`: list the
+path in `protection.include` and set `protection.unauthenticated = "redirect"`,
+and the guard redirects before the page or its loads run. A resource that must
+not answer anonymous callers still refuses them itself, with
+`pw.Unauthorized()` or an `Authorize` rule, because the guard covers only the
+paths it lists. Any other redirect, such as a retired address, is a registered
+route that writes it; see [Redirects](/guides/frontend/responses/#redirects).
 
 ## Layouts
 
@@ -343,7 +333,7 @@ pages/
 ├── routes_pw_gen.go     Register, Routes, and Actions
 └── users/id_/
     ├── page.pw.html
-    ├── page.go          optional Load
+    ├── page.go          optional pure helpers
     ├── page_pw_gen.go
     └── route_pw_gen.go
 ```
@@ -353,34 +343,6 @@ composer beside each page, and it does not work: a leaf imports the root for its
 ancestor layouts, so the root importing the leaf is a cycle. Composition
 therefore lives in the registry, every generated import points down the tree, and
 no upward edge exists.
-
-That constraint reaches the handler rung. A handwritten `Load` cannot call a
-composer above itself, so a handler-rung page composes its own chain: the
-`BindLayout` generated for each ancestor layout, outermost first, and
-`pwpage.Render` around the leaf. It is the same chain the registry assembles for
-the rungs below, written out.
-
-```go
-func Load(w http.ResponseWriter, r *http.Request) {
-	route, err := DecodeRoute(r)
-	if err != nil {
-		pw.WriteProblem(w, r, err)
-		return
-	}
-	_ = route
-	wrappers := []pwpage.Wrapper{BindLayout(LayoutParams{})}
-	if err := pwpage.Render(w, r, wrappers, Page(PageParams{})); err != nil {
-		pw.WriteProblem(w, r, err)
-	}
-}
-```
-
-`BindLayout` is generated into the package that holds the layout, so a page
-deeper in the tree names its ancestors' — `pages.BindLayout(...)` for the root's,
-then each one below it.
-
-For a rung whose reason to exist is owning the response, that is the right side
-of the trade.
 
 Every page renders through the same response path a classic handler uses, so the
 document shell, [async rendering](/guides/cross-layer/async-rendering/), crawler handling,
@@ -425,8 +387,7 @@ tool's `Scope`.
 
 A route package no longer publishes its exported handlers. An exported function
 shaped like `func(w http.ResponseWriter, r *http.Request)` in a route package is
-a generation error that tells you to declare it as a tool instead. The page's
-own `Load` is the exception, because it is the page's entry point. See
+a generation error that tells you to declare it as a tool instead. See
 [Server actions](/guides/interactivity/server-actions/) for failures, scopes,
 and moving an old handler into `tools/`.
 
@@ -461,7 +422,8 @@ one into an existing project.
 
 Adding a route to a tree you already have is `pw new page`. It asks for the URL,
 converts it to directories (`/users/{id}` → `users/id_/`), validates every
-segment before writing anything, and asks which rung you want. Then it stops.
+segment before writing anything, and asks whether the page gets a `page.go`
+with a pure loader helper beside the template. Then it stops.
 There is nothing to wire up, because nothing registers a page.
 
 One name in all of this is arbitrary. The tree root is `pages` because that is

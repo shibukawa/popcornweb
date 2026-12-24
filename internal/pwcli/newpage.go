@@ -21,9 +21,6 @@ const (
 	// It is a shape rather than a level: the handler is still generated whole,
 	// and what the page gains is Go of its own to load with.
 	pageRungLoader = "loader"
-	// pageRungHandler adds a Load that takes the writer and the request, so the
-	// response is the application's from that point on.
-	pageRungHandler = "handler"
 )
 
 // pageDestinations lists the page tree roots a route may be added to.
@@ -247,35 +244,11 @@ func pageLogicSource(pkg, rung string, segments []pageSegment) string {
 // before the first byte, so returning an error carrying HTTP intent still
 // selects the status while the rest of the page streams.
 //
-// Declare a leading context.Context to receive the request's, which is where
-// the database handle and the signed-in reader live.
+// It takes no context, and a page tree refuses one that does: data a page
+// shows is read with a load of a resources/ function, so an agent reading the
+// same resource sees what a person sees.
 func LoadGreeting(` + strings.Join(parameters, ", ") + `) (string, error) {
 	return ` + value + `, nil
-}
-`
-	case pageRungHandler:
-		return "package " + pkg + `
-
-import (
-	"net/http"
-
-	"github.com/shibukawa/popcornweb/pw"
-)
-
-// Load owns the whole response. Only the registration is generated for this
-// rung, so composing the page inside its layouts is this function's job. Render
-// is the composer generated beside this file; it takes the route's own inputs
-// and the page's parameters, and puts the layout chain and the document shell
-// around the result.
-func Load(w http.ResponseWriter, r *http.Request) {
-	route, err := DecodeRoute(r)
-	if err != nil {
-		pw.WriteProblem(w, r, err)
-		return
-	}
-	if err := Render(w, r, route, PageParams{}); err != nil {
-		pw.WriteProblem(w, r, err)
-	}
 }
 `
 	default:

@@ -656,6 +656,10 @@ customer := Customer{
 レコードは確定済みのメンバと pending なメンバを同時に持てます。上の例の `fallback` が
 `customer.name` を描けて、境界の向こうの注文だけが待ちに残るのはそのためです。
 
+ハンドルは誰かが始めなければならないので、`async` パラメータはハンドラが描画するテンプレートの
+ためのものです。[ページツリー](/ja/guides/cross-layer/discovered-routing/)のページには、それを
+始める自分の Go がありません。
+
 オプショナルな型の未設定ハンドルは、即座に「不在」として確定します。必須の型の未設定
 ハンドルは呼び出し側のバグで、`pw.UnsetPendingError` として表面化します。
 [非同期レンダリング](/ja/guides/cross-layer/async-rendering/)を参照してください。

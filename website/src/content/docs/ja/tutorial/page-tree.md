@@ -10,11 +10,11 @@ sidebar:
 ページ遷移時に一部だけを更新する、レスポンス開始後に遅い部分を描画する、ページを
 開いている間も更新を続ける、という機能です。
 
-探索型のページツリーにディレクトリを作ってルートを追加し、同じページに 3 つの
-レンダリング方式を順に適用します。通常のリクエストとレスポンスだけで足りる
+探索型のページツリーにディレクトリを作ってルートを追加し、そこにレンダリング方式を
+順に適用します。1 か所だけホームのページに寄り道します。理由は 5 節で説明します。通常のリクエストとレスポンスだけで足りる
 アプリケーションなら、これまで使ってきた登録型ルーターのままでも構いません。
 
-25分ほど。コードを多く触るのは最初の節だけです。
+30分ほど。コードを多く触るのは 3 節だけです。
 
 :::note[ここから始めます]
 第4章の状態から。`author` 列を持つメモのテーブル、`ListMemos` と `CreateMemo` を持つ
@@ -62,8 +62,137 @@ Go のコードも 1 行もありません。`pw generate` が `pages/` を歩�
 
 ## 3. データベースが要るページ
 
-About ページには調べるものがありません。メモの一覧にはあります。そこがページが 1 ファイルで
-なくなる地点です。
+About ページには調べるものがありません。メモの一覧にはあります。それでもページツリーでは、
+ページにハンドラは付きません。ページに出すものは Resource から来て、ページが変えるものは
+Tool を通り、誰が見てよいかは設定が決めます。ページそのものはテンプレートだけです。
+
+### 読み取り: Resource
+
+`resources/memos/list.go` を作ります。`resources/` ツリーのファイルは、ファイル名と同じ名前の
+関数を 1 つだけ export します。それが読み取りです。
+
+```go
+// resources/memos/list.go
+package memos
+
+import (
+	"context"
+
+	"memoapp/queries"
+
+	"github.com/shibukawa/popcornweb/plugin/auth"
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// ListInput は何も取らない。一覧は常に呼び出した本人のもの。
+type ListInput struct{}
+
+// MemoList はサインインしたアカウントのメモ。新しい順。
+type MemoList struct {
+	Memos []Memo `json:"memos"`
+}
+
+// Memo はメモ 1 件。
+type Memo struct {
+	ID   int    `json:"id"`
+	Body string `json:"body"`
+}
+
+// ListURI はこの Resource のアドレス。ページの URL ではない。
+const ListURI = "memos"
+
+// List はサインインしたアカウントのメモを新しい順に返す。
+func List(ctx context.Context, in ListInput) (MemoList, error) {
+	// これが動く前に、フレームワークがセッションを解決している。
+	user, ok := auth.User(ctx)
+	if !ok {
+		return MemoList{}, pw.Unauthorized()
+	}
+	list := MemoList{Memos: []Memo{}}
+	for row, err := range queries.ListMemos(ctx, user.AccountID) {
+		if err != nil {
+			return MemoList{}, err
+		}
+		list.Memos = append(list.Memos, Memo{ID: row.Id, Body: row.Body})
+	}
+	return list, nil
+}
+```
+
+第4章で `home` に書いたループを、`func(ctx, In) (Out, error)` という形の後ろへ移したものです。
+`In` も `Out` もこのファイルで宣言した構造体です。生成がソースからコーデックとスキーマを書くからです。
+doc コメントも飾りではありません。この関数は MCP クライアントが Resource `memos.list` として
+読む関数でもあり、MCP でつながったモデルはこのコメントを Resource の説明として読みます。
+
+`!ok` の分岐は、第4章で「それでも書いておく」と言った 3 行と同じです。ここではもっと効きます。
+ページのルートはこの関数への入口の 1 つにすぎず、これから設定するガードは列挙したパスしか
+守りません。`pw.Unauthorized()` を返しておけば、どこから来ても Resource は閉じたままです。
+
+### 変更: Tool
+
+アーカイブには専用のフォームを付けます。ページツリーのフォームは URL ではなく Tool を指名します。
+`tools/memos/add.go` を作ります。
+
+```go
+// tools/memos/add.go
+package memos
+
+import (
+	"context"
+
+	"memoapp/queries"
+
+	"github.com/shibukawa/popcornweb/plugin/auth"
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// AddInput は保存するメモ。
+type AddInput struct {
+	// Body はメモの本文。必須で、200 文字まで。
+	Body string `input:"body" check:"required,maxlen=200"`
+}
+
+// Added は保存したメモ。
+type Added struct {
+	Body string `json:"body"`
+}
+
+// AddOptions: メモの追加は何も失わず、アプリの外に触れない。
+var AddOptions = pw.ToolOptions{Title: "Add a memo", Effect: pw.EffectAdditive, ClosedWorld: true}
+
+// Add はメモを 1 件、サインインしたアカウントのものとして保存する。
+func Add(ctx context.Context, in AddInput) (pw.ToolResult[Added], error) {
+	user, ok := auth.User(ctx)
+	if !ok {
+		return pw.ToolResult[Added]{}, pw.Unauthorized()
+	}
+	if _, err := queries.CreateMemo(ctx, user.AccountID, in.Body); err != nil {
+		return pw.ToolResult[Added]{}, err
+	}
+	return pw.ToolResult[Added]{Structured: Added{Body: in.Body}, Text: "Added a memo."}, nil
+}
+```
+
+`check` タグは第2章で `createMemoInput` に付けた規則と同じです。`payload` ではなく `input` と
+書くのは、Tool がフォームのフィールドも MCP クライアントの引数も同じように読むからです。
+2 つの `memos` パッケージは、名前が同じだけの別パッケージです。両方を import するものはありません。
+
+ホームの登録型 `POST /memos` はそのまま残します。メモを書く道が 2 つあっても構いません。
+別々のページだからです。エージェントからも呼べるのは Tool のほうです。
+
+### 2つのツリーを生成に知らせる
+
+どちらのツリーも、`popcornweb.toml` に名前が載るまで読まれません。`[generate]` に 2 行足します。
+
+```toml
+# popcornweb.toml — [generate] の中、pages の隣
+resources = ["resources"]
+tools = ["tools"]
+```
+
+用途に書けるのは存在するディレクトリだけです。だから 2 つのファイルを作ったあとに書きます。
+
+### ページ
 
 `pages/archive/page.pw.html` を作ります。
 
@@ -71,86 +200,70 @@ About ページには調べるものがありません。メモの一覧には�
 // pages/archive/page.pw.html
 package archive
 
-type Memo {
-  id: int
-  body: string
-}
+import "memoapp/resources/memos"
 
-export component Page(memos: Memo[]): html {
+load list = memos.List()
+
+export component Page(): html {
   <h1 class="text-3xl font-bold">Archive</h1>
+  <form server-action="memos.add" class="mt-6 space-y-2">
+    <textarea name="body" rows="3" required maxlength="200"
+      class="w-full rounded-lg border border-slate-300 p-3"></textarea>
+    <button type="submit"
+      class="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white">Add</button>
+  </form>
   <ul class="mt-8 space-y-2">
-  {for memo in memos}
-    <li class="rounded-lg border border-slate-200 p-3">{memo.body}</li>
+  {for memo in list.Memos}
+    <li class="rounded-lg border border-slate-200 p-3">{memo.Body}</li>
   {/for}
   </ul>
 }
 ```
 
-`type Memo` を `handlers` から import せずここで宣言し直しているのは、テンプレートの
-パッケージがそれぞれ自分の型をコンパイルするからで、これは第2章で書いた形と同じです。
+`load list = memos.List()` は、ページが 1 バイトも書く前に Resource を呼びます。以後 `list` は
+`MemoList` です。フィールドは Go の名前で読むので `memo.body` ではなく `memo.Body` です。型は
+テンプレートが宣言したものではなく、Resource 自身の Go の構造体だからです。このファイルに
+`type Memo` が無いのも同じ理由です。
 
-次に、その隣の Go です。ページには、サインインしたアカウントとデータベースのプールが要ります。
-どちらもリクエストのコンテキストにあります。
+`server-action="memos.add"` は Tool をオペレーション ID で指名します。ID はパス
+`tools/memos/add.go` から決まります。生成はフォームを `AddInput` と突き合わせます。Tool が
+取らないフィールドや `body` の欠落は、最初の送信ではなく `pw generate` の時点で、フォームの位置で
+失敗します。フォームは `/archive` 自身へ POST し、そのルートが `Add` を動かし、`/archive` へ
+`303` を返します。戻った先で一覧がもう一度読み込まれます。
 
-```go
-// pages/archive/page.go
-package archive
+### 知らない人を入れない
 
-import (
-	"net/http"
+Resource は匿名の呼び出しを拒みますが、拒否は `401` のページであってログインではありません。
+匿名の読者をサインインへ送るのはガードの仕事で、第4章ですでに設定してあります。
+`config.dev.toml` に新しいパスを足します。
 
-	"memoapp/queries"
-
-	"github.com/shibukawa/popcornweb/pw"
-	"github.com/shibukawa/popcornweb/plugin/auth"
-)
-
-// Load はこのページの入口。Page という名前にするとコンパイルが通りません。
-// テンプレートコンパイラが Page 関数をこのパッケージにすでに出力しています。
-func Load(w http.ResponseWriter, r *http.Request) {
-	user, ok := auth.User(r.Context())
-	if !ok {
-		http.Redirect(w, r, "/auth/login", http.StatusSeeOther)
-		return
-	}
-	var list []Memo
-	for row, err := range queries.ListMemos(r.Context(), user.AccountID) {
-		if err != nil {
-			pw.WriteProblem(w, r, err)
-			return
-		}
-		list = append(list, Memo{Id: row.Id, Body: row.Body})
-	}
-	pw.WriteHTML(w, r, Page(PageParams{Memos: list}))
-}
+```toml
+# config.dev.toml — [auth] の中
+protection.include = ["/", "/memos", "/archive"]
+protection.unauthenticated = "redirect"
 ```
 
-サインインした状態で `/archive` を開くと一覧が出ます。ルートは 2 つになりました。片方は
-1 ファイル、もう片方はファイルとハンドラ。どちらも自分では登録していません。
+ページもその `POST` も `/archive` なので、両方がこれで守られます。
 
-### この `Load` がリクエストを取る理由
+サインインした状態で `/archive` を開くと一覧が出ます。アーカイブのフォームからメモを足すと、
+いちばん上に現れます。サインアウトしてもう一度開くと、IdP のログイン画面に着きます。ルートは
+2 つになり、どちらにも自分の Go はありません。
 
-データを取るページの多くは `Load` を書きません。プロジェクトの `resources/` ツリーの
-関数を呼ぶ `load` を宣言します。MCP クライアントが Resource として読むのと同じ関数なので、
-ハンドラは生成されたままで、ページに出るものをエージェントも読めます。
+### ページが自分の Go を持たない理由
 
-```html
-import "memoapp/resources/memos"
+このツリーのページは、テンプレートと、せいぜいその隣の純粋な Go のヘルパーです。ハンドラの
+つもりで `func Load` を宣言した `page.go` を書くと、生成は止まり、その仕事それぞれの行き先を
+告げます。
 
-load memos = memos.List()
-
-export component Page(): html {
-…
-}
+```
+pages/archive/page.go declares Load, which pages no longer have: read data with a load of a resources/ function, change it with a tools/ operation named in server-action, and require sign-in with auth.protection.include
 ```
 
-この章のページは代わりに `func Load(w, r)` を書きます。ルート登録だけが生成され、
-レスポンスはハンドラ側で組み立てます。リクエスト全体が要るページのための段です。
-ページに出るものを Resource で言えるなら `load` を選んでください。
-[探索型ルーティング](/ja/guides/cross-layer/discovered-routing/)を参照してください。
-
-段は2つで、シグネチャが選びます。`func(w, r)` でない `Load` は、いま持っている形と
-そうあるべき形を挙げて生成が止まります。
+こう分けるのは、人にできることをエージェントにもできるようにするためです。アーカイブが見せる
+ものはすべて `memos.list` で、アーカイブが起こす変更はすべて `memos.add` です。だから MCP で
+つながったクライアントも同じコードを通して同じメモを読み書きし、そのコードの規則は両方に
+かかります。同じ理由で、ページツリーの `external` は `context.Context` を取れません。取れば、
+どの Resource も公開していない読み取りになってしまいます。唯一の例外が 6 節のライブのソースです。
 
 ### 下にあるものすべてに1つのレイアウト
 
@@ -174,14 +287,19 @@ doctype と `<head>` は `templates/document.pw.html` が持ったままで、�
 
 ## 4. 部分更新: レイアウトはもうそこにあった
 
-ホームからアーカイブへのリンクと、戻るリンクを足します。
+ツリーの 2 つのページを互いにリンクします。
 
 ```html
-// handlers/home.pw.html — Home コンポーネントの中、フォームの上
+// pages/about/page.pw.html — Page の中、段落の下
 <a href="/archive" class="text-indigo-600 underline">Archive</a>
 ```
 
-クリックするとブラウザは `/archive` を取りに行き、すでに持っていた document shell と
+```html
+// pages/archive/page.pw.html — Page の中、h1 の下
+<a href="/about" class="text-indigo-600 underline">About</a>
+```
+
+Archive をクリックするとブラウザは `/archive` を取りに行き、すでに持っていた document shell と
 レイアウトを捨て、全部を描き直します。2つのページはその外枠を共有していて、どちらも
 変わっていないのに、です。
 
@@ -223,9 +341,12 @@ doctype、`<head>`、レイアウト、ページ。何も削られていませ�
 クライアントは劣化したクライアントではなく、ブラウザがそう言うまでどの応答もたどる
 経路がそれです。
 
-`Load` は変えていません。テンプレートも変えていません。描画されたチェインのレイアウトと
+Resource は変えていません。テンプレートも変えていません。描画されたチェインのレイアウトと
 ページはどれも最初から境界なので、再利用のために書いたレイアウトのチェインが、そのまま
 部分更新の欲しい形になっていた、というだけです。
+
+アーカイブのフォームも同じものをただで手に入れます。ネットワークパネルを開いたままメモを
+足してみてください。送信は相変わらず `303` を返し、戻った先のページは文書ではなく更新として届きます。
 
 鍵は飾りではありません。境界は自分が描画したバイトのダイジェストで識別され、エントロピーの
 低い内容の鍵なしダイジェストは推測で確認できてしまいます。だから起動時に、鍵のない
@@ -237,14 +358,21 @@ doctype、`<head>`、レイアウト、ページ。何も削られていませ�
 
 ## 5. 非同期: データが届く前に描画する
 
-アーカイブのページは、1バイトも送る前に `ListMemos` を待ちます。メモが100件なら誰も
-気づきません。1年分のレポートなら、読者は空のタブを眺めることになります。
+アーカイブのページは、1 バイトも送る前に `memos.list` を待ちます。これは偶然ではなく約束です。
+load はすべて最初のバイトより前に終わるので、失敗した load がまだステータスを選べ、読み取りが
+1 つ欠けたままページが描画されることはありません。メモが 100 件なら誰も気づきません。1 年分の
+レポートなら、読者は空のタブを眺めることになります。
 
-非同期描画はその結合を切ります。引数に `async` を付け、`await` ブロックの中で読みます。
+非同期描画はその結合を切ります。ただし、描画を先へ進めながら遅い処理を始める誰かが要り、
+ページツリーにはそれがいません。ページは自分の Go を持たず、そこでの async external は
+データベースへ届くコンテキストを取れないからです。そこでこの節はホームのページに戻ります。
+そのハンドラは、もう自分のものになっている Go です。
+
+引数に `async` を付け、`await` ブロックの中で読みます。
 
 ```html
-// pages/archive/page.pw.html
-package archive
+// handlers/home.pw.html
+package handlers
 
 type Memo {
   id: int
@@ -252,8 +380,16 @@ type Memo {
 }
 
 // changed: memos は完成した値ではなく、保留中の値になった。
-export component Page(memos: async Memo[]): html {
-  <h1 class="text-3xl font-bold">Archive</h1>
+export component Home(displayName: string, memos: async Memo[]): html {
+  <h1 class="text-3xl font-bold">{displayName}'s memos</h1>
+  <a href="/archive" class="text-indigo-600 underline">Archive</a>
+  <form method="post" action="/auth/logout"><button type="submit">Sign out</button></form>
+  <form method="post" action="/memos" class="mt-6 space-y-2">
+    <textarea name="body" rows="3" required maxlength="200"
+      class="w-full rounded-lg border border-slate-300 p-3"></textarea>
+    <button type="submit"
+      class="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white">Add</button>
+  </form>
   {await list = memos}
     <ul class="mt-8 space-y-2">
     {for memo in list}
@@ -266,11 +402,14 @@ export component Page(memos: async Memo[]): html {
 }
 ```
 
-`Load` はスライスの代わりにハンドルを渡します。
+アーカイブへのリンクも新しく足しました。ホームが行き止まりにならないようにするためです。
+
+`home` はスライスの代わりにハンドルを渡します。
 
 ```go
-// pages/archive/page.go — Load の末尾。ループと WriteHTML を置き換える
-	pw.WriteHTML(w, r, Page(PageParams{
+// handlers/home_handler.go — home の末尾。ループと WriteHTML を置き換える
+	pw.WriteHTML(w, r, Home(HomeParams{
+		DisplayName: user.DisplayName,
 		// new: ここで自分の goroutine の中で処理が始まり、描画はそれを待たずに進む。
 		Memos: pw.Go(r.Context(), func(ctx context.Context) ([]Memo, error) {
 			var list []Memo
@@ -295,12 +434,12 @@ import に `"context"` を足し、`WriteHTML` の前にあったループは消
 `fallback` は必須で、そこがこの設計の正直なところです。値が存在する前に境界は何かを
 描画しなければならず、フレームワークがそれを勝手に決めることはしません。
 
-`/archive` をリロードしても、その fallback はまず見えません。SQLite から4行取るのは
+`/` をリロードしても、その fallback はまず見えません。SQLite から4行取るのは
 ブラウザが描くより速いからです。遅い場合を一瞬だけ本物にしてみてください。`pw.Go` の
 クロージャの先頭に `time.Sleep(2 * time.Second)` を置き、`"time"` を import して
 リロードします。
 
-見出しはすぐ出ます。その下に **Loading memos…**。2秒後、リストがそれを置き換えます。
+見出しはすぐ出ます。その下に **メモを読み込んでいます…**。2秒後、リストがそれを置き換えます。
 ネットワークパネルに2本目のリクエストは出ません。1本目がまだ開いたままだからです。
 1つの応答が分割して届き、最初の一片が役に立った、ということです。
 
@@ -403,7 +542,7 @@ func MemoCount(ctx context.Context) iter.Seq2[int, error] {
 ステートメントです。
 
 `/archive` を2つのタブで開き、片方でメモを足して、もう片方の数字が5秒以内に動くのを
-見てください。`Load` もレイアウトも、これが起きていることを知りません。ライブのソースは
+見てください。Resource もレイアウトも、これが起きていることを知りません。ライブのソースは
 生成されたコードが購読のコンテキストとともに呼ぶので、組み立てるハンドルも `Params` に
 通すものもありません。
 

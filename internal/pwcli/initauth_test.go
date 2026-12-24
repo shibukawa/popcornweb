@@ -887,26 +887,28 @@ func TestAServerBackendWithoutALoginBringsItsImport(t *testing.T) {
 func TestADiscoveredOnlyLoginIsReachableFromItsStarterPage(t *testing.T) {
 	files := scaffoldFiles(initOptions{Name: "demo", Router: routerDiscovered, Auth: authOIDC})
 	page := files["pages/page.pw.html"]
-	for _, want := range []string{"Account", "{if signedIn}", `href="{loginPath}"`, `action="{logoutPath}"`} {
+	for _, want := range []string{"Account", `import "demo/resources/account"`, "load viewer = account.Get()",
+		"{if viewer.SignedIn}", "/auth/login", "/auth/logout"} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page tree root does not carry %q:\n%s", want, page)
 		}
 	}
-	// The session is on the request context, which the rungs below the handler
-	// one cannot see, so the root takes that rung and composes its own chain.
-	load, ok := files["pages/page.go"]
-	if !ok {
-		t.Fatal("the page tree root has no page.go, so nothing reads the session")
+	// The session is read by a resource the page loads, not by a page Load,
+	// which a page tree refuses.
+	if _, ok := files["pages/page.go"]; ok {
+		t.Error("the page tree root has a page.go, which generation refuses")
 	}
-	for _, want := range []string{
-		"func Load(w http.ResponseWriter, r *http.Request)",
-		"auth.User(r.Context())",
-		"BindLayout(LayoutParams{})",
-		"pwpage.Render(w, r, wrappers, Page(params))",
-	} {
-		if !strings.Contains(load, want) {
-			t.Errorf("pages/page.go is missing %q:\n%s", want, load)
+	resource, ok := files["resources/account/get.go"]
+	if !ok {
+		t.Fatal("no resource reads the session for the starter page")
+	}
+	for _, want := range []string{"func Get(ctx context.Context, in GetInput) (Viewer, error)", "auth.User(ctx)", `const GetURI = "account"`} {
+		if !strings.Contains(resource, want) {
+			t.Errorf("resources/account/get.go is missing %q:\n%s", want, resource)
 		}
+	}
+	if !strings.Contains(files["popcornweb.toml"], `resources = ["resources"]`) {
+		t.Errorf("the resources tree is not listed:\n%s", files["popcornweb.toml"])
 	}
 }
 
