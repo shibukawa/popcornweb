@@ -14,4 +14,4 @@ module github.com/shibukawa/popcornweb/tools/vscode/wasm
 
 go 1.27.0
 
-require github.com/shibukawa/tinybind-go v0.5.37
+require github.com/shibukawa/tinybind-go v0.6.4

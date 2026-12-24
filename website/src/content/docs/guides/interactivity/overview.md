@@ -137,13 +137,12 @@ Five things, all of which the pages that follow lean on:
   element that triggers it, so a rename fails generation instead of a click
   doing nothing. See
   [Component scripts](/guides/interactivity/component-scripts/#handlers-the-markup-can-name).
-- **A checked address for a mutation**, inside a page tree: `server-action`
-  resolves the name of a Go handler to a generated endpoint, so a renamed
-  function fails generation instead of a click failing in production. On a form
-  it also submits without any runtime at all. A script wanting an answer rather
-  than a response declares an ordinary Go function instead and calls it as
-  `await actions.getUser({ id })`, typed at both ends, which removes the
-  hand-written `fetch` and the decoding around it. See
+- **A checked target for a mutation**, inside a page tree:
+  `<form server-action="users.retire">` names a tool from the project's
+  `tools/` tree, and generation checks the form's fields against the tool's
+  input, so a renamed tool or a missing required field fails generation instead
+  of a submit failing in production. The form posts natively with no runtime at
+  all, and runs the same function an MCP client calls. See
   [Server actions](/guides/interactivity/server-actions/).
 
 Everything else on this ladder is standard web platform work. The framework

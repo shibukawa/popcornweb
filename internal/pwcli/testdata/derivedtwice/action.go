@@ -1,7 +1,6 @@
 package id_
 
 import (
-	"context"
 	"net/http"
 
 	"github.com/shibukawa/popcornweb/pw"
@@ -52,26 +51,3 @@ func Rename(w http.ResponseWriter, r *http.Request) {
 // back to the page. That is the post-redirect-get default, and a handler that
 // wrote a status, a header, or a body would keep exactly that response instead.
 func Retire(w http.ResponseWriter, r *http.Request) {}
-
-// Profile is the typed shape of the same surface: an ordinary Go function of
-// its own signature, admitted by the declaration above it rather than by
-// looking like a handler.
-//
-// It is unexported, which the raw shape could not be — a declaration is what
-// publishes it, so the export rule stops meaning anything here. A script calls
-// it as actions.profile, its argument arrives from the call's payload by name,
-// and its value comes back encoded rather than as markup.
-//
-// The leading context is the request's, which is what a function reading the
-// database handle or the signed-in reader needs. Both live there.
-var _ = pw.ServerAction(profile)
-
-type Profile struct {
-	Id   string `json:"id"`
-	Name string `json:"name"`
-}
-
-func profile(ctx context.Context, id string) (Profile, error) {
-	_ = ctx
-	return Profile{Id: id, Name: "user " + id}, nil
-}

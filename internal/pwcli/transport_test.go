@@ -115,7 +115,9 @@ func TestTheSecondBuildGetsItsOwnBindersAndWriters(t *testing.T) {
 // the header prefix this project registers. This holds that: a package whose
 // generated binder is committed derives its authored handler and nothing else.
 func TestGeneratedSourceIsNotDerivedASecondTime(t *testing.T) {
-	byKind, err := deriveInto(t, filepath.Join("..", "pagesfixture", "pages", "users", "id_"))
+	// A handler package and its previous output, kept as testdata now that a
+	// page's route package holds no handlers.
+	byKind, err := deriveInto(t, filepath.Join("testdata", "derivedtwice"))
 	if err != nil {
 		t.Fatalf("a package holding its previous output failed to derive: %v", err)
 	}

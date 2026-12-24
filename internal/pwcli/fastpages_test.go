@@ -213,37 +213,3 @@ func emittedNames(files map[string]string) []string {
 	}
 	return names
 }
-
-// The handler-shape recognizer is what keeps a transport from reading the
-// other's handler as a malformed page, and this is the case that proves it: the
-// committed fixture declares a net/http action, and the fasthttp emitter
-// refuses it by name rather than emitting something that would not compile.
-func TestTheFastEmitterRefusesTheOtherTransportsActionHandler(t *testing.T) {
-	emitter, err := pwgen.FastPageEmitter()
-	if err != nil {
-		t.Fatal(err)
-	}
-	root, _ := fixtureConfig(t)
-	module, moduleDir, err := moduleImportPath(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	treeRoot := filepath.Join(root, "pages")
-	importBase, err := treeImportPath(module, moduleDir, treeRoot)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = routetree.Generate(routetree.GenerateOptions{
-		Config:          pwgen.PageConfig(treeRoot, importBase),
-		Emitter:         emitter,
-		ComponentSuffix: pwgen.PageComponentSuffix,
-		DecoderOutput:   pwgen.PageDecoderOutput,
-		RegistryOutput:  pwgen.PageRegistryOutput,
-	})
-	if err == nil {
-		t.Fatal("a net/http action handler was accepted by the fasthttp emitter")
-	}
-	if !strings.Contains(err.Error(), "Rename") {
-		t.Errorf("the refusal did not name the action: %v", err)
-	}
-}

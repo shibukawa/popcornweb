@@ -59,6 +59,10 @@ func planPageTreeFiles(root string, config projectConfig, messages messagePlan) 
 	if err != nil {
 		return nil, nil, err
 	}
+	tools, err := collectPageTools(root, config.Generate)
+	if err != nil {
+		return nil, nil, err
+	}
 	planned := map[string][]generator.Artifact{}
 	actions := map[string][]routetree.Action{}
 	for _, relative := range config.Generate.Pages {
@@ -67,7 +71,7 @@ func planPageTreeFiles(root string, config projectConfig, messages messagePlan) 
 		if err != nil {
 			return nil, nil, err
 		}
-		result, err := generatePageTree(treeRoot, importBase, emitter, messages)
+		result, err := generatePageTree(treeRoot, importBase, emitter, messages, tools)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", relative, err)
 		}
@@ -148,7 +152,7 @@ func typedActionsIn(all []routetree.Action, treeRoot, directory string) []routet
 // module default today, which is why one document has held one spelling, and
 // passing it is what keeps that true if this framework ever brands the prefix
 // rather than leaving a page tree quietly on the default.
-func generatePageTree(treeRoot, importBase string, emitter *routetree.Emitter, messages messagePlan) (routetree.Result, error) {
+func generatePageTree(treeRoot, importBase string, emitter *routetree.Emitter, messages messagePlan, tools map[string]pageTool) (routetree.Result, error) {
 	// A page template reads the same bindings and resolves against the same
 	// symbol table a flat template does. The two compile paths taking different
 	// options is exactly the failure requirement:route-package-context-externals
@@ -156,7 +160,7 @@ func generatePageTree(treeRoot, importBase string, emitter *routetree.Emitter, m
 	// shipped a feature that was simply absent on filesystem routes.
 	bindings := pwgen.MessageBindings()
 	symbols := pwgen.MessageSymbolTable(messages.Symbols, messages.ImportPath)
-	return routetree.GenerateTree(routetree.GenerateOptions{
+	result, err := routetree.GenerateTree(routetree.GenerateOptions{
 		ImplicitBindings:      bindings,
 		Messages:              symbols,
 		MessageContextBinding: pwgen.MessageLocaleBinding,
@@ -168,7 +172,23 @@ func generatePageTree(treeRoot, importBase string, emitter *routetree.Emitter, m
 		PublicURLBase:         generator.DefaultPublicURLBase,
 		DataAttributePrefix:   pwgen.AttributePrefix(),
 		ScriptResolver:        resolveComponentScripts,
+		// A page reads through load and changes through operations, so that
+		// everything a person can see and do is also an agent's
+		// (docs/design/mcp-first-architecture.md). An external taking the
+		// request's context is how loading would get around that.
+		ExternalsWithoutContext: true,
+		ServerActionNames:       templatehtmlbind.ActionNamesResolved,
+		ActionResolver: func(name string) (string, bool) {
+			if _, ok := tools[name]; ok {
+				return pageToolURL(name), true
+			}
+			return "", false
+		},
 	})
+	if err != nil {
+		return result, err
+	}
+	return result, checkPageOperations(result, tools)
 }
 
 // resolveComponentScripts answers what the module asks about a component's
@@ -286,6 +306,10 @@ func planFastPageTrees(root string, config projectConfig, derive bool, changes [
 	if err != nil {
 		return nil, err
 	}
+	tools, err := collectPageTools(root, config.Generate)
+	if err != nil {
+		return nil, err
+	}
 	for _, relative := range config.Generate.Pages {
 		treeRoot := filepath.Join(root, filepath.FromSlash(relative))
 		expected := map[string]bool{}
@@ -294,7 +318,7 @@ func planFastPageTrees(root string, config projectConfig, derive bool, changes [
 			if err != nil {
 				return nil, err
 			}
-			derived, err := deriveTreeFor(treeRoot, importBase, messages)
+			derived, err := deriveTreeFor(treeRoot, importBase, messages, tools)
 			if err != nil {
 				return nil, fmt.Errorf("%s: %w", relative, err)
 			}
@@ -317,7 +341,7 @@ func planFastPageTrees(root string, config projectConfig, derive bool, changes [
 // deriveTreeFor emits one tree for both transports and returns the second
 // transport's half: the files the two emitters did not agree on, named apart
 // and constrained to the build that compiles them.
-func deriveTreeFor(treeRoot, importBase string, messages messagePlan) ([]routetree.Generated, error) {
+func deriveTreeFor(treeRoot, importBase string, messages messagePlan, tools map[string]pageTool) ([]routetree.Generated, error) {
 	netHTTP, err := pwgen.PageEmitter()
 	if err != nil {
 		return nil, err
@@ -326,11 +350,11 @@ func deriveTreeFor(treeRoot, importBase string, messages messagePlan) ([]routetr
 	if err != nil {
 		return nil, err
 	}
-	shared, err := generatePageTree(treeRoot, importBase, netHTTP, messages)
+	shared, err := generatePageTree(treeRoot, importBase, netHTTP, messages, tools)
 	if err != nil {
 		return nil, err
 	}
-	files, err := generatePageTree(treeRoot, importBase, fastHTTP, messages)
+	files, err := generatePageTree(treeRoot, importBase, fastHTTP, messages, tools)
 	if err != nil {
 		return nil, err
 	}
@@ -603,4 +627,36 @@ func pageActionRegistrationArtifact(artifact generator.Artifact) (generator.Arti
 		PackageName: artifact.PackageName,
 		Content:     []byte(body.String()),
 	}, true
+}
+
+// pageTreeDirectories lists the directories a page tree's generated output
+// lands in, from where its templates are: each directory holding a template,
+// and each tree root, which holds the registry and the extracted assets. It
+// compiles nothing, so it can run before the stages a template's loads
+// depend on are written.
+func pageTreeDirectories(root string, config projectConfig) (map[string][]generator.Artifact, error) {
+	found := map[string][]generator.Artifact{}
+	for _, relative := range config.Generate.Pages {
+		treeRoot, err := filepath.Abs(filepath.Join(root, filepath.FromSlash(relative)))
+		if err != nil {
+			return nil, err
+		}
+		found[treeRoot] = nil
+		err = filepath.WalkDir(treeRoot, func(path string, entry fs.DirEntry, err error) error {
+			if err != nil {
+				if os.IsNotExist(err) {
+					return nil
+				}
+				return err
+			}
+			if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".pw.html") {
+				found[filepath.Dir(path)] = nil
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return found, nil
 }

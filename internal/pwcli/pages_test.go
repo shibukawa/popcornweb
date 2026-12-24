@@ -433,3 +433,59 @@ func TestScaffoldedLoaderPageGenerates(t *testing.T) {
 		t.Errorf("the generated handler calls the page's loader:\n%s", registry)
 	}
 }
+
+// A page reads data through load, so an external taking the request's context
+// is refused in a page tree: it is how loading would get around load, and
+// what a person sees would stop being readable over MCP. A live external is
+// the exception, because a live feed is not a one-shot read load replaces.
+func TestPageTreeExternalsTakeNoContextExceptLive(t *testing.T) {
+	t.Run("a live external", func(t *testing.T) {
+		root := writePageTreeFixture(t)
+		writeNestedTestFile(t, filepath.Join(root, "pages", "stats", "page.pw.html"), `package stats
+
+external live Count(): int
+
+export component Page(): html {
+{await total = Count()}
+<p>{total} memos</p>
+{fallback}
+<p>counting</p>
+{/await}
+}
+`)
+		writeTestFile(t, filepath.Join(root, "pages", "stats", "count.go"), `package stats
+
+import (
+	"context"
+	"iter"
+)
+
+func Count(ctx context.Context) iter.Seq2[int, error] {
+	return func(yield func(int, error) bool) { yield(3, nil) }
+}
+`)
+		generateIn(t, root)
+	})
+	t.Run("a plain external", func(t *testing.T) {
+		root := writePageTreeFixture(t)
+		writeTestFile(t, filepath.Join(root, "pages", "users", "id_", "page.go"), `package id_
+
+import "context"
+
+func LoadName(ctx context.Context, id string) (string, error) { return id, nil }
+`)
+		previous, err := os.Getwd()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chdir(root); err != nil {
+			t.Fatal(err)
+		}
+		defer os.Chdir(previous)
+		var output strings.Builder
+		err = generateCode(context.Background(), &output)
+		if err == nil || !strings.Contains(err.Error()+output.String(), "reads data only through load") {
+			t.Errorf("a context-taking external generated: %v\n%s", err, output.String())
+		}
+	})
+}

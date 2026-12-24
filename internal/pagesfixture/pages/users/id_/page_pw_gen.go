@@ -5,26 +5,36 @@ package id_
 import (
 	"context"
 
+	users "github.com/shibukawa/popcornweb/internal/pagesfixture/resources/users"
 	"github.com/shibukawa/tinybind-go/htmlbind"
 	"github.com/shibukawa/tinybind-go/htmlbind/delta"
 )
-
-type View struct {
-	Name string
-	Page int
-}
 
 type PageParams struct {
 	Id   string
 	Page *int
 }
 
-type planPageOpsVal1 struct {
+type planPageOpsLoads struct {
 	Outer PageParams
-	View  View
+	User  htmlbind.Loaded[users.User]
 }
 
-var planPageOpsVal1Ops = htmlbind.Builder[planPageOpsVal1]{}
+var planPageOpsLoadsOps = htmlbind.Builder[planPageOpsLoads]{}
+
+// planPageLoad runs the loads Page reads, together and before it writes anything.
+func planPageLoad(ctx context.Context, p PageParams) (planPageOpsLoads, error) {
+	var value planPageOpsLoads
+	var err error
+	in := users.GetInput{ID: p.Id}
+	value.User, err = htmlbind.Load(ctx, "user", "github.com/shibukawa/popcornweb/internal/pagesfixture/resources/users.Get", htmlbind.KeyString("id")+htmlbind.KeyString[string](in.ID), func(ctx context.Context) (users.User, error) {
+		return users.Get(ctx, in)
+	})
+	if err != nil {
+		return planPageOpsLoads{}, err
+	}
+	return value, nil
+}
 
 var planPageOps = htmlbind.Builder[PageParams]{}
 
@@ -49,21 +59,33 @@ var planPagePlan = &htmlbind.Plan[PageParams]{
 	HeadSources: []string{""},
 	Assets:      []htmlbind.Asset{{ID: "page.script.564ef8d0adbe", Type: "text/javascript", URL: "/public/generated/page.script.564ef8d0adbe.js", Scope: "id_.page.Page"}},
 	Boundary:    planPageBoundary,
+	Preload: func(ctx context.Context, p PageParams) error {
+		_, err := planPageLoad(ctx, p)
+		return err
+	},
 	Ops: []htmlbind.Op[PageParams]{
 		planPageOps.ValErrCtx(
-			func(ctx context.Context, p PageParams) (View, error) { return LoadUser(ctx, p.Id, p.Page) },
-			func(p PageParams, value View) planPageOpsVal1 { return planPageOpsVal1{Outer: p, View: value} },
-			[]htmlbind.Op[planPageOpsVal1]{
-				planPageOpsVal1Ops.Static("  <section"),
-				planPageOpsVal1Ops.BoundaryAttr(),
-				planPageOpsVal1Ops.Static(" data-tb-component=\"id_.page.Page\">  <h1 data-tb-on=\"click:highlight\">"),
-				planPageOpsVal1Ops.Text(func(p planPageOpsVal1) string { return p.View.Name }),
-				planPageOpsVal1Ops.Static("</h1> <p>page "),
-				planPageOpsVal1Ops.Raw(func(p planPageOpsVal1) string { return htmlbind.FormatInt(p.View.Page) }),
-				planPageOpsVal1Ops.Static("</p> <button data-tb-action=\"/_action/00369cf962b6/Rename\" data-target=\"#name\">rename</button> <form data-tb-action=\"/_action/d71506d06c1e/Retire\" method=\"post\"><input type=\"hidden\" name=\"_action\" value=\"d71506d06c1e/Retire\" />"),
-				planPageOpsVal1Ops.CSRFField("_csrf"),
-				planPageOpsVal1Ops.Static(" <input type=\"text\" name=\"reason\" /> <button type=\"submit\">retire</button> </form> </section> "),
-			}),
+			planPageLoad,
+			func(p PageParams, value planPageOpsLoads) planPageOpsLoads { value.Outer = p; return value },
+			[]htmlbind.Op[planPageOpsLoads]{
+				planPageOpsLoadsOps.Static("  <section"),
+				planPageOpsLoadsOps.BoundaryAttr(),
+				planPageOpsLoadsOps.Static(" data-tb-component=\"id_.page.Page\"> <h1 data-tb-on=\"click:highlight\">"),
+				planPageOpsLoadsOps.Text(func(p planPageOpsLoads) string { return p.User.Value.Name }),
+				planPageOpsLoadsOps.Static("</h1> <p>page "),
+				planPageOpsLoadsOps.Raw(func(p planPageOpsLoads) string {
+					if p.Outer.Page == nil {
+						return ""
+					}
+					return htmlbind.FormatInt(*(p.Outer.Page))
+				}),
+				planPageOpsLoadsOps.Static("</p> <form data-tb-action=\"/_tool/users.retire\" method=\"post\"><input type=\"hidden\" name=\"_action\" value=\"users.retire\" />"),
+				planPageOpsLoadsOps.CSRFField("_csrf"),
+				planPageOpsLoadsOps.Static(" <input type=\"hidden\" name=\"id\""),
+				planPageOpsLoadsOps.Attr("value", func(p planPageOpsLoads) (string, bool) { return htmlbind.Escape(p.Outer.Id), true }),
+				planPageOpsLoadsOps.Static(" /> <input type=\"text\" name=\"reason\" required /> <button type=\"submit\">retire</button> </form> </section> "),
+			},
+		),
 	},
 }
 

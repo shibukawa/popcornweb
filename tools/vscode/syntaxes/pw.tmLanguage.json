@@ -32,6 +32,9 @@
         },
         {
           "include": "#external-decl"
+        },
+        {
+          "include": "#load-decl"
         }
       ]
     },
@@ -268,6 +271,31 @@
         },
         {
           "include": "#comments"
+        }
+      ]
+    },
+
+    "load-decl": {
+      "comment": "load name = alias.Func(field: expr, ...) reads a Resource function of an imported package.",
+      "begin": "\\b(load)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(=)",
+      "beginCaptures": {
+        "1": {
+          "name": "storage.type.pw"
+        },
+        "2": {
+          "name": "variable.other.declaration.pw"
+        },
+        "3": {
+          "name": "keyword.operator.assignment.pw"
+        }
+      },
+      "end": "$",
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#expression-body"
         }
       ]
     },

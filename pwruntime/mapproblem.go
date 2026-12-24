@@ -32,6 +32,11 @@ func MapProblem(err error) Problem {
 		}
 		return problem
 	}
+	// A page's load and a form's operation return what a Resource or a Tool
+	// returns, which says what went wrong in the operation's own terms.
+	if mapped, ok := toolProblem(err); ok {
+		return mapped
+	}
 	if mapped, ok := tinybind.AsHTTPError(err); ok {
 		message := mapped.Problem.Message
 		if message == "" {

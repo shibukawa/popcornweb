@@ -81,11 +81,19 @@ func generateProject(ctx context.Context, check bool, stdout io.Writer, listPath
 	// The page trees are generated first because their output is planned as part
 	// of the directory it lands in, and a tree root may hold no source the walk
 	// above would have found.
-	pageArtifacts, pageActions, err := planPageTreeFiles(root, config, messages)
+	// Which directories a page tree's output lands in is known from where its
+	// templates are, without compiling them. The compile itself waits for the
+	// stages before the pages: a template's load type-checks the resources/
+	// package it calls, and that package imports the query package the first
+	// stage writes, so compiling here, before anything is written, fails on
+	// every clean checkout of a project whose resources read a database.
+	pageDirectories, err := pageTreeDirectories(root, config)
 	if err != nil {
 		return 0, err
 	}
-	directories, err = withPageDirectories(directories, pageArtifacts)
+	var pageArtifacts map[string][]generator.Artifact
+	var pageActions map[string][]routetree.Action
+	directories, err = withPageDirectories(directories, pageDirectories)
 	if err != nil {
 		return 0, err
 	}
@@ -155,6 +163,20 @@ func generateProject(ctx context.Context, check bool, stdout io.Writer, listPath
 	runner := generator.New(options)
 	changes := messageChanges
 	for index, stage := range splitByAnalysis(root, config.Generate, directories) {
+		// The page trees compile at the pages stage, after the query and
+		// capability stages are on disk, whether or not this stage has a
+		// directory of its own: the analysis stage after it reads their plan.
+		if index == pagesStage && pageArtifacts == nil {
+			if !check && len(changes) > 0 {
+				if err := applyFileChanges(changes); err != nil {
+					return 0, err
+				}
+			}
+			pageArtifacts, pageActions, err = planPageTreeFiles(root, config, messages)
+			if err != nil {
+				return 0, err
+			}
+		}
 		if len(stage) == 0 {
 			continue
 		}
@@ -704,6 +726,9 @@ func splitByAnalysis(root string, scope generationScope, directories []string) [
 	}
 	return [][]string{writes, capabilities, pages, analyses}
 }
+
+// pagesStage is the index of the page trees' stage in splitByAnalysis.
+const pagesStage = 2
 
 // strayReport is one source the purpose that owns its kind does not list.
 type strayReport struct {
