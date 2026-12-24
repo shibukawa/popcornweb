@@ -108,9 +108,13 @@ type Resource struct {
 	// marked publicly cacheable.
 	Public bool
 	// Authorize, when set, decides whether the caller may read the resource,
-	// on every entry that goes through this table: resources/read, its twin
-	// tool, GET /_r/.
+	// on every entry: resources/read, its twin tool, GET /_r/, and a page's
+	// load, through LoadHook.
 	Authorize func(ctx context.Context) error
+	// Callee is the Go function behind the resource, qualified by its import
+	// path ("example.com/app/resources/users.Get"), which is how a page's
+	// load names it.
+	Callee string
 	// Read returns the JSON encoding of the resource for a JSON arguments
 	// object. The arguments were built from the URI's variables, already
 	// coerced to the types InputSchema names. It reports an *ArgumentError
@@ -397,6 +401,32 @@ func validateCapabilityName(name string) error {
 		default:
 			return fmt.Errorf("a name may not contain %q", r)
 		}
+	}
+	return nil
+}
+
+// ResourceByCallee returns the resource whose Go function is callee.
+func (s *CapabilitySet) ResourceByCallee(callee string) (Resource, bool) {
+	for _, resource := range s.load().resources {
+		if resource.Callee != "" && resource.Callee == callee {
+			return resource, true
+		}
+	}
+	return Resource{}, false
+}
+
+// AuthorizeLoad is the template load hook every render installs: a page's
+// load calls a resource's Go function directly rather than through this
+// table, so the resource's Authorize is run here before it. A load of a
+// function that is not a registered resource, or of one with no Authorize,
+// is not checked.
+func AuthorizeLoad(ctx context.Context, callee string) error {
+	resource, ok := DefaultCapabilities.ResourceByCallee(callee)
+	if !ok || resource.Authorize == nil {
+		return nil
+	}
+	if err := resource.Authorize(ctx); err != nil {
+		return &AuthorizationError{Err: err}
 	}
 	return nil
 }

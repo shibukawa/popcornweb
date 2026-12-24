@@ -154,9 +154,9 @@ func onlyAdmins(ctx context.Context) error {
 tool: this form, `tools/call`, and `POST /_tool/`. Its error is the answer, so
 `pw.Forbidden()` is a `403` here and `pw.NotFound()` hides the operation
 entirely. An MCP client it refuses is not shown the tool at all. `ResourceOptions`
-takes the same field for reads through `resources/read`, the twin tool and
-`GET /_r/`. A page's `load` calls the resource's function directly, so a
-resource read by a page still checks its record rules inside the function.
+takes the same field, for every read: `resources/read`, the twin tool,
+`GET /_r/`, and a page's `load`, which stops the page with the refusal before
+anything is written.
 
 ## When it fails
 

@@ -186,7 +186,7 @@ func TestOperationFunc(t *testing.T) {
 }
 
 func TestCapabilityRegistrationIsFormattedGo(t *testing.T) {
-	source, err := CapabilityRegistration("users", []Capability{
+	source, err := CapabilityRegistration("users", "example.test/app/tools/users", []Capability{
 		{Kind: KindTool, ID: "users.retire", Func: "Retire", Input: "RetireInput", Output: "UserDetail", Summary: true, Destructive: true, OpenWorld: true},
 		{Kind: KindResource, ID: "users.get", Func: "Get", Input: "GetInput", Output: "UserDetail", URI: "users/{id}"},
 	})

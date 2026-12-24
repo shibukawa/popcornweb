@@ -175,6 +175,11 @@ func StoreCSRFSecret(store ValueStore, secret string) {
 // which fails a render that reaches a form: policy:csrf-protection asks for
 // that rather than for a form nothing protects.
 func AppendCSRFOption(options []htmlbind.Option, token string, disabled bool) []htmlbind.Option {
+	// Every render entry of both runtimes comes through here, which makes it
+	// the one place a render is also given the hook that runs a resource's
+	// Authorize before a template loads it: an entry that rendered without it
+	// would be a way around the rule.
+	options = append(options, htmlbind.WithLoadHook(AuthorizeLoad))
 	switch {
 	case token != "":
 		return append(options, htmlbind.WithCSRFToken(token))

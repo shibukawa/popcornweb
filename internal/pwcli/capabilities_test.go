@@ -115,6 +115,11 @@ func TestPagesLoadAndPost(t *testing.T) {
 		!strings.Contains(page.Body.String(), `+"`"+`value="users.retire"`+"`"+`) {
 		t.Errorf("page: %d\n%s", page.Code, page.Body)
 	}
+	// The audit resource's Authorize refuses this anonymous reader, and a
+	// page loading it is refused the same way rather than rendering it.
+	if audit := serve(t, httptest.NewRequest(http.MethodGet, "/audit", nil)); audit.Code != 403 || strings.Contains(audit.Body.String(), "secret") {
+		t.Errorf("a page loading a refused resource: %d\n%s", audit.Code, audit.Body)
+	}
 	if missing := serve(t, httptest.NewRequest(http.MethodGet, "/users/404", nil)); missing.Code != 404 {
 		t.Errorf("a load of nothing: %d\n%s", missing.Code, missing.Body)
 	}
@@ -249,6 +254,50 @@ func Retire(ctx context.Context, in RetireInput) (pw.ToolResult[Retired], error)
 var RetireOptions = pw.ToolOptions{Scope: "users:write"}
 
 func format(id int) string { return strconv.Itoa(id) }
+`)
+	// A resource only administrators may read, and a page that loads it: the
+	// page's load is held to the resource's Authorize too.
+	writeNestedTestFile(t, filepath.Join(root, "resources", "users", "audit.go"), `package users
+
+import (
+	"context"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// AuditInput takes nothing.
+type AuditInput struct{}
+
+// AuditLog is the audit log.
+type AuditLog struct {
+	Entries []string `+"`json:\"entries\"`"+`
+}
+
+const AuditURI = "audit"
+
+// Audit returns the audit log.
+func Audit(ctx context.Context, in AuditInput) (AuditLog, error) {
+	return AuditLog{Entries: []string{"secret"}}, nil
+}
+
+var AuditOptions = pw.ResourceOptions{Authorize: adminsOnly}
+
+func adminsOnly(ctx context.Context) error {
+	if pw.RequestAuthenticationContext(ctx).Subject != "admin" {
+		return pw.Forbidden()
+	}
+	return nil
+}
+`)
+	writeNestedTestFile(t, filepath.Join(root, "pages", "audit", "page.pw.html"), `package audit
+
+import "example.test/capabilities/resources/users"
+
+load log = users.Audit()
+
+export component Page(): html {
+  <ul>{for entry in log.Entries}<li>{entry}</li>{/for}</ul>
+}
 `)
 	// A role check declared on the operation, which generation passes through
 	// to every entry.

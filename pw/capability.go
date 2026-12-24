@@ -80,8 +80,8 @@ type ResourceOptions struct {
 	// publicly cacheable. Leave it false for anything that varies by user.
 	Public bool
 	// Authorize decides whether the caller may read the resource, on every
-	// entry that reads it: resources/read, its twin tool, GET /_r/. See
-	// ToolOptions.Authorize.
+	// entry that reads it: resources/read, its twin tool, GET /_r/, and a
+	// page's load. See ToolOptions.Authorize.
 	Authorize func(ctx context.Context) error
 }
 
