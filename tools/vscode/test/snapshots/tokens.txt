@@ -13813,31 +13813,21 @@
 ## internal/pagesfixture/pages/users/id_/page.pw.html [source.pw.html]
 1	"package"	keyword.control.import.pw
 1	"id_"	entity.name.namespace.pw
-3	"type"	storage.type.pw
-3	"View"	entity.name.type.pw
-3	"{"	punctuation.definition.block.begin.pw
-3	"name"	variable.other.property.pw
-3	":"	punctuation.separator.type.pw
-3	"string"	support.type.pw
-3	", "	
-3	"page"	variable.other.property.pw
-3	":"	punctuation.separator.type.pw
-3	"int"	support.type.pw
-3	"}"	punctuation.definition.block.end.pw
-5	"external"	storage.type.pw
-5	"LoadUser"	entity.name.function.pw
-5	"("	punctuation.definition.parameters.begin.pw
-5	"id"	variable.parameter.pw
-5	":"	punctuation.separator.type.pw
-5	"string"	support.type.pw
-5	","	punctuation.separator.parameter.pw
-5	"page"	variable.parameter.pw
-5	":"	punctuation.separator.type.pw
-5	"int"	support.type.pw
-5	"?"	keyword.operator.optional.pw
-5	")"	punctuation.definition.parameters.end.pw
-5	":"	punctuation.separator.type.pw
-5	"View"	entity.name.type.pw
+3	"import"	keyword.control.import.pw
+3	"\""	string.quoted.double.pw punctuation.definition.string.begin.pw
+3	"github.com/shibukawa/popcornweb/internal/pagesfixture/resources/users"	string.quoted.double.pw
+3	"\""	string.quoted.double.pw punctuation.definition.string.end.pw
+5	"load"	storage.type.pw
+5	"user"	variable.other.declaration.pw
+5	"="	keyword.operator.assignment.pw
+5	"users"	variable.other.pw
+5	"."	punctuation.accessor.pw
+5	"Get"	variable.other.property.pw
+5	"("	meta.brace.round.pw
+5	"id"	variable.other.pw
+5	":"	keyword.operator.pw
+5	"id"	variable.other.pw
+5	")"	meta.brace.round.pw
 7	"export"	storage.modifier.pw
 7	"component"	keyword.declaration.pw
 7	"Page"	entity.name.function.pw
@@ -13871,102 +13861,91 @@
 17	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
 17	"section"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 17	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+18	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+18	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+18	"on-click"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+18	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+18	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+18	"highlight"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+18	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+18	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 18	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-18	"val"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
-18	"view"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
-18	"="	meta.embedded.block.html meta.embedded.expression.pw keyword.operator.pw
-18	"LoadUser"	meta.embedded.block.html meta.embedded.expression.pw entity.name.function.pw
-18	"("	meta.embedded.block.html meta.embedded.expression.pw meta.brace.round.pw
-18	"id"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
-18	","	meta.embedded.block.html meta.embedded.expression.pw meta.brace.round.pw
-18	"page"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
-18	")"	meta.embedded.block.html meta.embedded.expression.pw meta.brace.round.pw
+18	"user"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+18	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+18	"Name"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
 18	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+18	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+18	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+18	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 19	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-19	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-19	"on-click"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-19	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-19	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-19	"highlight"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-19	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+19	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 19	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+19	"page "	meta.embedded.block.html
 19	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-19	"view"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
-19	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
-19	"name"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+19	"page"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
 19	"}"	meta.embedded.block.html punctuation.section.embedded.pw
 19	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-19	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+19	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 19	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 20	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-20	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-20	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-20	"page "	meta.embedded.block.html
-20	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-20	"view"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
-20	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
-20	"page"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
-20	"}"	meta.embedded.block.html punctuation.section.embedded.pw
-20	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-20	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+20	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+20	"server-action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+20	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+20	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+20	"users.retire"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+20	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 20	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 21	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-21	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-21	"server-action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+21	"input"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+21	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 21	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 21	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-21	"Rename"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+21	"hidden"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 21	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-21	"data-target"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+21	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 21	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 21	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-21	"#name"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+21	"id"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 21	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-21	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-21	"rename"	meta.embedded.block.html
-21	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-21	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-21	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+21	"value"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+21	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+21	"{"	meta.embedded.block.html meta.tag.html punctuation.section.embedded.pw
+21	"id"	meta.embedded.block.html meta.tag.html meta.embedded.expression.pw variable.other.pw
+21	"}"	meta.embedded.block.html meta.tag.html punctuation.section.embedded.pw
+21	"/>"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 22	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-22	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-22	"server-action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+22	"input"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+22	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 22	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 22	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-22	"Retire"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+22	"text"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 22	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-22	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+22	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+22	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+22	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+22	"reason"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+22	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+22	"required"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+22	"/>"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 23	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-23	"input"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+23	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 23	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 23	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 23	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-23	"text"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+23	"submit"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 23	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-23	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-23	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-23	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-23	"reason"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-23	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-23	"/>"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-24	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-24	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-24	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-24	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-24	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-24	"submit"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-24	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-24	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-24	"retire"	meta.embedded.block.html
+23	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+23	"retire"	meta.embedded.block.html
+23	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+23	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+23	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 24	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-24	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+24	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 24	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 25	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-25	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+25	"section"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 25	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-26	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-26	"section"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-26	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-27	"}"	punctuation.definition.block.end.pw
+26	"}"	punctuation.definition.block.end.pw
 
 ## internal/rendercompare/inventory.pw.html [source.pw.html]
 1	"package"	keyword.control.import.pw

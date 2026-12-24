@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **`load` declarations** are highlighted, and the bundled formatter (now
+  tinybind v0.6.4) formats a page that declares one instead of refusing it as
+  a syntax error.
+
 ## 0.4.0
 
 The extension gains a language server. Everything 0.3.0 did still works with no
