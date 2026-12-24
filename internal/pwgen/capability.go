@@ -76,6 +76,9 @@ type Capability struct {
 	OpenWorld   bool
 	AppOnly     bool
 	Public      bool
+	// Authorize is set when <Func>Options names an Authorize function, which
+	// the registration references at run time rather than reading it here.
+	Authorize bool
 }
 
 // TypeRequests are what the type-checking run must generate for these
@@ -381,6 +384,10 @@ func readOptions(path, name string, expr ast.Expr, kind CapabilityKind, c *Capab
 			err = setBool(&c.AppOnly)
 		case kind == KindResource && key.Name == "Public":
 			err = setBool(&c.Public)
+		case key.Name == "Authorize":
+			// A function, so it is not read here: the registration refers to
+			// it, and the compiler checks its type.
+			c.Authorize = true
 		default:
 			err = fmt.Errorf("%s: pw.%s has no field %s", path, want, key.Name)
 		}
@@ -423,7 +430,7 @@ func CapabilityRegistration(packageName string, capabilities []Capability) ([]by
 		InputSchema:  %s,
 		OutputSchema: %s,
 		Annotations:  pwruntime.Annotations{Destructive: %t, Idempotent: %t, OpenWorld: %t},
-		Scope:        %q,
+		Scope:        %q,%s
 		Visibility:   %s,
 		Call: func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error) {
 			in, err := %s(arguments)
@@ -442,7 +449,7 @@ func CapabilityRegistration(packageName string, capabilities []Capability) ([]by
 		},
 	})
 `, c.ID, c.Title, c.Description, inputSchema, outputSchema, c.Destructive, c.Idempotent, c.OpenWorld,
-				c.Scope, visibility, input, c.Func, c.Output, c.Output, structured, text)
+				c.Scope, authorizeField(c), visibility, input, c.Func, c.Output, c.Output, structured, text)
 		case KindResource:
 			fmt.Fprintf(&b, `	pwruntime.RegisterResource(pwruntime.Resource{
 		Name:         %q,
@@ -451,7 +458,7 @@ func CapabilityRegistration(packageName string, capabilities []Capability) ([]by
 		URITemplate:  %q,
 		InputSchema:  %s,
 		OutputSchema: %s,
-		Scope:        %q,
+		Scope:        %q,%s
 		Public:       %t,
 		Read: func(ctx context.Context, arguments []byte) ([]byte, error) {
 			in, err := %s(arguments)
@@ -469,10 +476,19 @@ func CapabilityRegistration(packageName string, capabilities []Capability) ([]by
 			return encode(nil, out), nil
 		},
 	})
-`, c.ID, c.Title, c.Description, c.URI, inputSchema, outputSchema, c.Scope, c.Public,
+`, c.ID, c.Title, c.Description, c.URI, inputSchema, outputSchema, c.Scope, authorizeField(c), c.Public,
 				input, c.Func, c.Output, c.Output)
 		}
 	}
 	b.WriteString("}\n")
 	return format.Source(b.Bytes())
+}
+
+// authorizeField is the registration's Authorize line, which refers to the
+// author's <Func>Options.Authorize.
+func authorizeField(c Capability) string {
+	if !c.Authorize {
+		return ""
+	}
+	return "\n\t\tAuthorize:    " + c.Func + "Options.Authorize,"
 }

@@ -250,6 +250,40 @@ var RetireOptions = pw.ToolOptions{Scope: "users:write"}
 
 func format(id int) string { return strconv.Itoa(id) }
 `)
+	// A role check declared on the operation, which generation passes through
+	// to every entry.
+	writeNestedTestFile(t, filepath.Join(root, "tools", "users", "promote.go"), `package users
+
+import (
+	"context"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// PromoteInput names the user to promote.
+type PromoteInput struct {
+	ID int `+"`input:\"id\"`"+`
+}
+
+// Promoted reports the promotion.
+type Promoted struct {
+	ID int `+"`json:\"id\"`"+`
+}
+
+// Promote makes a user an administrator.
+func Promote(ctx context.Context, in PromoteInput) (Promoted, error) {
+	return Promoted{ID: in.ID}, nil
+}
+
+var PromoteOptions = pw.ToolOptions{Effect: pw.EffectAdditive, Authorize: onlyAdmins}
+
+func onlyAdmins(ctx context.Context) error {
+	if pw.RequestAuthenticationContext(ctx).Subject != "admin" {
+		return pw.Forbidden()
+	}
+	return nil
+}
+`)
 	writeTestFile(t, filepath.Join(root, "cmd", "app", "mcp_test.go"), `package main
 
 import (
@@ -302,6 +336,11 @@ func TestGeneratedCapabilities(t *testing.T) {
 		if got := call(t, s, c.method, c.name, c.params); !strings.Contains(got, c.want) {
 			t.Errorf("%s %s: %s\nwant it to contain %s", c.method, c.name, got, c.want)
 		}
+	}
+	// Anonymous here, so PromoteOptions.Authorize refuses and the tool is not
+	// listed.
+	if got := call(t, s, "tools/list", "", ""); strings.Contains(got, "users.promote") {
+		t.Errorf("a tool its Authorize refuses is listed: %s", got)
 	}
 }
 `)

@@ -136,6 +136,30 @@ ID を渡すのと同じように、ページもフィールドとして ID を�
 そのレコードに触れてよいかを自分で確かめてください。フォームから来たからと
 いって、ID を MCP の引数より信用する理由にはなりません。
 
+レコードではなく呼び出し側が誰かで決まる規則は、操作に宣言として書きます。
+そうすれば、どの入口も書き忘れられません。
+
+```go
+// tools/users/promote.go
+var PromoteOptions = pw.ToolOptions{Authorize: onlyAdmins}
+
+func onlyAdmins(ctx context.Context) error {
+	user, ok := auth.User(ctx)
+	if !ok || !accounts.IsAdmin(ctx, user.AccountID) { // ロールの規則はアプリケーションのもの
+		return pw.Forbidden()
+	}
+	return nil
+}
+```
+
+`Authorize` は引数を bind する前に、ツールに届くすべての入口で動きます。この
+フォーム、`tools/call`、`POST /_tool/` です。返したエラーがそのまま答えになるので、
+`pw.Forbidden()` ならここでは `403`、`pw.NotFound()` なら操作そのものを隠せます。
+拒否された MCP クライアントには、ツールが一覧にも出ません。`ResourceOptions` にも
+同じフィールドがあり、`resources/read`、対の読み取りツール、`GET /_r/` からの読み取りに
+効きます。ページの `load` はリソースの関数を直接呼ぶので、ページが読むリソースは、
+レコードの規則を関数の中でも確かめてください。
+
 ## 失敗したとき
 
 失敗した送信はリダイレクトしません。入力が足りない・不正なら `400`、ツールが

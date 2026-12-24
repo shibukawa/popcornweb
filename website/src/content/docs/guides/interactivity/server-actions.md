@@ -134,6 +134,30 @@ the browser sends and anyone can edit, so a tool that acts on one record has to
 check that this caller may touch that record. A form is not a reason to trust an
 ID more than an MCP argument.
 
+A rule about who the caller is, rather than about the record, belongs on the
+operation as a declaration, so no entry can forget it:
+
+```go
+// tools/users/promote.go
+var PromoteOptions = pw.ToolOptions{Authorize: onlyAdmins}
+
+func onlyAdmins(ctx context.Context) error {
+	user, ok := auth.User(ctx)
+	if !ok || !accounts.IsAdmin(ctx, user.AccountID) { // your application's own role rule
+		return pw.Forbidden()
+	}
+	return nil
+}
+```
+
+`Authorize` runs before the arguments are bound, on every entry that reaches the
+tool: this form, `tools/call`, and `POST /_tool/`. Its error is the answer, so
+`pw.Forbidden()` is a `403` here and `pw.NotFound()` hides the operation
+entirely. An MCP client it refuses is not shown the tool at all. `ResourceOptions`
+takes the same field for reads through `resources/read`, the twin tool and
+`GET /_r/`. A page's `load` calls the resource's function directly, so a
+resource read by a page still checks its record rules inside the function.
+
 ## When it fails
 
 A failed submission does not redirect. Missing or invalid input is a `400`,

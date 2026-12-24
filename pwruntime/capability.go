@@ -64,7 +64,11 @@ type Tool struct {
 	Annotations  Annotations
 	// Scope is the OAuth scope a caller needs. Empty means none beyond what
 	// the endpoint itself requires.
-	Scope      string
+	Scope string
+	// Authorize, when set, decides whether the caller may use the tool, on
+	// every entry: tools/call, a page's form, POST /_tool/. A refusal is the
+	// error it returns. It runs before the arguments are bound.
+	Authorize  func(ctx context.Context) error
 	Visibility Visibility
 	// Call runs the tool on a JSON arguments object. The returned error is
 	// one of these:
@@ -103,6 +107,10 @@ type Resource struct {
 	// Public resources may be read without signing in, and their reads are
 	// marked publicly cacheable.
 	Public bool
+	// Authorize, when set, decides whether the caller may read the resource,
+	// on every entry that goes through this table: resources/read, its twin
+	// tool, GET /_r/.
+	Authorize func(ctx context.Context) error
 	// Read returns the JSON encoding of the resource for a JSON arguments
 	// object. The arguments were built from the URI's variables, already
 	// coerced to the types InputSchema names. It reports an *ArgumentError
@@ -119,6 +127,20 @@ type ArgumentError struct{ Err error }
 
 func (e *ArgumentError) Error() string { return "invalid arguments: " + e.Err.Error() }
 func (e *ArgumentError) Unwrap() error { return e.Err }
+
+// AuthorizationError is an operation's Authorize refusing the caller. Err is
+// what Authorize returned: a Problem such as Forbidden or Unauthorized
+// answers with its own status, and anything else is a 403.
+type AuthorizationError struct{ Err error }
+
+func (e *AuthorizationError) Error() string { return "not authorized: " + e.Err.Error() }
+func (e *AuthorizationError) Unwrap() error { return e.Err }
+
+// Permits reports whether an operation's Authorize admits the caller. An
+// operation without one admits everybody its scope does.
+func Permits(ctx context.Context, authorize func(context.Context) error) bool {
+	return authorize == nil || authorize(ctx) == nil
+}
 
 // ErrResourceNotFound is what a Resource's Read returns, possibly wrapped,
 // when the URI names nothing.
@@ -169,6 +191,16 @@ func (s *CapabilitySet) RegisterTool(tool Tool) {
 	if err := validateTool(tool); err != nil {
 		panic("pwruntime: " + err.Error())
 	}
+	if authorize, call := tool.Authorize, tool.Call; authorize != nil {
+		// Here rather than at each entry, so an entry added later cannot
+		// forget it.
+		tool.Call = func(ctx context.Context, arguments []byte) (ToolOutcome, error) {
+			if err := authorize(ctx); err != nil {
+				return ToolOutcome{}, &AuthorizationError{Err: err}
+			}
+			return call(ctx, arguments)
+		}
+	}
 	s.update(func(next *capabilitySnapshot) {
 		if i, ok := next.toolIndex[tool.Name]; ok {
 			next.tools[i] = tool
@@ -185,6 +217,14 @@ func (s *CapabilitySet) RegisterTool(tool Tool) {
 func (s *CapabilitySet) RegisterResource(resource Resource) {
 	if err := prepareResource(&resource); err != nil {
 		panic("pwruntime: " + err.Error())
+	}
+	if authorize, read := resource.Authorize, resource.Read; authorize != nil {
+		resource.Read = func(ctx context.Context, arguments []byte) ([]byte, error) {
+			if err := authorize(ctx); err != nil {
+				return nil, &AuthorizationError{Err: err}
+			}
+			return read(ctx, arguments)
+		}
 	}
 	s.update(func(next *capabilitySnapshot) {
 		for i := range next.resources {
