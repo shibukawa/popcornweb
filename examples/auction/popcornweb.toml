@@ -8,9 +8,16 @@ database = "sqlite"
 # directory is invisible to that purpose until it appears here.
 [generate]
 handlers = ["handlers"]
-templates = ["handlers", "templates"]
+templates = ["templates"]
 queries = ["queries"]
 config = ["cmd/auction"]
+# Reads are Resources and changes are Tools. A file in these trees exports one
+# function named after the file, and its operation ID comes from the path:
+# resources/rooms/get.go is rooms.get, tools/rooms/bid.go is rooms.bid. The
+# pages load the one and post their forms to the others, and server.mcp serves
+# the same functions to MCP clients.
+resources = ["resources"]
+tools = ["tools"]
 # A page tree root is one generation run: every directory below it holding a
 # page template is a route, and the registration is generated.
 pages = ["pages"]

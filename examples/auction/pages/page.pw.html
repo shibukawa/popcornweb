@@ -1,20 +1,12 @@
 package pages
 
-type Room {
-  id: int
-  path: url
-  creatorName: string
-  title: string
-  subject: string
-  subjectDescription: string
-  startingAmount: int
-  createdAt: datetime
-  participantCount: int
-  isCreator: bool
-  isParticipant: bool
-}
+// The lobby reads the Resource me.get for its header, and its live feed reads
+// rooms.list. Its forms post to the tools rooms.create and rooms.join: the
+// same Go functions an MCP client reads and calls. Each form posts to / with
+// the tool it names, and the page answers 303 back to itself.
+import "auction/resources/me"
 
-type RoomList { rooms: Room[], hasRooms: bool }
+load viewer = me.Get()
 
 external FormatDollars(cents: int): string
 
@@ -22,20 +14,39 @@ external FormatCents(cents: int): string
 
 external FormatCreatedAt(createdAt: datetime): string
 
-external live WatchRooms(viewerAccountID: string): RoomList
+// A live external returns a type the template declares, so the feed copies
+// rooms.list into these. The fields are the Resource's, by the same names,
+// and path is the room's page.
+type Room {
+  id: int
+  path: url
+  title: string
+  subject: string
+  subjectDescription: string
+  creatorName: string
+  startingAmount: int
+  createdAt: datetime
+  participantCount: int
+  viewerIsCreator: bool
+  viewerIsParticipant: bool
+}
 
-component OpenRooms(viewerAccountID: string): html {
+type RoomList { rooms: Room[], count: int }
+
+external live WatchRooms(): RoomList
+
+component OpenRooms(): html {
   <section class="space-y-4" aria-live="polite">
-    {await list = WatchRooms(viewerAccountID)}
-      {if list.hasRooms}
+    {await list = WatchRooms()}
+      {if list.count > 0}
         {for room in list.rooms}
           <article class="group overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-lg">
             <div class="grid gap-5 p-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
               <div class="min-w-0">
                 <div class="mb-3 flex flex-wrap items-center gap-2">
                   <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[0.68rem] font-black tracking-wider text-emerald-700 uppercase">Live</span>
-                  {if room.isCreator}<span class="rounded-full bg-amber-100 px-2.5 py-1 text-[0.68rem] font-black text-amber-800">Your room</span>{/if}
-                  {if room.isParticipant}<span class="rounded-full bg-stone-100 px-2.5 py-1 text-[0.68rem] font-black text-stone-600">Joined</span>{/if}
+                  {if room.viewerIsCreator}<span class="rounded-full bg-amber-100 px-2.5 py-1 text-[0.68rem] font-black text-amber-800">Your room</span>{/if}
+                  {if room.viewerIsParticipant}<span class="rounded-full bg-stone-100 px-2.5 py-1 text-[0.68rem] font-black text-stone-600">Joined</span>{/if}
                 </div>
                 <h2 class="truncate text-xl font-black tracking-tight"><a
                     class="text-inherit no-underline hover:text-amber-700"
@@ -54,15 +65,18 @@ component OpenRooms(viewerAccountID: string): html {
                   <p class="text-[0.65rem] font-bold tracking-wider text-stone-400 uppercase">START</p>
                   <p class="mt-1 text-xl font-black tabular-nums">${FormatDollars(room.startingAmount)}<span class="text-sm">.{FormatCents(room.startingAmount)}</span></p>
                 </div>
-                {if room.isCreator}
+                {if room.viewerIsCreator}
                   <a
                     class="mt-0 inline-flex rounded-full bg-stone-100 px-5 py-2.5 text-sm font-bold text-stone-700 no-underline sm:mt-5"
                     href="{room.path}">Hosting</a>
-                {else if room.isParticipant}
+                {else if room.viewerIsParticipant}
                   <a
                     class="mt-0 inline-flex rounded-full bg-stone-900 px-5 py-2.5 text-sm font-bold text-white no-underline sm:mt-5"
                     href="{room.path}">Joined</a>
                 {else}
+                  <!-- A form cannot sit inside a live boundary, whose deliveries
+                     replace it, so each Join is a submit button of the one
+                     rooms.join form around the whole list, naming its room. -->
                   <button
                     class="mt-0 rounded-full bg-amber-400 px-5 py-2.5 text-sm font-black text-stone-950 shadow-sm transition hover:bg-amber-300 sm:mt-5"
                     type="submit"
@@ -88,7 +102,7 @@ component OpenRooms(viewerAccountID: string): html {
   </section>
 }
 
-export component Page(viewerAccountID: string, displayName: string, email: string, logoutPath: url, live: bool): html {
+export component Page(): html {
   <main class="min-h-screen bg-stone-50 text-stone-950">
     <div class="mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:px-10">
       <header class="flex flex-col gap-6 border-b border-stone-200 pb-8 sm:flex-row sm:items-center sm:justify-between">
@@ -103,16 +117,14 @@ export component Page(viewerAccountID: string, displayName: string, email: strin
         </div>
         <div class="flex items-center gap-4">
           <div class="text-right">
-            <p class="text-sm font-bold">{displayName}</p>
-            <p class="max-w-52 truncate text-xs text-stone-500">{email}</p>
+            <p class="text-sm font-bold">{viewer.DisplayName}</p>
+            <p class="max-w-52 truncate text-xs text-stone-500">{viewer.Email}</p>
           </div>
-          {if not live}
-            <form method="post" action="{logoutPath}">
-              <button
-                class="rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-semibold shadow-sm transition hover:border-stone-950 hover:bg-stone-950 hover:text-white"
-                type="submit">Log out</button>
-            </form>
-          {/if}
+          <form method="post" action="/auth/logout">
+            <button
+              class="rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-semibold shadow-sm transition hover:border-stone-950 hover:bg-stone-950 hover:text-white"
+              type="submit">Log out</button>
+          </form>
         </div>
       </header>
 
@@ -129,67 +141,61 @@ export component Page(viewerAccountID: string, displayName: string, email: strin
             </span>
           </div>
 
-          {if live}
-            <OpenRooms viewerAccountID="{viewerAccountID}"/>
-          {else}
-            <form method="post" action="/rooms/join">
-              <OpenRooms viewerAccountID="{viewerAccountID}"/>
-            </form>
-          {/if}
+          <form server-action="rooms.join">
+            <OpenRooms/>
+          </form>
         </div>
 
-        {if not live}
-          <aside>
-            <div class="sticky top-8 rounded-3xl bg-stone-950 p-6 text-white shadow-xl shadow-stone-300/40">
-              <p class="text-xs font-bold tracking-[0.2em] text-amber-400 uppercase">Create a room</p>
-              <h2 class="mt-2 text-2xl font-black tracking-tight">New room</h2>
-              <p class="mt-2 text-sm leading-6 text-stone-400">Name the item, set a starting amount, and bidding opens right away.</p>
-              <form class="mt-6 space-y-4" method="post" action="/rooms">
-                <label class="block">
-                  <span class="mb-1.5 block text-xs font-bold text-stone-300">Room name</span>
-                  <input
-                    class="w-full rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"
-                    name="title"
-                    required
-                    maxlength="80"
-                    placeholder="Weekend auction">
-                </label>
-                <label class="block">
-                  <span class="mb-1.5 block text-xs font-bold text-stone-300">Item for sale</span>
-                  <input
-                    class="w-full rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"
-                    name="subject"
-                    required
-                    maxlength="120"
-                    placeholder="Vintage wristwatch">
-                </label>
-                <label class="block">
-                  <span class="mb-1.5 block text-xs font-bold text-stone-300">Description</span>
-                  <textarea
-                    class="w-full resize-none rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"
-                    name="subject_description"
-                    rows="3"
-                    maxlength="1000"
-                    placeholder="Condition, marks, anything a bidder should know"></textarea>
-                </label>
-                <label class="block">
-                  <span class="mb-1.5 block text-xs font-bold text-stone-300">Starting amount (USD)</span>
-                  <input
-                    class="w-full rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"
-                    name="starting_amount"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    required
-                    value="0">
-                </label>
-                <button
-                  class="w-full rounded-xl bg-amber-400 px-4 py-3.5 text-sm font-black text-stone-950 shadow-sm transition hover:bg-amber-300"
-                  type="submit">Create room</button>
-              </form>
-            </div>
-          </aside>
-        {/if}
+        <aside>
+          <div class="sticky top-8 rounded-3xl bg-stone-950 p-6 text-white shadow-xl shadow-stone-300/40">
+            <p class="text-xs font-bold tracking-[0.2em] text-amber-400 uppercase">Create a room</p>
+            <h2 class="mt-2 text-2xl font-black tracking-tight">New room</h2>
+            <p class="mt-2 text-sm leading-6 text-stone-400">Name the item, set a starting amount, and bidding opens right away.</p>
+            <form class="mt-6 space-y-4" server-action="rooms.create">
+              <label class="block">
+                <span class="mb-1.5 block text-xs font-bold text-stone-300">Room name</span>
+                <input
+                  class="w-full rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"
+                  name="title"
+                  required
+                  maxlength="80"
+                  placeholder="Weekend auction">
+              </label>
+              <label class="block">
+                <span class="mb-1.5 block text-xs font-bold text-stone-300">Item for sale</span>
+                <input
+                  class="w-full rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"
+                  name="subject"
+                  required
+                  maxlength="120"
+                  placeholder="Vintage wristwatch">
+              </label>
+              <label class="block">
+                <span class="mb-1.5 block text-xs font-bold text-stone-300">Description</span>
+                <textarea
+                  class="w-full resize-none rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"
+                  name="subject_description"
+                  rows="3"
+                  maxlength="1000"
+                  placeholder="Condition, marks, anything a bidder should know"></textarea>
+              </label>
+              <label class="block">
+                <span class="mb-1.5 block text-xs font-bold text-stone-300">Starting amount (USD)</span>
+                <input
+                  class="w-full rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"
+                  name="starting_amount"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  required
+                  value="0">
+              </label>
+              <button
+                class="w-full rounded-xl bg-amber-400 px-4 py-3.5 text-sm font-black text-stone-950 shadow-sm transition hover:bg-amber-300"
+                type="submit">Create room</button>
+            </form>
+          </div>
+        </aside>
       </section>
     </div>
   </main>

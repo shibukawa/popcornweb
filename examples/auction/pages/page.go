@@ -1,57 +1,39 @@
+// Package pages is the lobby at /. The page reads the Resources me.get and,
+// through its live feed, rooms.list, and posts its forms to the tools
+// rooms.create and rooms.join. It holds no data and no handler of its own.
 package pages
 
 import (
 	"context"
 	"iter"
-	"net/http"
 	"net/url"
 	"strconv"
 	"time"
 
 	"auction/internal/lobby"
-	"auction/queries"
-	"github.com/shibukawa/popcornweb/plugin/auth"
-	"github.com/shibukawa/popcornweb/pw"
-	"github.com/shibukawa/popcornweb/pwpage"
+	"auction/resources/rooms"
 )
 
-func Load(w http.ResponseWriter, r *http.Request) {
-	user, ok := auth.User(r.Context())
-	if !ok {
-		pw.WriteProblem(w, r, pw.Unauthorized())
-		return
-	}
-	if _, err := queries.UpsertAccount(r.Context(), user.AccountID, user.DisplayName, user.Email); err != nil {
-		pw.WriteProblem(w, r, err)
-		return
-	}
-	route, err := DecodeRoute(r)
-	if err != nil {
-		pw.WriteProblem(w, r, err)
-		return
-	}
-	_ = route
-	params := PageParams{
-		ViewerAccountID: user.AccountID,
-		DisplayName:     user.DisplayName,
-		Email:           user.Email,
-		LogoutPath:      url.URL{Path: "/auth/logout"},
-		Live:            pw.WantsLive(r),
-	}
-	wrappers := []pwpage.Wrapper{BindLayout(LayoutParams{})}
-	if err := pwpage.Render(w, r, wrappers, Page(params)); err != nil {
-		pw.WriteProblem(w, r, err)
-	}
-}
-
-func WatchRooms(ctx context.Context, viewerAccountID string) iter.Seq2[RoomList, error] {
+// WatchRooms is the lobby's live feed. It reads the Resource rooms.list, the
+// same function an MCP client reads, once now and again each time a tool
+// reports a change to the lobby, so a room another person opens appears
+// without a reload.
+//
+// It takes the request's context because it is a live external: a page reads
+// a one-shot value through load, and a feed is the one thing load cannot
+// express. The context carries the signed-in viewer rooms.List marks rooms for.
+func WatchRooms(ctx context.Context) iter.Seq2[RoomList, error] {
 	return func(yield func(RoomList, error) bool) {
 		changed, unsubscribe := lobby.Subscribe()
 		defer unsubscribe()
 
 		for {
-			rooms, err := loadRooms(ctx, viewerAccountID)
-			if !yield(RoomList{Rooms: rooms, HasRooms: len(rooms) > 0}, err) {
+			list, err := rooms.List(ctx, rooms.ListInput{})
+			if err != nil {
+				yield(RoomList{}, err)
+				return
+			}
+			if !yield(fromList(list), nil) {
 				return
 			}
 			select {
@@ -63,29 +45,29 @@ func WatchRooms(ctx context.Context, viewerAccountID string) iter.Seq2[RoomList,
 	}
 }
 
-func loadRooms(ctx context.Context, viewerAccountID string) ([]Room, error) {
-	rooms := make([]Room, 0)
-	for room, err := range queries.ListOpenRooms(ctx, viewerAccountID) {
-		if err != nil {
-			return nil, err
-		}
-		rooms = append(rooms, Room{
-			Id:                 room.Id,
-			Path:               RoomPath(room.Id),
-			CreatorName:        room.CreatorDisplayName,
-			Title:              room.Title,
-			Subject:            room.Subject,
-			SubjectDescription: room.SubjectDescription,
-			StartingAmount:     room.StartingAmount,
-			CreatedAt:          room.CreatedAt,
-			ParticipantCount:   room.ParticipantCount,
-			IsCreator:          room.IsCreator,
-			IsParticipant:      room.IsParticipant,
+// fromList copies the Resource into the type the template declares.
+func fromList(list rooms.RoomList) RoomList {
+	out := RoomList{Rooms: make([]Room, 0, len(list.Rooms)), Count: list.Count}
+	for _, room := range list.Rooms {
+		out.Rooms = append(out.Rooms, Room{
+			Id:                  room.ID,
+			Path:                url.URL{Path: "/rooms/" + strconv.Itoa(room.ID)},
+			Title:               room.Title,
+			Subject:             room.Subject,
+			SubjectDescription:  room.SubjectDescription,
+			CreatorName:         room.CreatorName,
+			StartingAmount:      room.StartingAmount,
+			CreatedAt:           room.CreatedAt,
+			ParticipantCount:    room.ParticipantCount,
+			ViewerIsCreator:     room.ViewerIsCreator,
+			ViewerIsParticipant: room.ViewerIsParticipant,
 		})
 	}
-	return rooms, nil
+	return out
 }
 
+// FormatDollars renders the whole dollars of an amount in cents, grouped by
+// thousands.
 func FormatDollars(cents int) string {
 	digits := strconv.Itoa(cents / 100)
 	for index := len(digits) - 3; index > 0; index -= 3 {
@@ -94,6 +76,7 @@ func FormatDollars(cents int) string {
 	return digits
 }
 
+// FormatCents renders the two cent digits of an amount in cents.
 func FormatCents(cents int) string {
 	remainder := cents % 100
 	if remainder < 10 {
@@ -102,10 +85,7 @@ func FormatCents(cents int) string {
 	return strconv.Itoa(remainder)
 }
 
+// FormatCreatedAt renders when a room opened.
 func FormatCreatedAt(createdAt time.Time) string {
 	return createdAt.Local().Format("Jan 2, 15:04")
-}
-
-func RoomPath(roomID int) url.URL {
-	return url.URL{Path: "/rooms/" + strconv.Itoa(roomID)}
 }

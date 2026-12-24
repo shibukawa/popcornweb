@@ -1,21 +1,34 @@
 package id_
 
+// The room at /rooms/{id} reads the Resources me.get and rooms.get, and its
+// live feed reads rooms.get again whenever a tool changes the room. Its forms
+// post to the tools rooms.join, rooms.bid, rooms.message and rooms.close. Who
+// may use which is decided inside each tool, so a form the page does not show
+// someone is refused for them all the same.
+import "auction/resources/me"
+import "auction/resources/rooms"
+
+// A room that does not exist makes rooms.get return pw.ErrNotFound, and the
+// page answers 404 before writing anything.
+load viewer = me.Get()
+load room = rooms.Get(id: id)
+
+external FormatDollars(cents: int): string
+
+external FormatCents(cents: int): string
+
+external AmountValue(cents: int): string
+
+external FormatCreatedAt(createdAt: datetime): string
+
+// A live external returns a type the template declares, so the feed copies
+// rooms.get into these. The fields are the Resource's, by the same names.
 type AuctionRoom {
-  id: int
-  path: url
-  creatorName: string
-  title: string
-  subject: string
-  subjectDescription: string
   status: string
   startingAmount: int
   currentAmount: int
-  hasWinningBid: bool
-  winningBidderName: string
   createdAt: datetime
   participantCount: int
-  viewerIsCreator: bool
-  viewerIsParticipant: bool
 }
 
 type AuctionEvent {
@@ -27,23 +40,15 @@ type AuctionEvent {
   createdAt: datetime
 }
 
-type AuctionSnapshot { room: AuctionRoom, events: AuctionEvent[], hasEvents: bool }
+type AuctionSnapshot { room: AuctionRoom, events: AuctionEvent[], eventCount: int }
 
-external FormatDollars(cents: int): string
+external live WatchAuction(roomID: int): AuctionSnapshot
 
-external FormatCents(cents: int): string
-
-external AmountValue(cents: int): string
-
-external FormatCreatedAt(createdAt: datetime): string
-
-external live WatchAuction(roomID: int, viewerAccountID: string): AuctionSnapshot
-
-component AuctionActivity(roomID: int, viewerAccountID: string): html {
+component AuctionActivity(roomID: int): html {
   <section
     class="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm"
     aria-live="polite">
-    {await snapshot = WatchAuction(roomID, viewerAccountID)}
+    {await snapshot = WatchAuction(roomID)}
       <div class="border-b border-stone-100 bg-stone-950 p-6 text-white sm:p-8">
         <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -64,7 +69,7 @@ component AuctionActivity(roomID: int, viewerAccountID: string): html {
       </div>
 
       <div class="p-4 sm:p-6">
-        {if snapshot.hasEvents}
+        {if snapshot.eventCount > 0}
           <div class="space-y-3">
             {for event in snapshot.events}
               {if event.eventType == "bid"}
@@ -106,7 +111,7 @@ component AuctionActivity(roomID: int, viewerAccountID: string): html {
   </section>
 }
 
-export component Page(room: AuctionRoom, viewerAccountID: string, displayName: string, email: string, bidPath: url, messagePath: url, closePath: url, live: bool): html {
+export component Page(id: int): html {
   <script component>
   export function setup({ el, onSignal }) {
     onSignal("auction.closed", () => {
@@ -116,7 +121,7 @@ export component Page(room: AuctionRoom, viewerAccountID: string, displayName: s
     });
   }
 </script>
-  <main class="min-h-screen bg-stone-50 text-stone-950" data-room-status="{room.status}">
+  <main class="min-h-screen bg-stone-50 text-stone-950" data-room-status="{room.Status}">
     <div class="mx-auto max-w-6xl px-5 py-8 sm:px-8 lg:px-10">
       <header class="flex flex-col gap-5 border-b border-stone-200 pb-8 sm:flex-row sm:items-center sm:justify-between">
         <div class="flex items-center gap-4">
@@ -125,21 +130,19 @@ export component Page(room: AuctionRoom, viewerAccountID: string, displayName: s
             href="/">A</a>
           <div>
             <p class="text-xs font-bold tracking-[0.2em] text-amber-700 uppercase">Auction room</p>
-            <h1 class="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{room.title}</h1>
+            <h1 class="mt-1 text-2xl font-black tracking-tight sm:text-3xl">{room.Title}</h1>
           </div>
         </div>
         <div class="flex items-center gap-4">
           <div class="text-right">
-            <p class="text-sm font-bold">{displayName}</p>
-            <p class="max-w-52 truncate text-xs text-stone-500">{email}</p>
+            <p class="text-sm font-bold">{viewer.DisplayName}</p>
+            <p class="max-w-52 truncate text-xs text-stone-500">{viewer.Email}</p>
           </div>
-          {if not live}
-            <form method="post" action="/auth/logout">
-              <button
-                class="rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-semibold shadow-sm transition hover:border-stone-950 hover:bg-stone-950 hover:text-white"
-                type="submit">Log out</button>
-            </form>
-          {/if}
+          <form method="post" action="/auth/logout">
+            <button
+              class="rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-semibold shadow-sm transition hover:border-stone-950 hover:bg-stone-950 hover:text-white"
+              type="submit">Log out</button>
+          </form>
         </div>
       </header>
 
@@ -147,107 +150,105 @@ export component Page(room: AuctionRoom, viewerAccountID: string, displayName: s
         <div class="min-w-0 space-y-5">
           <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm sm:p-8">
             <div class="flex flex-wrap items-center gap-2">
-              {if room.viewerIsCreator}<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-800">You're the host</span>{/if}
-              {if room.viewerIsParticipant}<span class="rounded-full bg-stone-100 px-3 py-1 text-xs font-black text-stone-600">Joined</span>{/if}
-              {if not room.viewerIsCreator and not room.viewerIsParticipant}<span class="rounded-full bg-stone-100 px-3 py-1 text-xs font-black text-stone-600">Watching</span>{/if}
+              {if room.ViewerIsCreator}<span class="rounded-full bg-amber-100 px-3 py-1 text-xs font-black text-amber-800">You're the host</span>{/if}
+              {if room.ViewerIsParticipant}<span class="rounded-full bg-stone-100 px-3 py-1 text-xs font-black text-stone-600">Joined</span>{/if}
+              {if not room.ViewerIsCreator and not room.ViewerIsParticipant}<span class="rounded-full bg-stone-100 px-3 py-1 text-xs font-black text-stone-600">Watching</span>{/if}
             </div>
             <p class="mt-4 text-xs font-bold tracking-[0.2em] text-amber-700 uppercase">Item for sale</p>
-            <h2 class="mt-2 text-2xl font-black tracking-tight">{room.subject}</h2>
-            {if room.subjectDescription != ""}<p class="mt-3 whitespace-pre-wrap text-sm leading-7 text-stone-600">{room.subjectDescription}</p>{/if}
+            <h2 class="mt-2 text-2xl font-black tracking-tight">{room.Subject}</h2>
+            {if room.SubjectDescription != ""}<p class="mt-3 whitespace-pre-wrap text-sm leading-7 text-stone-600">{room.SubjectDescription}</p>{/if}
             <div class="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-xs text-stone-500">
-              <span>Host <strong class="text-stone-700">{room.creatorName}</strong></span>
-              <span>Start ${FormatDollars(room.startingAmount)}.{FormatCents(room.startingAmount)}</span>
+              <span>Host <strong class="text-stone-700">{room.CreatorName}</strong></span>
+              <span>Start ${FormatDollars(room.StartingAmount)}.{FormatCents(room.StartingAmount)}</span>
             </div>
           </div>
 
-          <AuctionActivity roomID="{room.id}" viewerAccountID="{viewerAccountID}"/>
+          <AuctionActivity roomID="{room.ID}"/>
         </div>
 
-        {if not live}
-          <aside class="space-y-5">
-            {if room.status == "open" and room.viewerIsParticipant}
-              <div class="rounded-3xl bg-amber-400 p-6 shadow-xl shadow-amber-200/50">
-                <p class="text-xs font-black tracking-[0.2em] text-stone-700 uppercase">Place a bid</p>
-                <h2 class="mt-2 text-2xl font-black tracking-tight">Place the next bid</h2>
-                <p class="mt-2 text-sm leading-6 text-stone-700">Enter an amount above the current
-                  ${FormatDollars(room.currentAmount)}.{FormatCents(room.currentAmount)}.</p>
-                <form class="mt-5 space-y-3" method="post" action="{bidPath}">
-                  <label class="block">
-                    <span class="sr-only">Bid amount</span>
-                    <input
-                      class="w-full rounded-xl border-2 border-stone-950/15 bg-white px-4 py-3 text-lg font-black tabular-nums text-stone-950 outline-none transition focus:border-stone-950"
-                      name="amount"
-                      type="number"
-                      min="{AmountValue(room.currentAmount + 1)}"
-                      step="0.01"
-                      required
-                      placeholder="Your bid">
-                  </label>
-                  <button
-                    class="w-full rounded-xl bg-stone-950 px-4 py-3.5 text-sm font-black text-white transition hover:bg-stone-800"
-                    type="submit">Place bid</button>
-                </form>
-              </div>
-            {else if room.status == "open" and room.viewerIsCreator}
-              <div class="rounded-3xl bg-stone-950 p-6 text-white shadow-xl shadow-stone-300/40">
-                <p class="text-xs font-bold tracking-[0.2em] text-amber-400 uppercase">Host controls</p>
-                <h2 class="mt-2 text-2xl font-black tracking-tight">Host menu</h2>
-                <form class="mt-5 space-y-3" method="post" action="{messagePath}">
-                  <label class="block">
-                    <span class="mb-1.5 block text-xs font-bold text-stone-300">Comment to the room</span>
-                    <textarea
-                      class="w-full resize-none rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"
-                      name="message"
-                      rows="4"
-                      maxlength="500"
-                      required
-                      placeholder="Bidding is open!"></textarea>
-                  </label>
-                  <button
-                    class="w-full rounded-xl bg-amber-400 px-4 py-3.5 text-sm font-black text-stone-950 transition hover:bg-amber-300"
-                    type="submit">Send comment</button>
-                </form>
-                <form
-                  class="mt-6 border-t border-stone-800 pt-5"
-                  method="post"
-                  action="{closePath}">
-                  <p class="mb-3 text-xs leading-5 text-stone-400">Closing stops every further bid and comment.</p>
-                  <button
-                    class="w-full rounded-xl border border-rose-400/60 px-4 py-3 text-sm font-bold text-rose-300 transition hover:bg-rose-400 hover:text-stone-950"
-                    type="submit">Close the auction</button>
-                </form>
-              </div>
-            {else if room.status == "open" and not room.viewerIsCreator and not room.viewerIsParticipant}
-              <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
-                <p class="text-xs font-bold tracking-[0.2em] text-amber-700 uppercase">Join this room</p>
-                <h2 class="mt-2 text-2xl font-black tracking-tight">Join the bidding</h2>
-                <p class="mt-2 text-sm leading-6 text-stone-600">Join and you can bid straight from this page.</p>
-                <form class="mt-5" method="post" action="/rooms/join">
-                  <input type="hidden" name="room_id" value="{room.id}">
-                  <button
-                    class="w-full rounded-xl bg-stone-950 px-4 py-3.5 text-sm font-black text-white transition hover:bg-stone-800"
-                    type="submit">Join</button>
-                </form>
-              </div>
-            {else}
-              <div class="rounded-3xl border border-amber-200 bg-amber-50 p-6 shadow-sm">
-                <p class="text-xs font-black tracking-[0.2em] text-amber-700 uppercase">Auction result</p>
-                {if room.hasWinningBid}
-                  <h2 class="mt-2 text-2xl font-black tracking-tight">{room.winningBidderName}
-                    won the lot</h2>
-                  <p class="mt-4 text-4xl font-black tabular-nums text-stone-950">${FormatDollars(room.currentAmount)}<span class="text-2xl">.{FormatCents(room.currentAmount)}</span></p>
-                  <p class="mt-3 text-sm leading-6 text-stone-600">This auction is closed. Bids and comments are no longer accepted.</p>
-                {else}
-                  <h2 class="mt-2 text-2xl font-black tracking-tight">No winner</h2>
-                  <p class="mt-3 text-sm leading-6 text-stone-600">The auction closed without a single bid.</p>
-                {/if}
-              </div>
-            {/if}
-            <a
-              class="block rounded-3xl border border-stone-200 bg-white p-5 text-center text-sm font-bold text-stone-700 no-underline shadow-sm transition hover:border-amber-300 hover:text-amber-800"
-              href="/">← Back to the lobby</a>
-          </aside>
-        {/if}
+        <aside class="space-y-5">
+          {if room.Status == "open" and room.ViewerIsParticipant}
+            <div class="rounded-3xl bg-amber-400 p-6 shadow-xl shadow-amber-200/50">
+              <p class="text-xs font-black tracking-[0.2em] text-stone-700 uppercase">Place a bid</p>
+              <h2 class="mt-2 text-2xl font-black tracking-tight">Place the next bid</h2>
+              <p class="mt-2 text-sm leading-6 text-stone-700">Enter an amount above the current
+                ${FormatDollars(room.CurrentAmount)}.{FormatCents(room.CurrentAmount)}.</p>
+              <form class="mt-5 space-y-3" server-action="rooms.bid">
+                <input type="hidden" name="room_id" value="{room.ID}">
+                <label class="block">
+                  <span class="sr-only">Bid amount</span>
+                  <input
+                    class="w-full rounded-xl border-2 border-stone-950/15 bg-white px-4 py-3 text-lg font-black tabular-nums text-stone-950 outline-none transition focus:border-stone-950"
+                    name="amount"
+                    type="number"
+                    min="{AmountValue(room.CurrentAmount + 1)}"
+                    step="0.01"
+                    required
+                    placeholder="Your bid">
+                </label>
+                <button
+                  class="w-full rounded-xl bg-stone-950 px-4 py-3.5 text-sm font-black text-white transition hover:bg-stone-800"
+                  type="submit">Place bid</button>
+              </form>
+            </div>
+          {else if room.Status == "open" and room.ViewerIsCreator}
+            <div class="rounded-3xl bg-stone-950 p-6 text-white shadow-xl shadow-stone-300/40">
+              <p class="text-xs font-bold tracking-[0.2em] text-amber-400 uppercase">Host controls</p>
+              <h2 class="mt-2 text-2xl font-black tracking-tight">Host menu</h2>
+              <form class="mt-5 space-y-3" server-action="rooms.message">
+                <input type="hidden" name="room_id" value="{room.ID}">
+                <label class="block">
+                  <span class="mb-1.5 block text-xs font-bold text-stone-300">Comment to the room</span>
+                  <textarea
+                    class="w-full resize-none rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"
+                    name="message"
+                    rows="4"
+                    maxlength="500"
+                    required
+                    placeholder="Bidding is open!"></textarea>
+                </label>
+                <button
+                  class="w-full rounded-xl bg-amber-400 px-4 py-3.5 text-sm font-black text-stone-950 transition hover:bg-amber-300"
+                  type="submit">Send comment</button>
+              </form>
+              <form class="mt-6 border-t border-stone-800 pt-5" server-action="rooms.close">
+                <input type="hidden" name="room_id" value="{room.ID}">
+                <p class="mb-3 text-xs leading-5 text-stone-400">Closing stops every further bid and comment.</p>
+                <button
+                  class="w-full rounded-xl border border-rose-400/60 px-4 py-3 text-sm font-bold text-rose-300 transition hover:bg-rose-400 hover:text-stone-950"
+                  type="submit">Close the auction</button>
+              </form>
+            </div>
+          {else if room.Status == "open" and not room.ViewerIsCreator and not room.ViewerIsParticipant}
+            <div class="rounded-3xl border border-stone-200 bg-white p-6 shadow-sm">
+              <p class="text-xs font-bold tracking-[0.2em] text-amber-700 uppercase">Join this room</p>
+              <h2 class="mt-2 text-2xl font-black tracking-tight">Join the bidding</h2>
+              <p class="mt-2 text-sm leading-6 text-stone-600">Join and you can bid straight from this page.</p>
+              <form class="mt-5" server-action="rooms.join">
+                <input type="hidden" name="room_id" value="{room.ID}">
+                <button
+                  class="w-full rounded-xl bg-stone-950 px-4 py-3.5 text-sm font-black text-white transition hover:bg-stone-800"
+                  type="submit">Join</button>
+              </form>
+            </div>
+          {else}
+            <div class="rounded-3xl border border-amber-200 bg-amber-50 p-6 shadow-sm">
+              <p class="text-xs font-black tracking-[0.2em] text-amber-700 uppercase">Auction result</p>
+              {if room.HasWinningBid}
+                <h2 class="mt-2 text-2xl font-black tracking-tight">{room.WinningBidderName}
+                  won the lot</h2>
+                <p class="mt-4 text-4xl font-black tabular-nums text-stone-950">${FormatDollars(room.CurrentAmount)}<span class="text-2xl">.{FormatCents(room.CurrentAmount)}</span></p>
+                <p class="mt-3 text-sm leading-6 text-stone-600">This auction is closed. Bids and comments are no longer accepted.</p>
+              {else}
+                <h2 class="mt-2 text-2xl font-black tracking-tight">No winner</h2>
+                <p class="mt-3 text-sm leading-6 text-stone-600">The auction closed without a single bid.</p>
+              {/if}
+            </div>
+          {/if}
+          <a
+            class="block rounded-3xl border border-stone-200 bg-white p-5 text-center text-sm font-bold text-stone-700 no-underline shadow-sm transition hover:border-amber-300 hover:text-amber-800"
+            href="/">← Back to the lobby</a>
+        </aside>
       </div>
     </div>
   </main>

@@ -1,0 +1,464 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/base64"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"os"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"auction/handlers"
+	"auction/internal/lobby"
+	"auction/pages"
+
+	"github.com/shibukawa/popcornweb/plugin/auth"
+	"github.com/shibukawa/popcornweb/pw"
+	"github.com/shibukawa/popcornweb/pwtest"
+	"github.com/shibukawa/popcornweb/testutil"
+	"github.com/shibukawa/tinybind-go/configbind"
+)
+
+// The tests run the application as main wires it: the page tree on the
+// handlers mux, the account resolver installed, a SQLite database migrated
+// from migrations/, and a real OIDC sign-in against the development identity
+// provider pw dev runs, with the roster in devidp.toml. Nobody is signed in by
+// a shortcut, so the path protection, the account provisioning at sign-in and
+// the session are the ones a deployment has.
+func TestMain(m *testing.M) {
+	// Configuration comes from the test, not from a file next to it.
+	pw.SetConfigLoadOptions(configbind.LoadOptions{
+		Vendor: "popcornweb-test", Tool: "auction", FileName: "missing.toml",
+		Args: []string{}, Environ: []string{},
+	})
+	handlers.RegisterAccounts()
+	os.Exit(m.Run())
+}
+
+const origin = "http://127.0.0.1"
+
+// app starts the application with what config.dev.toml turns on, on a
+// database of its own.
+func app(t *testing.T) *testutil.Server {
+	t.Helper()
+	return testutil.TestRun(t, mux(), func(config *testutil.Config) {
+		config.Update(func(server *pw.ServerConfig) {
+			server.Public.Enabled = false
+			server.MCP = "/mcp"
+			server.MCPOrigin = origin
+		})
+		config.Update(func(middleware *pw.MiddlewareConfig) {
+			middleware.RDB = pw.RDBConfig{
+				Enabled: true,
+				Connections: []pw.RDBConnectionConfig{{
+					DSN:            "sqlite://:memory:",
+					ConnectTimeout: time.Second,
+					MaxOpenConns:   1,
+					MaxIdleConns:   1,
+				}},
+			}
+		})
+		config.Update(func(security *pw.SecurityConfig) {
+			security.CSRF.Enabled = true
+			security.CSRF.Include = []string{"/", "/rooms/**", "/_tool/**", "/auth/logout"}
+		})
+		config.Update(func(session *pw.SessionConfig) {
+			session.Enabled = true
+			session.Backend = "cookie"
+			session.Retention = time.Hour
+			session.Cookie.Secure = false
+			session.Keyring.Secret = base64.StdEncoding.EncodeToString(make([]byte, 32))
+		})
+		config.Update(func(settings *auth.Config) {
+			settings.Enabled = true
+			settings.Backend = "rdb"
+			settings.Mode = "oidc_only"
+			settings.PostLoginPath = "/"
+			settings.Protection.Include = []string{"/", "/rooms", "/rooms/**"}
+			settings.Protection.Unauthenticated = "redirect"
+			settings.OIDC.Scopes = []string{"profile", "email"}
+			settings.OIDC.IdentityClaim = "sub"
+			settings.OIDC.Admission = "authenticated"
+			settings.OIDC.AutoProvision = true
+			settings.OIDC.AllowLoopbackHTTP = true
+		})
+	}, testutil.WithMigrations("../../migrations"), testutil.WithIdentityProvider(
+		testutil.WithIdPConfig("../../devidp.toml"),
+		testutil.WithLoginUser("alice"),
+		testutil.WithIdPBinding(func(config *testutil.Config, idp testutil.IdPInfo) {
+			config.Update(func(settings *auth.Config) {
+				settings.OIDC.Issuer = idp.Issuer
+				settings.OIDC.ClientID = idp.ClientID
+				settings.OIDC.ClientSecret = idp.ClientSecret
+			})
+		}),
+	))
+}
+
+// mux is the application's mux, composed once as main composes it.
+var mux = sync.OnceValue(func() *pw.ServeMux {
+	mux := handlers.Handlers()
+	pages.Register(mux)
+	return mux
+})
+
+// browser is a person with no script: it keeps cookies and follows
+// redirects, which is all a sign-in and a form need.
+type browser struct {
+	t      *testing.T
+	base   string
+	client *http.Client
+	csrf   string
+}
+
+// signIn opens the lobby as one of devidp.toml's users. The protected path
+// sends the browser through the identity provider, which signs in the
+// pre-selected user and returns it to the lobby.
+func signIn(t *testing.T, server *testutil.Server, user string) *browser {
+	t.Helper()
+	server.LoginAs(t, user)
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &browser{t: t, base: server.URL, client: &http.Client{Jar: jar}}
+	if status, page := b.get("/"); status != http.StatusOK || !strings.Contains(page, "AUCTION ROOM") {
+		t.Fatalf("%s signing in: %d\n%s", user, status, page)
+	}
+	return b
+}
+
+var csrfField = regexp.MustCompile(`name="_csrf" value="([^"]+)"`)
+
+func (b *browser) read(response *http.Response, err error) (int, string) {
+	b.t.Helper()
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	if match := csrfField.FindSubmatch(body); match != nil {
+		b.csrf = string(match[1])
+	}
+	return response.StatusCode, string(body)
+}
+
+func (b *browser) get(path string) (int, string) {
+	b.t.Helper()
+	request, err := http.NewRequest(http.MethodGet, b.base+path, nil)
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	request.Header.Set("Accept", "text/html")
+	return b.read(b.client.Do(request))
+}
+
+// submit posts a form the page at path rendered: its fields, the tool it
+// names, and the CSRF token every form carries.
+func (b *browser) submit(path, operation string, fields url.Values) (int, string) {
+	b.t.Helper()
+	fields.Set("_action", operation)
+	fields.Set("_csrf", b.csrf)
+	request, err := http.NewRequest(http.MethodPost, b.base+path, strings.NewReader(fields.Encode()))
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	request.Header.Set("Accept", "text/html")
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	// A browser names the page's origin on a POST, and CSRF checks it.
+	request.Header.Set("Origin", b.base)
+	return b.read(b.client.Do(request))
+}
+
+// A host opens a room, a bidder joins and bids, and the host closes it. Every
+// step is a form on a page that runs a tool and redirects back, and the page
+// that comes back is a fresh load of the Resources.
+func TestAuctionInTheBrowser(t *testing.T) {
+	server := app(t)
+
+	// Signing in provisioned the account, which the header reads back
+	// through me.get.
+	alice := signIn(t, server, "alice")
+	if _, page := alice.get("/"); !strings.Contains(page, "alice@example.com") || !strings.Contains(page, "No rooms yet") ||
+		!strings.Contains(page, `name="_action" value="rooms.create"`) {
+		t.Fatalf("alice's empty lobby:\n%s", page)
+	}
+
+	// A tool that changes a room tells the lobby, which is what wakes the
+	// pages' live feeds.
+	changed, unsubscribe := lobby.Subscribe()
+	defer unsubscribe()
+	status, page := alice.submit("/", "rooms.create", url.Values{
+		"title": {"Weekend <auction>"}, "subject": {"Wristwatch"},
+		"subject_description": {"Runs fast"}, "starting_amount": {"10.50"},
+	})
+	if status != http.StatusOK || !strings.Contains(page, "Weekend &lt;auction&gt;") || !strings.Contains(page, "Your room") ||
+		!strings.Contains(page, `href="/rooms/1"`) {
+		t.Fatalf("after rooms.create: %d\n%s", status, page)
+	}
+	select {
+	case <-changed:
+	default:
+		t.Error("rooms.create did not notify the lobby")
+	}
+	// The binder's checks are the tool's, so a bad figure is a 400.
+	if status, page := alice.submit("/", "rooms.create", url.Values{
+		"title": {"x"}, "subject": {"y"}, "starting_amount": {"ten"},
+	}); status != http.StatusBadRequest {
+		t.Errorf("a malformed starting amount: %d\n%s", status, page)
+	}
+
+	bob := signIn(t, server, "bob")
+	if _, page := bob.get("/"); !strings.Contains(page, `name="room_id" value="1"`) || !strings.Contains(page, ">Join</button>") {
+		t.Fatalf("bob's lobby offers no join:\n%s", page)
+	}
+	// Bidding before joining is refused by the tool, which is the record
+	// rule: the page shows bob no bid form, and the tool refuses him anyway.
+	if status, page := bob.submit("/rooms/1", "rooms.bid", url.Values{"room_id": {"1"}, "amount": {"20"}}); status != http.StatusUnprocessableEntity ||
+		!strings.Contains(page, "join auction room 1 with rooms.join before bidding") {
+		t.Errorf("a bid before joining: %d\n%s", status, page)
+	}
+	if status, page := bob.submit("/", "rooms.join", url.Values{"room_id": {"1"}}); status != http.StatusOK || !strings.Contains(page, ">Joined</a>") {
+		t.Fatalf("after rooms.join: %d\n%s", status, page)
+	}
+
+	roomChanged, unsubscribeRoom := lobby.SubscribeRoom(1)
+	defer unsubscribeRoom()
+	status, page = bob.get("/rooms/1")
+	if status != http.StatusOK || !strings.Contains(page, `value="rooms.bid"`) || strings.Contains(page, `value="rooms.close"`) {
+		t.Fatalf("bob's room page: %d\n%s", status, page)
+	}
+	if status, page := bob.submit("/rooms/1", "rooms.bid", url.Values{"room_id": {"1"}, "amount": {"10.50"}}); status != http.StatusUnprocessableEntity ||
+		!strings.Contains(page, "bid above the current amount of $10.50") {
+		t.Errorf("a bid at the current amount: %d\n%s", status, page)
+	}
+	// The room's activity is a live feed, which a document request renders in
+	// full: the bid is in the page that comes back.
+	if status, page := bob.submit("/rooms/1", "rooms.bid", url.Values{"room_id": {"1"}, "amount": {"12"}}); status != http.StatusOK ||
+		!strings.Contains(page, "Bid by Bob") || !strings.Contains(page, `$12<span class="text-2xl sm:text-3xl">.00</span>`) {
+		t.Fatalf("after rooms.bid: %d\n%s", status, page)
+	}
+	select {
+	case <-roomChanged:
+	default:
+		t.Error("rooms.bid did not notify the room")
+	}
+	// Only the host closes a room. The page renders bob no close form, and
+	// the tool refuses the post all the same.
+	if status, page := bob.submit("/rooms/1", "rooms.close", url.Values{"room_id": {"1"}}); status != http.StatusUnprocessableEntity ||
+		!strings.Contains(page, "only the host of auction room 1 can close it") {
+		t.Errorf("bob closing alice's room: %d\n%s", status, page)
+	}
+
+	if _, page := alice.get("/rooms/1"); !strings.Contains(page, `value="rooms.message"`) || !strings.Contains(page, `value="rooms.close"`) {
+		t.Fatalf("alice's host controls:\n%s", page)
+	}
+	if status, page := alice.submit("/rooms/1", "rooms.message", url.Values{"room_id": {"1"}, "message": {"Going once"}}); status != http.StatusOK {
+		t.Fatalf("after rooms.message: %d\n%s", status, page)
+	}
+	status, page = alice.submit("/rooms/1", "rooms.close", url.Values{"room_id": {"1"}})
+	if status != http.StatusOK || !strings.Contains(page, "Bob won the lot") || !strings.Contains(page, "Going once") ||
+		!strings.Contains(page, `data-room-status="closed"`) || strings.Contains(page, `value="rooms.close"`) {
+		t.Fatalf("after rooms.close: %d\n%s", status, page)
+	}
+	// A closed room is no longer in the lobby.
+	if _, page := bob.get("/"); strings.Contains(page, "Weekend &lt;auction&gt;") {
+		t.Errorf("the closed room is still listed:\n%s", page)
+	}
+
+	// A room that is not there is the Resource's pw.ErrNotFound, and the
+	// route's own decoding refuses an id that is not a number.
+	if status, _ := alice.get("/rooms/99"); status != http.StatusNotFound {
+		t.Errorf("a missing room: %d", status)
+	}
+	if status, _ := alice.get("/rooms/0"); status != http.StatusNotFound {
+		t.Errorf("room 0: %d", status)
+	}
+	if status, _ := alice.get("/rooms/abc"); status != http.StatusBadRequest {
+		t.Errorf("a malformed room id: %d", status)
+	}
+}
+
+// An open screen redraws when a tool changes what it shows: the tool tells
+// internal/lobby, which wakes the page's live feed, and the feed reads the
+// Resource again and delivers the result.
+func TestLiveScreensRedrawAfterATool(t *testing.T) {
+	server := app(t)
+	alice := signIn(t, server, "alice")
+	bob := signIn(t, server, "bob")
+
+	// The lobby: a room alice opens appears on bob's screen.
+	lobbyScreen := live(t, bob, "/")
+	for !strings.Contains(lobbyScreen(), "No rooms yet") {
+	}
+	alice.submit("/", "rooms.create", url.Values{"title": {"Live"}, "subject": {"Vase"}, "starting_amount": {"1"}})
+	for !strings.Contains(lobbyScreen(), "Vase") {
+	}
+
+	// The room: alice's comment appears on bob's screen.
+	roomScreen := live(t, bob, "/rooms/1")
+	for !strings.Contains(roomScreen(), "No bids or comments yet") {
+	}
+	if status, page := alice.submit("/rooms/1", "rooms.message", url.Values{"room_id": {"1"}, "message": {"Welcome, bidders"}}); status != http.StatusOK {
+		t.Fatalf("rooms.message: %d\n%s", status, page)
+	}
+	for !strings.Contains(roomScreen(), "Welcome, bidders") {
+	}
+}
+
+// live opens a page's delivery stream, as the browser runtime does for a
+// screen with a live feed, and returns a function reading the next record.
+// The stream opens with what the document would carry, then each value the
+// feed yields.
+func live(t *testing.T, b *browser, path string) func() string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	t.Cleanup(cancel)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, b.base+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set(pw.ResponseModeHeader, pw.LiveResponseMode)
+	response, err := b.client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { response.Body.Close() })
+	if response.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(response.Body)
+		t.Fatalf("live %s: %d\n%s", path, response.StatusCode, body)
+	}
+	records := bufio.NewScanner(response.Body)
+	records.Buffer(make([]byte, 0, 64<<10), 1<<20)
+	return func() string {
+		t.Helper()
+		if !records.Scan() {
+			t.Fatalf("the live stream of %s ended: %v", path, records.Err())
+		}
+		return records.Text()
+	}
+}
+
+// Nobody signed in reaches no data. A page sends the visitor to the login;
+// the JSON entry, which is not a protected path, is refused by the
+// Resource's own Authorize.
+func TestAnonymousVisitor(t *testing.T) {
+	server := app(t)
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	request, err := http.NewRequest(http.MethodGet, server.URL+"/rooms/1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Accept", "text/html")
+	response, err := client.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusSeeOther && response.StatusCode != http.StatusFound ||
+		!strings.Contains(response.Header.Get("Location"), "/auth/login") {
+		t.Errorf("an anonymous room page: %d %s", response.StatusCode, response.Header.Get("Location"))
+	}
+	for _, path := range []string{"/_r/rooms", "/_r/me"} {
+		response, err := client.Get(server.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != http.StatusUnauthorized {
+			t.Errorf("anonymous GET %s: %d", path, response.StatusCode)
+		}
+	}
+}
+
+// signedInAgent runs an Agent's requests with a signed-in browser's cookies,
+// through the whole middleware chain a deployment has. The endpoint names no
+// authorization server, so the session is how it knows who is calling.
+type signedInAgent struct{ b *browser }
+
+func (s signedInAgent) Exchange(request pwtest.Request) pwtest.Response {
+	s.b.t.Helper()
+	built, err := http.NewRequest(request.ResolvedMethod(), s.b.base+request.ResolvedTarget(), bytes.NewReader(request.Body))
+	if err != nil {
+		s.b.t.Fatal(err)
+	}
+	for _, header := range request.SortedHeader() {
+		built.Header.Add(header.Name, header.Value)
+	}
+	response, err := s.b.client.Do(built)
+	if err != nil {
+		s.b.t.Fatal(err)
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(response.Body)
+	if err != nil {
+		s.b.t.Fatal(err)
+	}
+	return pwtest.Response{Status: response.StatusCode, Header: response.Header, Body: body}
+}
+
+// An agent reaches the same functions over MCP: it opens a room with a tool,
+// reads the lobby and the room as Resources, and a person sees what it did.
+func TestAgentOverMCP(t *testing.T) {
+	server := app(t)
+	alice := signIn(t, server, "alice")
+	agent := pwtest.NewAgent(t, signedInAgent{alice}, "/mcp")
+	tools := map[string]pwtest.Tool{}
+	for _, tool := range agent.Tools() {
+		tools[tool.Name] = tool
+	}
+	t.Logf("tools/list: %v", agent.ToolNames())
+
+	created := callOperation(t, agent, tools, "rooms.create", `{"title":"From an agent","subject":"Lamp","starting_amount":"5"}`)
+	if created.IsError || !strings.Contains(string(created.Structured), `"roomId":1`) ||
+		created.Text != "Opened auction room 1 at $5.00." {
+		t.Fatalf("rooms.create: %+v", created)
+	}
+	// The record rule reaches the agent as the tool's own message.
+	if refused := callOperation(t, agent, tools, "rooms.bid", `{"room_id":1,"amount":"6"}`); !refused.IsError ||
+		!strings.Contains(refused.Text, "join auction room 1 with rooms.join before bidding") {
+		t.Errorf("the host bidding in their own room: %+v", refused)
+	}
+
+	if read := agent.Read(origin + "/_r/rooms"); !strings.Contains(string(read.Data), `"title":"From an agent"`) ||
+		!strings.Contains(string(read.Data), `"viewerIsCreator":true`) {
+		t.Errorf("resources/read rooms: %+v %s", read, read.Data)
+	}
+	if read := agent.Read(origin + "/_r/me"); !strings.Contains(string(read.Data), `"email":"alice@example.com"`) {
+		t.Errorf("resources/read me: %+v %s", read, read.Data)
+	}
+
+	// The page shows the same data.
+	if _, page := alice.get("/"); !strings.Contains(page, "From an agent") {
+		t.Errorf("the lobby does not show the agent's room:\n%s", page)
+	}
+}
+
+// callOperation calls an operation by its ID however the endpoint exposes it:
+// as a tool of its own, or as an action of the tool its risk tier shares
+// (server.mcp_bundle = "tier", the default).
+func callOperation(t *testing.T, agent *pwtest.Agent, tools map[string]pwtest.Tool, operation, arguments string) pwtest.ToolResult {
+	t.Helper()
+	if _, ok := tools[operation]; ok {
+		return agent.Call(operation, arguments)
+	}
+	action := operation[strings.LastIndex(operation, ".")+1:]
+	for name, tool := range tools {
+		if !tool.ReadOnly && strings.Contains(string(tool.InputSchema), `"`+action+`"`) {
+			return agent.Call(name, `{"action":"`+action+`","args":`+arguments+`}`)
+		}
+	}
+	t.Fatalf("no tool carries %s: %v", operation, agent.ToolNames())
+	return pwtest.ToolResult{}
+}

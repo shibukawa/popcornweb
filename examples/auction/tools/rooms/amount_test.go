@@ -1,4 +1,4 @@
-package handlers
+package rooms
 
 import "testing"
 
@@ -27,5 +27,13 @@ func TestParseAmountCents(t *testing.T) {
 func TestParseAmountCentsRejectsOversizedFigure(t *testing.T) {
 	if _, err := parseAmountCents("99999999999999999999"); err == nil {
 		t.Error("parseAmountCents accepted a figure wider than an int")
+	}
+}
+
+func TestFormatCents(t *testing.T) {
+	for cents, want := range map[int]string{0: "$0.00", 5: "$0.05", 1001: "$10.01", 123450: "$1234.50"} {
+		if got := formatCents(cents); got != want {
+			t.Errorf("formatCents(%d) = %q, want %q", cents, got, want)
+		}
 	}
 }
