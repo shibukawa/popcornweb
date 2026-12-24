@@ -117,7 +117,7 @@ U1 は、tinybind-go v0.6.1 として出た (2026-12-23)。依頼からの変更
 | 作業 | 内容 |
 | --- | --- |
 | W4 | U2 を取り込む。ページの `load` (Resource だけ、並行実行、エラーから HTTP の状態への対応付け)、`server-action` (操作 ID → `tools/call` と同じディスパッチ → PRG / partial update) |
-| W4 | `Guard(ctx, in)`。`page.go` の `Load(w, r)`、`ServerAction(fn)`、`/_action/<hash>/…` を**消す** |
+| W4 | `page.go` の `Load(w, r)`、`ServerAction(fn)`、`/_action/<hash>/…` を**消す** (済: #30、#35)。`Guard` は設けない (§3.1。Resource の `Authorize` で足りる) |
 | W4 | `Invalidates` (U4) → partial update による再描画 |
 | W4 | `GET /_r/…` (Resource の JSON)、`POST /_tool/…`、`pw.PartialOf` の部分集合の照合 |
 
