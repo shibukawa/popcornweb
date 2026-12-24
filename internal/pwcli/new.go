@@ -445,11 +445,6 @@ func newPageWizardSteps(state projectState, destinations []string, defaults newO
 				description: "page.go holds a loader the template declares and binds; the handler is still generated",
 				apply:       func(target *newOptions) { target.Rung = pageRungLoader },
 			},
-			wizardChoice[newOptions]{
-				name:        "Handler Load",
-				description: "page.go owns the whole response; only the registration is generated",
-				apply:       func(target *newOptions) { target.Rung = pageRungHandler },
-			},
 		),
 	}
 	if len(trees) > 1 {

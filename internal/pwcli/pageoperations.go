@@ -3,6 +3,9 @@ package pwcli
 import (
 	"errors"
 	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"io/fs"
 	"path/filepath"
 	"sort"
@@ -78,6 +81,9 @@ func checkPageOperations(result routetree.Result, tools map[string]pageTool) err
 			where, action.Name))
 	}
 	for _, route := range result.Routes {
+		if problem := refuseRouteLoad(route); problem != "" {
+			problems = append(problems, problem)
+		}
 		for _, form := range route.Capabilities.Forms {
 			problems = append(problems, checkOperationForm(route.Path, form, tools)...)
 		}
@@ -138,4 +144,26 @@ func dedupe(sorted []string) []string {
 		}
 	}
 	return out
+}
+
+// refuseRouteLoad refuses a page.go declaring Load. A Load that takes the
+// writer and the request owned the page's whole response: it read data no
+// Resource exposes, so what a person saw was not what an agent could read.
+// Each of its jobs has a place now.
+func refuseRouteLoad(route routetree.Route) string {
+	if route.LogicFile == "" {
+		return ""
+	}
+	file, err := parser.ParseFile(token.NewFileSet(), route.LogicFile, nil, parser.SkipObjectResolution)
+	if err != nil {
+		return ""
+	}
+	for _, declaration := range file.Decls {
+		function, ok := declaration.(*ast.FuncDecl)
+		if ok && function.Recv == nil && function.Name.Name == "Load" {
+			return fmt.Sprintf("%s declares Load, which pages no longer have: read data with a load of a resources/ function, "+
+				"change it with a tools/ operation named in server-action, and require sign-in with auth.protection.include", route.LogicFile)
+		}
+	}
+	return ""
 }

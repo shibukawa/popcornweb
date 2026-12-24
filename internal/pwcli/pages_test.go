@@ -489,3 +489,27 @@ func LoadName(ctx context.Context, id string) (string, error) { return id, nil }
 		}
 	})
 }
+
+// A page.go declaring Load is refused, naming where each of its jobs goes now.
+func TestPageTreeRefusesAPageLoad(t *testing.T) {
+	root := writePageTreeFixture(t)
+	writeTestFile(t, filepath.Join(root, "pages", "page.go"), `package pages
+
+import "net/http"
+
+func Load(w http.ResponseWriter, r *http.Request) {}
+`)
+	previous, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(root); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chdir(previous)
+	var output strings.Builder
+	err = generateCode(context.Background(), &output)
+	if err == nil || !strings.Contains(err.Error(), "declares Load, which pages no longer have") {
+		t.Errorf("a page Load generated: %v\n%s", err, output.String())
+	}
+}

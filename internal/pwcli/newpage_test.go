@@ -123,28 +123,6 @@ func TestPlanPageLoaderRungWritesADeclaredLoader(t *testing.T) {
 	}
 }
 
-// The handler rung owns its response, which means composing the chain itself:
-// a handwritten Load cannot be called by the generated composer above it.
-func TestPlanPageHandlerRungComposesItsOwnChain(t *testing.T) {
-	state := pageProjectState(t)
-	plan, err := planPage(state, newOptions{
-		Kind: newKindPage, Package: "pages", Path: "/tasks", Rung: pageRungHandler,
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	load := plan.creates["pages/tasks/page.go"]
-	for _, want := range []string{
-		"func Load(w http.ResponseWriter, r *http.Request)",
-		"Render(w, r, route, PageParams{})",
-		"pw.WriteProblem(w, r, err)",
-	} {
-		if !strings.Contains(load, want) {
-			t.Errorf("the handler rung is missing %q:\n%s", want, load)
-		}
-	}
-}
-
 func TestPlanPageRefusesAnExistingRoute(t *testing.T) {
 	state := pageProjectState(t)
 	if _, err := planPage(state, newOptions{

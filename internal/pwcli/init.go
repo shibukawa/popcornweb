@@ -222,6 +222,7 @@ const (
 const (
 	defaultRegisteredDir = "handlers"
 	defaultDiscoveredDir = "pages"
+	defaultResourcesDir  = "resources"
 	defaultTemplatesDir  = "templates"
 	// defaultFirestoreDir holds the firestore-tagged types and .pw.firestore
 	// queries of the Firestore store. It is separate from the DynamoDB
@@ -939,6 +940,10 @@ config = [` + quotedList(scaffoldGenerationScope(options).Config) + `]
 # A page tree root is one generation run: every directory below it holding a
 # page template is a route, and the registration is generated.
 pages = [` + quotedList(scaffoldGenerationScope(options).Pages) + `]
+# The resources/ and tools/ trees: what a page reads with load and what its
+# forms post to, which the MCP endpoint serves an agent as well.
+resources = [` + quotedList(scaffoldGenerationScope(options).Resources) + `]
+tools = [` + quotedList(scaffoldGenerationScope(options).Tools) + `]
 # The dynamo-tagged types and .pw.dynamo queries of the DynamoDB store, which is
 # its own purpose because it shares no source kind with the SQL path.
 dynamo = [` + quotedList(scaffoldGenerationScope(options).Dynamo) + `]
@@ -2271,18 +2276,81 @@ func discoveredRootCarriesAccount(options initOptions) bool {
 	return servesBrowserLogin(options) && !routerHasRegistered(options.Router)
 }
 
-func discoveredRootParams(options initOptions) string {
-	if !discoveredRootCarriesAccount(options) {
-		return ""
-	}
-	return accountParams
-}
-
 func discoveredAccountSection(options initOptions, style landingStyle) string {
 	if !discoveredRootCarriesAccount(options) {
 		return ""
 	}
-	return accountSection(options, style)
+	// The same markup the registered home renders, reading the loaded viewer
+	// rather than parameters a handler filled in. The two paths are fixed, so
+	// they are written as they are.
+	return strings.NewReplacer(
+		"{if signedIn}", "{if viewer.SignedIn}",
+		"{account}", "{viewer.Account}",
+		"{if passkey}", "{if viewer.Passkey}",
+		"{if providerLogin}", "{if viewer.ProviderLogin}",
+		"{if bootstrap}", "{if viewer.Bootstrap}",
+		"action={logoutPath}", `action="/auth/logout"`,
+		"href={loginPath}", `href="/auth/login"`,
+	).Replace(accountSection(options, style))
+}
+
+// discoveredRootLoads is what the starter page declares above its component
+// when it carries the account section: the resource it reads who is signed in
+// from.
+func discoveredRootLoads(options initOptions) string {
+	if !discoveredRootCarriesAccount(options) {
+		return ""
+	}
+	return `import "` + options.Name + `/` + defaultResourcesDir + `/account"
+
+// Who is looking, read from the resources/ tree like every other piece of
+// data a page shows, so an agent reading account.get sees the same thing.
+load viewer = account.Get()
+
+`
+}
+
+// accountResourceScaffold is the resource the starter page loads.
+func accountResourceScaffold(options initOptions) string {
+	return firstBuild(options) + `package account
+
+import (
+	"context"
+
+	"github.com/shibukawa/popcornweb/plugin/auth"
+)
+
+// GetInput takes nothing: the account is always the caller's own.
+type GetInput struct{}
+
+// Viewer is who is looking, and which ways in this project offers.
+type Viewer struct {
+	SignedIn      bool   ` + "`json:\"signedIn\"`" + `
+	Account       string ` + "`json:\"account\"`" + `
+	Passkey       bool   ` + "`json:\"passkey\"`" + `
+	ProviderLogin bool   ` + "`json:\"providerLogin\"`" + `
+	Bootstrap     bool   ` + "`json:\"bootstrap\"`" + `
+}
+
+const GetURI = "account"
+
+// Get reports whether the caller is signed in, and as whom. A signed-out
+// caller is not refused: the starter page shows them the ways in.
+func Get(ctx context.Context, in GetInput) (Viewer, error) {
+	// The framework resolved the session before this ran.
+	user, signedIn := auth.User(ctx)
+	viewer := Viewer{
+		SignedIn:      signedIn,
+		Passkey:       ` + passkeyLiteral(usesPasskey(options.Auth)) + `,
+		ProviderLogin: ` + passkeyLiteral(servesProviderLogin(options.Auth)) + `,
+		Bootstrap:     ` + passkeyLiteral(options.Auth == authPasskey) + `,
+	}
+	if signedIn {
+		viewer.Account = ` + accountLineExpression(options) + `
+	}
+	return viewer, nil
+}
+`
 }
 
 // devConsoleProjectConfig pins the development console port and the corner its
@@ -3115,7 +3183,7 @@ export component Layout(children: html): html {
 		// which serves GET /.
 		root + "/" + pwgen.PageFile: `package ` + pkg + `
 
-export component Page(` + discoveredRootParams(options) + `): html {
+` + discoveredRootLoads(options) + `export component Page(): html {
 <div` + style.Page + `>
   <header>
     <p` + style.Eyebrow + `>Popcorn Web</p>
@@ -3152,62 +3220,9 @@ func LoadGreeting(name string) (string, error) {
 `,
 	}
 	if discoveredRootCarriesAccount(options) {
-		files[root+"/page.go"] = discoveredRootLoadScaffold(options, pkg)
+		files[defaultResourcesDir+"/account/get.go"] = accountResourceScaffold(options)
 	}
 	return files
-}
-
-// discoveredRootLoadScaffold puts the tree root on the handler rung, which is
-// the rung a page takes when it needs the request itself.
-//
-// The session is on the request context, and the rung below this one receives
-// the route's inputs rather than the request — a typed Load is handed path and
-// query values, and an external the template calls is handed its arguments. So
-// a page that reads who is signed in is a handler-rung page, and this is the
-// smallest one that does.
-//
-// It composes its own chain for a reason that is structural rather than a
-// missing convenience: a leaf imports the root for its ancestor layouts, so the
-// root cannot import a composer from below it, and the generated registry is
-// where composition lives. A handwritten Load therefore assembles the wrappers
-// the registry would have assembled, which for the root is its own layout.
-func discoveredRootLoadScaffold(options initOptions, pkg string) string {
-	return firstBuild(options) + `package ` + pkg + `
-
-import (
-	"net/http"
-	"net/url"
-
-	"github.com/shibukawa/popcornweb/plugin/auth"
-	"github.com/shibukawa/popcornweb/pw"
-	"github.com/shibukawa/popcornweb/pwpage"
-)
-
-// Load renders the starter landing page, signed in or not.
-//
-// A page whose data comes from a loader the template binds is generated whole.
-// This one takes the request instead, because it decides the whole response:
-// what it renders depends on whether there is a session, and a signed-out
-// visitor is answered differently rather than with different values.
-func Load(w http.ResponseWriter, r *http.Request) {
-	// The framework resolved the session before this handler ran.
-	user, signedIn := auth.User(r.Context())
-	params := PageParams{
-		SignedIn:      signedIn,
-		Account:       ` + accountLineExpression(options) + `,
-		LoginPath:     url.URL{Path: "/auth/login"},
-		LogoutPath:    url.URL{Path: "/auth/logout"},
-		Passkey:       ` + passkeyLiteral(usesPasskey(options.Auth)) + `,
-		ProviderLogin: ` + passkeyLiteral(servesProviderLogin(options.Auth)) + `,
-		Bootstrap:     ` + passkeyLiteral(options.Auth == authPasskey) + `,
-	}
-	// The ancestor layouts of this route, outermost first. The root has one.
-	wrappers := []pwpage.Wrapper{BindLayout(LayoutParams{})}
-	if err := pwpage.Render(w, r, wrappers, Page(params)); err != nil {
-		pw.WriteProblem(w, r, err)
-	}
-}
-`
 }
 
 func muxScaffold(options initOptions) string {
@@ -3252,6 +3267,10 @@ func scaffoldGenerationScope(options initOptions) generationScope {
 		// A tree root is one generation run, not a directory of independent
 		// sources, so it is never listed under another purpose.
 		scope.Pages = []string{defaultDiscoveredDir}
+	}
+	if discoveredRootCarriesAccount(options) {
+		// The starter page reads who is signed in from a resource.
+		scope.Resources = []string{defaultResourcesDir}
 	}
 	if options.Database {
 		// A purpose may only name directories that exist, so a project without
