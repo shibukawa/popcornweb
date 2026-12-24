@@ -3212,8 +3212,8 @@ export component Page(name: string): html {
 		// dynamic segments in order, then its query parameters.
 		root + "/greet/name_/page.go": `package name_
 
-// Declare a leading context.Context to receive the request's, which is where
-// the database handle and the signed-in reader live.
+// A page's external takes no context: data the page shows is read with a
+// load of a resources/ function, so an agent reading the resource sees it too.
 func LoadGreeting(name string) (string, error) {
 	return "Hello, " + name, nil
 }

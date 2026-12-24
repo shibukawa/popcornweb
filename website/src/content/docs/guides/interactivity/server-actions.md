@@ -189,8 +189,11 @@ Earlier versions let a route package export a handler such as
 `pw generate` now fails on an exported handler-shaped function in a route
 package and says to declare it as a tool. Move the logic into a file under
 `tools/` with the `func(ctx, In) (pw.ToolResult[T], error)` shape, then put the
-operation ID in the form's `server-action`. A page package's own `Load(w, r)`
-is unaffected.
+operation ID in the form's `server-action`. A page package's own
+`func Load(w, r)` is refused the same way, because pages no longer have one:
+its reads become a [`load`](/reference/template-syntax/#load--reading-a-resource)
+of a `resources/` function, its changes a tool, and its sign-in check
+`auth.protection.include`.
 
 ## When the check is off
 
