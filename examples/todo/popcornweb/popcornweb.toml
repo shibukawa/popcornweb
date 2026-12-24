@@ -8,12 +8,19 @@ database = "postgres"
 # directory is invisible to that purpose until it appears here.
 [generate]
 handlers = ["handlers"]
-templates = ["handlers", "templates"]
+templates = ["templates"]
 queries = ["queries"]
 config = ["cmd/popcornweb"]
+# Reads are Resources and changes are Tools. A file in these trees exports one
+# function named after the file, and its operation ID comes from the path:
+# resources/todos/list.go is todos.list, tools/todos/add.go is todos.add.
+# The page loads the one and posts its forms to the others, and server.mcp
+# serves the same functions to MCP clients.
+resources = ["resources"]
+tools = ["tools"]
 # A page tree root is one generation run: every directory below it holding a
 # page template is a route, and the registration is generated.
-pages = []
+pages = ["pages"]
 # The dynamo-tagged types and .pw.dynamo queries of the DynamoDB store, which is
 # its own purpose because it shares no source kind with the SQL path.
 dynamo = []

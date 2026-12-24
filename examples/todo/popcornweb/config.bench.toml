@@ -15,7 +15,9 @@ port = 8082
 health = "/healthz"
 readiness = "/readyz"
 # No openapi or api_doc key here: the document and its UI stay out of a
-# deployed binary's surface.
+# deployed binary's surface. No mcp key either, and no [html.update]: the load
+# test reads the page and the JSON list the way stdhttp serves them, and
+# neither an agent endpoint nor partial-update validators is part of that work.
 
 [observability]
 minimum_level = "warn"

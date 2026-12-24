@@ -6,6 +6,7 @@ import (
 
 	"github.com/shibukawa/popcornweb/pw"
 	"todo-popcornweb/handlers"
+	"todo-popcornweb/pages"
 	// Registers the engine the configured DSN names.
 	_ "github.com/shibukawa/popcornweb/database/postgres"
 )
@@ -19,7 +20,13 @@ func main() {
 		log.Fatal(err)
 	}
 
-	if err := pw.Run(context.Background(), handlers.Handlers()); err != nil {
+	// The page tree registers itself: every route below pages/ is discovered
+	// at generation time. The resources/ and tools/ trees need no line here;
+	// the generated bootstrap links them, and server.mcp serves them to MCP
+	// clients from the same registry the page's load and forms use.
+	mux := handlers.Handlers()
+	pages.Register(mux)
+	if err := pw.Run(context.Background(), mux); err != nil {
 		log.Fatal(err)
 	}
 }

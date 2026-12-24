@@ -1,0 +1,32 @@
+package pages
+
+// The page reads the Resource todos.list and posts its forms to the tools
+// todos.add, todos.toggle and todos.delete: the same Go functions an MCP
+// client reads and calls. The page holds no data and no handler of its own.
+import "todo-popcornweb/resources/todos"
+
+load list = todos.List()
+
+// Every form posts to this page's own URL with the tool it names, and the
+// page answers 303 back to itself, so the app works with no script at all.
+// With the runtime loaded and html.update on, the same submit comes back as a
+// partial update instead of a full reload.
+export component Page(): html {
+<div class="page">
+  <h1>Todo</h1>
+  <form server-action="todos.add">
+    <input name="title" autocomplete="off" required>
+    <button type="submit">Add</button>
+  </form>
+  <ul>
+    {for todo in list.Todos}
+    <li class="{todo.Done ? 'done' : 'open'}">
+      <span class="title">{todo.Title}</span>
+      <form server-action="todos.toggle"><input type="hidden" name="id" value={todo.ID}><button type="submit">toggle</button></form>
+      <form server-action="todos.delete"><input type="hidden" name="id" value={todo.ID}><button type="submit">delete</button></form>
+    </li>
+    {/for}
+  </ul>
+  <p class="count">{list.Count} items</p>
+</div>
+}
