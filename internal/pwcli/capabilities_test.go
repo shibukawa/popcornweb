@@ -120,6 +120,10 @@ func TestPagesLoadAndPost(t *testing.T) {
 	if audit := serve(t, httptest.NewRequest(http.MethodGet, "/audit", nil)); audit.Code != 403 || strings.Contains(audit.Body.String(), "secret") {
 		t.Errorf("a page loading a refused resource: %d\n%s", audit.Code, audit.Body)
 	}
+	if start := serve(t, httptest.NewRequest(http.MethodGet, "/start", nil)); start.Code != 303 ||
+		start.Header().Get("Location") != "/welcome" || strings.Contains(start.Body.String(), "ready") {
+		t.Errorf("a page whose load redirects: %d %v\n%s", start.Code, start.Header(), start.Body)
+	}
 	if missing := serve(t, httptest.NewRequest(http.MethodGet, "/users/404", nil)); missing.Code != 404 {
 		t.Errorf("a load of nothing: %d\n%s", missing.Code, missing.Body)
 	}
@@ -165,6 +169,10 @@ func TestPagesLoadAndPostOnFastHTTP(t *testing.T) {
 	page := fasttestutil.Exchange(t, handler, pwtest.Request{Target: "/users/42"})
 	if page.Status != 200 || !strings.Contains(page.Text(), "<h1>Ann</h1>") {
 		t.Errorf("page: %d\n%s", page.Status, page.Text())
+	}
+	start := fasttestutil.Exchange(t, handler, pwtest.Request{Target: "/start"})
+	if start.Status != 303 || start.Get("Location") != "/welcome" {
+		t.Errorf("a page whose load redirects: %d %v\n%s", start.Status, start.Header, start.Text())
 	}
 	form := url.Values{"_action": {"users.retire"}, "id": {"3"}, "reason": {"moved"}}.Encode()
 	retired := fasttestutil.Exchange(t, handler, pwtest.Request{Method: "POST", Target: "/users/3",
@@ -297,6 +305,51 @@ load log = users.Audit()
 
 export component Page(): html {
   <ul>{for entry in log.Entries}<li>{entry}</li>{/for}</ul>
+}
+`)
+	// A resource whose Authorize redirects, which is how a page sends a visitor
+	// elsewhere for a reason that is not about the data: the page that loads it
+	// is answered with the redirect before anything is written.
+	writeNestedTestFile(t, filepath.Join(root, "resources", "users", "onboarding.go"), `package users
+
+import (
+	"context"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// OnboardingInput takes nothing.
+type OnboardingInput struct{}
+
+// OnboardingState is how far the caller got.
+type OnboardingState struct {
+	Done bool `+"`json:\"done\"`"+`
+}
+
+const OnboardingURI = "onboarding"
+
+// Onboarding reports whether the caller finished setting up.
+func Onboarding(ctx context.Context, in OnboardingInput) (OnboardingState, error) {
+	return OnboardingState{Done: true}, nil
+}
+
+var OnboardingOptions = pw.ResourceOptions{Authorize: onboarded}
+
+func onboarded(ctx context.Context) error {
+	if pw.RequestAuthenticationContext(ctx).Subject == "" {
+		return pw.SeeOther("/welcome")
+	}
+	return nil
+}
+`)
+	writeNestedTestFile(t, filepath.Join(root, "pages", "start", "page.pw.html"), `package start
+
+import "example.test/capabilities/resources/users"
+
+load state = users.Onboarding()
+
+export component Page(): html {
+  <p>{state.Done ? 'ready' : 'not yet'}</p>
 }
 `)
 	// A role check declared on the operation, which generation passes through

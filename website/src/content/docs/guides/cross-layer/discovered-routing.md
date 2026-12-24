@@ -287,8 +287,31 @@ path in `protection.include` and set `protection.unauthenticated = "redirect"`,
 and the guard redirects before the page or its loads run. A resource that must
 not answer anonymous callers still refuses them itself, with
 `pw.Unauthorized()` or an `Authorize` rule, because the guard covers only the
-paths it lists. Any other redirect, such as a retired address, is a registered
-route that writes it; see [Redirects](/guides/frontend/responses/#redirects).
+paths it lists.
+
+A page that must send some visitors elsewhere for a reason that is not about the
+data, such as a person who has not finished setting up, loads a resource whose
+`Authorize` returns the redirect. The load fails with it before anything is
+written, so the page answers the redirect instead:
+
+```go
+// resources/onboarding/status.go
+var StatusOptions = pw.ResourceOptions{Authorize: onboarded}
+
+func onboarded(ctx context.Context) error {
+	if !setup.Done(ctx) { // your application's own rule
+		return pw.SeeOther("/welcome")
+	}
+	return nil
+}
+```
+
+An MCP client is refused that resource and not shown it, which is the right
+answer there: the redirect is a screen's concern. Use this only for a decision
+about who is looking. A redirect that depends on the record, such as from a
+closed auction to the lobby, is still not a resource's answer; show the closed
+state instead. A retired address is a registered route that writes the
+redirect; see [Redirects](/guides/frontend/responses/#redirects).
 
 ## Layouts
 
