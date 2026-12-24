@@ -7,11 +7,65 @@ programs do the same thing.
 | Directory | What it is |
 | --- | --- |
 | `stdhttp/` | `net/http`, `html/template`, `encoding/json`, `pgx` |
-| `popcornweb/` | Popcorn Web: typed templates, typed SQL, generated binding |
+| `popcornweb/` | Popcorn Web, MCP-first: a Resource, three Tools, one page |
 
-Both serve the same five routes — an HTML list, a JSON list, and three form
-posts — and `load.sh` refuses to measure them if their JSON bodies disagree on
-the row count.
+Both serve the same list at `/` and the same JSON body at `GET /api/todos`, and
+both add, toggle and delete items from forms on that page. `load.sh` refuses to
+measure them if their JSON bodies disagree on the row count.
+
+## The Popcorn Web layout
+
+```
+popcornweb/
+  resources/todos/list.go    Resource todos.list (URI "todos"): every item
+  tools/todos/add.go         Tool todos.add: append an item
+  tools/todos/toggle.go      Tool todos.toggle: flip an item between open and done
+  tools/todos/delete.go      Tool todos.delete: remove an item
+  tools/todos/todo.go        the Todo the tools return; exports no function
+  pages/page.pw.html         the page at /
+  handlers/index.go          GET /api/todos, for the benchmark
+  queries/todos.pw.sql       the four SQL statements
+  cmd/popcornweb/main.go     registers handlers/ and pages/ on one mux
+```
+
+Reads are Resources in `resources/` and changes are Tools in `tools/`. A file
+in those trees exports one function, named after the file, and its path is its
+operation ID: `tools/todos/add.go` is `todos.add`. The function's doc comment is
+the description a model reads.
+
+The page holds no data and no handler. It reads the list with
+`load list = todos.List()` and each of its forms names a tool,
+`<form server-action="todos.toggle">`, with inputs matching the tool's input
+struct; `pw generate` refuses a form that names an unknown tool or misses a
+required input. A submit posts to `/` itself, runs the tool through the same
+binder `tools/call` uses, and answers 303 back to `/`, so the page works in a
+browser with no script. With the runtime loaded and `[html.update]` on (it is,
+in `config.dev.toml`), the same submit comes back as an update the runtime
+applies in place instead of a full reload.
+
+`config.dev.toml` also mounts the MCP endpoint (`server.mcp = "/mcp"`), which
+serves the same functions to an agent: `todos.list` as a Resource and a
+read-only tool, `todos.add` and `todos.toggle` bundled into one `todos.write`
+tool, and `todos.delete` on its own because it is destructive. Like the page it
+is anonymous. With the server running:
+
+```sh
+claude mcp add --transport http todo http://127.0.0.1:8082/mcp
+```
+
+A tool's failure is written for both audiences: toggling an item that is not
+there is `pw.ToolFailure("there is no todo item 99")`, which an agent reads as
+an error result and a person sees on a 422 page.
+
+`GET /api/todos` is a small handler that reads `todos.List` and encodes the
+body `stdhttp/` answers with. It exists so the throughput comparison has a JSON
+route on both sides, and it goes away once the framework serves every Resource
+as JSON at `GET /_r/…`.
+
+`go test ./...` in `popcornweb/` (after `pw generate`) drives all three
+surfaces — a scriptless browser, an update submit, and an MCP agent — against a
+PostgreSQL that [pgmem](https://github.com/shibukawa/pgmem) runs inside the
+test process, so it needs no database.
 
 ## Running one
 
@@ -30,8 +84,11 @@ cd stdhttp && go run .              # http://127.0.0.1:8081
 ```
 
 ```sh
-cd popcornweb && APP_ENV=dev go run ./cmd/popcornweb   # http://127.0.0.1:8082
+cd popcornweb && pw generate && APP_ENV=dev go run ./cmd/popcornweb   # http://127.0.0.1:8082
 ```
+
+The generated `*_pw_gen.go` files are not committed, so `pw generate` comes
+first (`pw dev` runs it for you).
 
 ## Comparing binary size
 
@@ -58,6 +115,12 @@ loopback HTTP measurement it copies `config.bench.toml` to a temporary
 `config.dev.toml` and overrides only `SESSION_COOKIE_SECURE=false`. k6's
 per-VU cookie jar can therefore keep one session across iterations, while the
 logging, connection-pool, and middleware settings stay those of the benchmark.
+It builds what is on disk, so run `pw generate` in `popcornweb/` first.
+
+The numbers below were measured when `popcornweb/` was written as registered
+handlers, before the page tree, Resource and Tools replaced them; they have not
+been re-measured since. The load is the same two reads, but the page is now
+rendered by the generated page route through `load`.
 
 `stdhttp/` can run on either database layer, which is how the framework's share
 of the gap was separated from its database access:
@@ -146,7 +209,9 @@ should be read knowing which way that cuts.
 
 `popcornweb/` additionally has configuration binding per environment, an
 OpenAPI document, `/healthz` and `/readyz`, structured errors, security headers,
-request IDs, a session, and a CSRF token in every form. `stdhttp/` has one
+request IDs, a session, and a CSRF token in every form, and in development an
+MCP endpoint and partial updates (`config.bench.toml` turns both off, since
+neither is part of the work measured). `stdhttp/` has one
 middleware that sets a request ID header. So the framework carries more bytes
 and does more per request, and both show up in the measurements.
 

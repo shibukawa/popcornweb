@@ -11,6 +11,14 @@ openapi = "/openapi.json"
 # (/docs). Leave this key out of staging and production configs to keep the UI
 # private.
 api_doc = "scalar"
+# The MCP endpoint, serving the resources/ and tools/ trees to agents: the
+# Resource todos.list and the tools todos.add, todos.toggle and todos.delete,
+# the same functions the page reads and posts to. Add it to Claude Code with
+#   claude mcp add --transport http todo http://127.0.0.1:8082/mcp
+# No server.mcp_authorization_servers, so like the page it is anonymous.
+# Plain http is accepted only for a loopback origin.
+mcp = "/mcp"
+mcp_origin = "http://127.0.0.1:8082"
 
 [observability]
 minimum_level = "debug"
@@ -19,6 +27,16 @@ service_name = "todo-popcornweb"
 # resolves to this in dev and to "json" everywhere else; it is written out here
 # so the format this file produces is visible rather than inferred.
 stdout_format = "plaintext"
+
+# Partial updates. With the runtime loaded, a form submit or a navigation is
+# answered with only the parts of the page that changed; without it the same
+# forms post and redirect as ordinary HTML. The key keys the validators, and the
+# framework refuses one shorter than 32 bytes.
+[html.update]
+enabled = true
+# Development-only key, published with this example: rotate it for any real
+# deployment.
+validator_key = "WF556Z9r02XNyExSQsZIxrNAx9NW1vs637X7yAPibjE="
 
 # The scaffolded migrations and queries need a database; pw dev and pw migrate
 # read this connection.
