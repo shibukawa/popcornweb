@@ -118,8 +118,10 @@ type operation struct {
 	outputSchema string
 	annotations  pwruntime.Annotations
 	scope        string
-	appOnly      bool
-	run          func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error)
+	// authorize is the operation's own Authorize, or nil.
+	authorize func(ctx context.Context) error
+	appOnly   bool
+	run       func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error)
 	// def is the input schema as a bundle embeds it: with an $id, so that its
 	// own #/$defs references keep resolving inside the bundle's schema.
 	def json.RawMessage
@@ -129,7 +131,7 @@ func toolOperation(tool pwruntime.Tool) *operation {
 	return withDef(&operation{
 		name: tool.Name, title: tool.Title, description: tool.Description,
 		inputSchema: tool.InputSchema, outputSchema: tool.OutputSchema,
-		annotations: tool.Annotations, scope: tool.Scope,
+		annotations: tool.Annotations, scope: tool.Scope, authorize: tool.Authorize,
 		appOnly: tool.Visibility == pwruntime.VisibleToAppOnly,
 		run:     tool.Call,
 	})
@@ -147,6 +149,7 @@ func twinOperation(resource pwruntime.Resource) *operation {
 		// application.
 		annotations: pwruntime.Annotations{ReadOnly: true, Idempotent: true},
 		scope:       resource.Scope,
+		authorize:   resource.Authorize,
 		run: func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error) {
 			data, err := resource.Read(ctx, arguments)
 			if errors.Is(err, pwruntime.ErrResourceNotFound) {
@@ -174,6 +177,11 @@ func withDef(op *operation) *operation {
 	return op
 }
 
+// permitted is allowed plus the operation's own Authorize.
+func (m *mounted) permitted(ctx context.Context, op *operation) bool {
+	return m.allowed(ctx, op.scope) && pwruntime.Permits(ctx, op.authorize)
+}
+
 func (m *mounted) allowed(ctx context.Context, scope string) bool {
 	return scope == "" || m.options.Authorize == nil || m.options.Authorize(ctx, scope)
 }
@@ -189,7 +197,7 @@ func isHost(call *Call) bool {
 func (m *mounted) members(ctx context.Context, exposed pwruntime.ExposedTool) []*operation {
 	var visible []*operation
 	for _, name := range exposed.Members {
-		if op := m.operations[name]; m.allowed(ctx, op.scope) {
+		if op := m.operations[name]; m.permitted(ctx, op) {
 			visible = append(visible, op)
 		}
 	}
@@ -327,7 +335,7 @@ func (m *mounted) listTools(ctx context.Context, call *Call) (json.RawMessage, e
 	if isHost(call) {
 		for _, name := range sortedOperationNames(m.operations) {
 			op := m.operations[name]
-			if listed[name] || !m.allowed(ctx, op.scope) {
+			if listed[name] || !m.permitted(ctx, op) {
 				continue
 			}
 			tools = append(tools, op.wire(true))
@@ -398,6 +406,9 @@ func (m *mounted) callTool(ctx context.Context, call *Call) (json.RawMessage, er
 	if op, ok := m.operations[params.Name]; ok && isHost(call) {
 		if !m.allowed(ctx, op.scope) {
 			return nil, m.refuseScope(op.scope, params.Name)
+		}
+		if !pwruntime.Permits(ctx, op.authorize) {
+			return nil, InvalidParams("unknown tool: " + params.Name)
 		}
 		return m.run(ctx, op, arguments)
 	}
@@ -480,6 +491,10 @@ func (m *mounted) runOperation(ctx context.Context, op *operation, arguments jso
 	if err != nil {
 		var argumentErr *pwruntime.ArgumentError
 		switch {
+		case errors.As(err, new(*pwruntime.AuthorizationError)):
+			// Refused by the operation's Authorize, which the listing hid it
+			// for; a caller that named it anyway is told only that it may not.
+			return toolError("you may not use " + op.name)
 		case errors.As(err, &argumentErr):
 			// An argument the model got wrong is a tool error. The spec keeps
 			// it out of JSON-RPC errors, so that the model sees it and can
@@ -545,7 +560,7 @@ func (m *mounted) listResources(ctx context.Context, call *Call) (json.RawMessag
 	resources := []wireResource{}
 	for _, resource := range m.set.Resources() {
 		uri, concrete := resource.ConcreteURI()
-		if !concrete || !m.allowed(ctx, resource.Scope) {
+		if !concrete || !m.allowed(ctx, resource.Scope) || !pwruntime.Permits(ctx, resource.Authorize) {
 			continue
 		}
 		resources = append(resources, wireResource{
@@ -566,7 +581,7 @@ func (m *mounted) listResourceTemplates(ctx context.Context, call *Call) (json.R
 	}
 	templates := []wireResourceTemplate{}
 	for _, resource := range m.set.Resources() {
-		if !m.allowed(ctx, resource.Scope) {
+		if !m.allowed(ctx, resource.Scope) || !pwruntime.Permits(ctx, resource.Authorize) {
 			continue
 		}
 		templates = append(templates, wireResourceTemplate{
@@ -607,6 +622,11 @@ func (m *mounted) readResource(ctx context.Context, call *Call) (json.RawMessage
 	}
 	if err == nil && !m.allowed(ctx, resource.Scope) {
 		return nil, m.refuseScope(resource.Scope, params.URI)
+	}
+	// A resource the caller may not read is answered as one that is not
+	// there, as it is left out of the listings.
+	if err == nil && !pwruntime.Permits(ctx, resource.Authorize) {
+		return nil, InvalidParams("resource not found: " + params.URI)
 	}
 	if err != nil {
 		return nil, InvalidParams(err.Error())

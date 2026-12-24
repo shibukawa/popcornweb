@@ -64,7 +64,11 @@ type Tool struct {
 	Annotations  Annotations
 	// Scope is the OAuth scope a caller needs. Empty means none beyond what
 	// the endpoint itself requires.
-	Scope      string
+	Scope string
+	// Authorize, when set, decides whether the caller may use the tool, on
+	// every entry: tools/call, a page's form, POST /_tool/. A refusal is the
+	// error it returns. It runs before the arguments are bound.
+	Authorize  func(ctx context.Context) error
 	Visibility Visibility
 	// Call runs the tool on a JSON arguments object. The returned error is
 	// one of these:
@@ -103,6 +107,14 @@ type Resource struct {
 	// Public resources may be read without signing in, and their reads are
 	// marked publicly cacheable.
 	Public bool
+	// Authorize, when set, decides whether the caller may read the resource,
+	// on every entry: resources/read, its twin tool, GET /_r/, and a page's
+	// load, through LoadHook.
+	Authorize func(ctx context.Context) error
+	// Callee is the Go function behind the resource, qualified by its import
+	// path ("example.com/app/resources/users.Get"), which is how a page's
+	// load names it.
+	Callee string
 	// Read returns the JSON encoding of the resource for a JSON arguments
 	// object. The arguments were built from the URI's variables, already
 	// coerced to the types InputSchema names. It reports an *ArgumentError
@@ -119,6 +131,20 @@ type ArgumentError struct{ Err error }
 
 func (e *ArgumentError) Error() string { return "invalid arguments: " + e.Err.Error() }
 func (e *ArgumentError) Unwrap() error { return e.Err }
+
+// AuthorizationError is an operation's Authorize refusing the caller. Err is
+// what Authorize returned: a Problem such as Forbidden or Unauthorized
+// answers with its own status, and anything else is a 403.
+type AuthorizationError struct{ Err error }
+
+func (e *AuthorizationError) Error() string { return "not authorized: " + e.Err.Error() }
+func (e *AuthorizationError) Unwrap() error { return e.Err }
+
+// Permits reports whether an operation's Authorize admits the caller. An
+// operation without one admits everybody its scope does.
+func Permits(ctx context.Context, authorize func(context.Context) error) bool {
+	return authorize == nil || authorize(ctx) == nil
+}
 
 // ErrResourceNotFound is what a Resource's Read returns, possibly wrapped,
 // when the URI names nothing.
@@ -169,6 +195,16 @@ func (s *CapabilitySet) RegisterTool(tool Tool) {
 	if err := validateTool(tool); err != nil {
 		panic("pwruntime: " + err.Error())
 	}
+	if authorize, call := tool.Authorize, tool.Call; authorize != nil {
+		// Here rather than at each entry, so an entry added later cannot
+		// forget it.
+		tool.Call = func(ctx context.Context, arguments []byte) (ToolOutcome, error) {
+			if err := authorize(ctx); err != nil {
+				return ToolOutcome{}, &AuthorizationError{Err: err}
+			}
+			return call(ctx, arguments)
+		}
+	}
 	s.update(func(next *capabilitySnapshot) {
 		if i, ok := next.toolIndex[tool.Name]; ok {
 			next.tools[i] = tool
@@ -185,6 +221,14 @@ func (s *CapabilitySet) RegisterTool(tool Tool) {
 func (s *CapabilitySet) RegisterResource(resource Resource) {
 	if err := prepareResource(&resource); err != nil {
 		panic("pwruntime: " + err.Error())
+	}
+	if authorize, read := resource.Authorize, resource.Read; authorize != nil {
+		resource.Read = func(ctx context.Context, arguments []byte) ([]byte, error) {
+			if err := authorize(ctx); err != nil {
+				return nil, &AuthorizationError{Err: err}
+			}
+			return read(ctx, arguments)
+		}
 	}
 	s.update(func(next *capabilitySnapshot) {
 		for i := range next.resources {
@@ -357,6 +401,32 @@ func validateCapabilityName(name string) error {
 		default:
 			return fmt.Errorf("a name may not contain %q", r)
 		}
+	}
+	return nil
+}
+
+// ResourceByCallee returns the resource whose Go function is callee.
+func (s *CapabilitySet) ResourceByCallee(callee string) (Resource, bool) {
+	for _, resource := range s.load().resources {
+		if resource.Callee != "" && resource.Callee == callee {
+			return resource, true
+		}
+	}
+	return Resource{}, false
+}
+
+// AuthorizeLoad is the template load hook every render installs: a page's
+// load calls a resource's Go function directly rather than through this
+// table, so the resource's Authorize is run here before it. A load of a
+// function that is not a registered resource, or of one with no Authorize,
+// is not checked.
+func AuthorizeLoad(ctx context.Context, callee string) error {
+	resource, ok := DefaultCapabilities.ResourceByCallee(callee)
+	if !ok || resource.Authorize == nil {
+		return nil
+	}
+	if err := resource.Authorize(ctx); err != nil {
+		return &AuthorizationError{Err: err}
 	}
 	return nil
 }

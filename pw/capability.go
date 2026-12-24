@@ -1,6 +1,10 @@
 package pw
 
-import "github.com/shibukawa/popcornweb/pwruntime"
+import (
+	"context"
+
+	"github.com/shibukawa/popcornweb/pwruntime"
+)
 
 // The author's side of Resources and Tools.
 //
@@ -40,6 +44,17 @@ type ToolOptions struct {
 	// or the browser host calls it. Use it for fine-grained UI operations,
 	// which then cost nothing from a client's tool budget.
 	AppOnly bool
+	// Authorize decides whether the caller may use the tool, before its
+	// arguments are bound, on every entry: tools/call, a page's form, POST
+	// /_tool/. Return pw.Forbidden() or pw.Unauthorized() to refuse; any other
+	// error refuses with 403. A tool the caller may not use is also left out
+	// of the tool list it is shown.
+	//
+	// It is where a role check belongs ("only administrators"), so the rule is
+	// one declaration rather than a line each tool function has to remember.
+	// A check that depends on the record, such as "only the room's creator",
+	// still belongs in the function, which has the record.
+	Authorize func(ctx context.Context) error
 }
 
 // Effect is what a Tool does to the state it changes.
@@ -64,6 +79,10 @@ type ResourceOptions struct {
 	// Public lets anyone read it without signing in, and marks its reads
 	// publicly cacheable. Leave it false for anything that varies by user.
 	Public bool
+	// Authorize decides whether the caller may read the resource, on every
+	// entry that reads it: resources/read, its twin tool, GET /_r/, and a
+	// page's load. See ToolOptions.Authorize.
+	Authorize func(ctx context.Context) error
 }
 
 // ToolResult is a Tool's result when the author wants to write the model's

@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/shibukawa/popcornweb v0.0.0
-	github.com/shibukawa/tinybind-go v0.6.4
+	github.com/shibukawa/tinybind-go v0.6.5
 	github.com/shibukawa/tinygodriver v1.3.8
 )
 

@@ -115,6 +115,11 @@ func TestPagesLoadAndPost(t *testing.T) {
 		!strings.Contains(page.Body.String(), `+"`"+`value="users.retire"`+"`"+`) {
 		t.Errorf("page: %d\n%s", page.Code, page.Body)
 	}
+	// The audit resource's Authorize refuses this anonymous reader, and a
+	// page loading it is refused the same way rather than rendering it.
+	if audit := serve(t, httptest.NewRequest(http.MethodGet, "/audit", nil)); audit.Code != 403 || strings.Contains(audit.Body.String(), "secret") {
+		t.Errorf("a page loading a refused resource: %d\n%s", audit.Code, audit.Body)
+	}
 	if missing := serve(t, httptest.NewRequest(http.MethodGet, "/users/404", nil)); missing.Code != 404 {
 		t.Errorf("a load of nothing: %d\n%s", missing.Code, missing.Body)
 	}
@@ -250,6 +255,84 @@ var RetireOptions = pw.ToolOptions{Scope: "users:write"}
 
 func format(id int) string { return strconv.Itoa(id) }
 `)
+	// A resource only administrators may read, and a page that loads it: the
+	// page's load is held to the resource's Authorize too.
+	writeNestedTestFile(t, filepath.Join(root, "resources", "users", "audit.go"), `package users
+
+import (
+	"context"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// AuditInput takes nothing.
+type AuditInput struct{}
+
+// AuditLog is the audit log.
+type AuditLog struct {
+	Entries []string `+"`json:\"entries\"`"+`
+}
+
+const AuditURI = "audit"
+
+// Audit returns the audit log.
+func Audit(ctx context.Context, in AuditInput) (AuditLog, error) {
+	return AuditLog{Entries: []string{"secret"}}, nil
+}
+
+var AuditOptions = pw.ResourceOptions{Authorize: adminsOnly}
+
+func adminsOnly(ctx context.Context) error {
+	if pw.RequestAuthenticationContext(ctx).Subject != "admin" {
+		return pw.Forbidden()
+	}
+	return nil
+}
+`)
+	writeNestedTestFile(t, filepath.Join(root, "pages", "audit", "page.pw.html"), `package audit
+
+import "example.test/capabilities/resources/users"
+
+load log = users.Audit()
+
+export component Page(): html {
+  <ul>{for entry in log.Entries}<li>{entry}</li>{/for}</ul>
+}
+`)
+	// A role check declared on the operation, which generation passes through
+	// to every entry.
+	writeNestedTestFile(t, filepath.Join(root, "tools", "users", "promote.go"), `package users
+
+import (
+	"context"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// PromoteInput names the user to promote.
+type PromoteInput struct {
+	ID int `+"`input:\"id\"`"+`
+}
+
+// Promoted reports the promotion.
+type Promoted struct {
+	ID int `+"`json:\"id\"`"+`
+}
+
+// Promote makes a user an administrator.
+func Promote(ctx context.Context, in PromoteInput) (Promoted, error) {
+	return Promoted{ID: in.ID}, nil
+}
+
+var PromoteOptions = pw.ToolOptions{Effect: pw.EffectAdditive, Authorize: onlyAdmins}
+
+func onlyAdmins(ctx context.Context) error {
+	if pw.RequestAuthenticationContext(ctx).Subject != "admin" {
+		return pw.Forbidden()
+	}
+	return nil
+}
+`)
 	writeTestFile(t, filepath.Join(root, "cmd", "app", "mcp_test.go"), `package main
 
 import (
@@ -302,6 +385,11 @@ func TestGeneratedCapabilities(t *testing.T) {
 		if got := call(t, s, c.method, c.name, c.params); !strings.Contains(got, c.want) {
 			t.Errorf("%s %s: %s\nwant it to contain %s", c.method, c.name, got, c.want)
 		}
+	}
+	// Anonymous here, so PromoteOptions.Authorize refuses and the tool is not
+	// listed.
+	if got := call(t, s, "tools/list", "", ""); strings.Contains(got, "users.promote") {
+		t.Errorf("a tool its Authorize refuses is listed: %s", got)
 	}
 }
 `)

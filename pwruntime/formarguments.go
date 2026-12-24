@@ -64,7 +64,15 @@ func allEmpty(list []string) bool {
 // caller that is not MCP: a page's form, or a fetch.
 func toolProblem(err error) (Problem, bool) {
 	var argument *ArgumentError
+	var authorization *AuthorizationError
 	switch {
+	case errors.As(err, &authorization):
+		var problem Problem
+		if errors.As(authorization.Err, &problem) && problem.Status != 0 {
+			return problem, true
+		}
+		return Problem{Status: http.StatusForbidden, Title: http.StatusText(http.StatusForbidden),
+			Code: "forbidden", Cause: err}, true
 	case errors.As(err, &argument):
 		return Problem{Status: http.StatusBadRequest, Title: http.StatusText(http.StatusBadRequest),
 			Code: "invalid_arguments", Message: argument.Err.Error(), Cause: err}, true

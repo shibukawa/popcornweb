@@ -64,7 +64,9 @@ func TestUpdatesOffLeaveEveryRequestOnTheDocumentPath(t *testing.T) {
 	if config.Update.Enabled {
 		t.Fatal("updates default to on")
 	}
-	if len(chainRenderOptions(config, "", false)) != 0 {
+	// One option every render carries, updates or not: the load hook that
+	// runs a resource's Authorize before a template loads it.
+	if len(chainRenderOptions(config, "", false)) != 1 {
 		t.Error("a project with updates off pays for the update render options")
 	}
 }

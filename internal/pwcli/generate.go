@@ -1135,7 +1135,15 @@ func planDirectory(ctx context.Context, runner *generator.Generator, directory s
 		if err != nil {
 			return nil, err
 		}
-		source, err := pwgen.CapabilityRegistration(packageName, capabilities)
+		module, moduleDir, err := moduleImportPath(directory)
+		if err != nil {
+			return nil, err
+		}
+		importPath, err := treeImportPath(module, moduleDir, directory)
+		if err != nil {
+			return nil, err
+		}
+		source, err := pwgen.CapabilityRegistration(packageName, importPath, capabilities)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", directory, err)
 		}

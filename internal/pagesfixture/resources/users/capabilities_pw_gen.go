@@ -16,6 +16,7 @@ func init() {
 		Title:        "",
 		Description:  "Get returns one user. The ID \"missing\" names nobody, so a page that loads\nit answers 404 before writing anything.",
 		URITemplate:  "users/{id}",
+		Callee:       "github.com/shibukawa/popcornweb/internal/pagesfixture/resources/users.Get",
 		InputSchema:  GetInputSchema,
 		OutputSchema: UserSchema,
 		Scope:        "",
