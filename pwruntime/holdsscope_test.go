@@ -39,7 +39,7 @@ func TestAFormOperationIsHeldToItsScope(t *testing.T) {
 	DefaultCapabilities.RegisterTool(Tool{Name: "users.retire", Scope: "users:write", InputSchema: `{"type":"object"}`,
 		Call: func(context.Context, []byte) (ToolOutcome, error) { return ToolOutcome{}, nil }})
 	call := func(ctx context.Context) int {
-		if err := CallFormOperation(ctx, []string{"users.retire"}, "users.retire", nil); err != nil {
+		if _, err := CallFormOperation(ctx, []string{"users.retire"}, "users.retire", nil); err != nil {
 			return MapProblem(err).Status
 		}
 		return 200
@@ -52,5 +52,39 @@ func TestAFormOperationIsHeldToItsScope(t *testing.T) {
 	}
 	if got := call(WithAuthentication(context.Background(), Authentication{Authenticated: true, Method: "session"})); got != 200 {
 		t.Errorf("a session: %d", got)
+	}
+}
+
+func TestLocalPath(t *testing.T) {
+	for location, want := range map[string]bool{
+		"/rooms/12": true, "/": true, "/a?b=c#d": true,
+		"": false, "rooms/12": false, "//evil.example/x": false, "https://evil.example/": false,
+		"/\\evil.example": false, "/a\x00b": false, "javascript:alert(1)": false,
+	} {
+		if got := LocalPath(location); got != want {
+			t.Errorf("LocalPath(%q) = %v, want %v", location, got, want)
+		}
+	}
+}
+
+// A tool's Next becomes where the form goes; one that is not a local path is
+// refused rather than followed.
+func TestAFormOperationGoesWhereTheToolSays(t *testing.T) {
+	previous := DefaultCapabilities
+	DefaultCapabilities = &CapabilitySet{}
+	t.Cleanup(func() { DefaultCapabilities = previous })
+	next := ""
+	DefaultCapabilities.RegisterTool(Tool{Name: "rooms.create", InputSchema: `{"type":"object"}`,
+		Call: func(context.Context, []byte) (ToolOutcome, error) { return ToolOutcome{Next: next}, nil }})
+	for location, want := range map[string]int{"/rooms/12": 200, "": 200, "https://evil.example/": 500} {
+		next = location
+		got, err := CallFormOperation(context.Background(), []string{"rooms.create"}, "rooms.create", nil)
+		status := 200
+		if err != nil {
+			status = MapProblem(err).Status
+		}
+		if status != want || (err == nil && got != location) {
+			t.Errorf("Next %q: %q, status %d", location, got, status)
+		}
 	}
 }

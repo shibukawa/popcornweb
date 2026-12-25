@@ -48,5 +48,7 @@ func Create(ctx context.Context, in CreateInput) (pw.ToolResult[Changed], error)
 	return pw.ToolResult[Changed]{
 		Structured: Changed{RoomID: room.Id},
 		Text:       "Opened auction room " + strconv.Itoa(room.Id) + " at " + formatCents(startingAmount) + ".",
+		// A person who opened a room from the lobby goes on to it.
+		Next: "/rooms/" + strconv.Itoa(room.Id),
 	}, nil
 }

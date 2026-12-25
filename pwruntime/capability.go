@@ -87,6 +87,9 @@ type ToolOutcome struct {
 	// Text is the summary written for the model. When it is empty, the
 	// structured result itself is the text.
 	Text string
+	// Next is where a page's form goes after the call, a local path, or
+	// empty for the page itself (pw.ToolResult.Next).
+	Next string
 }
 
 // Resource is one thing that can be read.

@@ -38,5 +38,8 @@ func Join(ctx context.Context, in JoinInput) (pw.ToolResult[Changed], error) {
 	return pw.ToolResult[Changed]{
 		Structured: Changed{RoomID: in.RoomID},
 		Text:       "Joined auction room " + strconv.Itoa(in.RoomID) + ".",
+		// Joining is what makes the room's bid form appear, so a person goes
+		// on to the room they joined.
+		Next: "/rooms/" + strconv.Itoa(in.RoomID),
 	}, nil
 }

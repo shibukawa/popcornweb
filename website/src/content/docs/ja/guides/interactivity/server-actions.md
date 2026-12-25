@@ -89,6 +89,20 @@ export component Page(id: string): html {
 ページは自分の load からもう一度描画されます。読み手が変化を見るのはこの描画を
 通してです。
 
+何かを作るツールは、結果に `Next` を設定すれば、そのページへ人を送れます。
+
+```go
+return pw.ToolResult[Changed]{
+	Structured: Changed{RoomID: room.ID},
+	Text:       "Opened auction room " + strconv.Itoa(room.ID) + ".",
+	Next:       "/rooms/" + strconv.Itoa(room.ID),
+}, nil
+```
+
+`Next` はこのサイトのパスでなければならず、それ以外を指したツールは、外へ
+リダイレクトせずに失敗します。MCP クライアントには見えません。モデルには
+移るページがなく、構造化された結果を読むからです。
+
 同じマークアップが2通りに動き、どちらになるかを設定するものはありません。
 JavaScript が無ければ、ブラウザがネイティブに POST してリダイレクトに従います。
 ランタイムが読み込まれていれば、ランタイムが submit を横取りして `fetch` で

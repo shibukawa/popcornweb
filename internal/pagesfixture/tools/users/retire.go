@@ -28,5 +28,11 @@ func Retire(ctx context.Context, in RetireInput) (pw.ToolResult[Retired], error)
 		return pw.ToolResult[Retired]{}, pw.ToolFailure("user busy cannot be retired now")
 	}
 	audit.Record("retired " + in.ID + ": " + in.Reason)
-	return pw.ToolResult[Retired]{Structured: Retired{ID: in.ID}, Text: "retired " + in.ID}, nil
+	result := pw.ToolResult[Retired]{Structured: Retired{ID: in.ID}, Text: "retired " + in.ID}
+	// A person retiring a user to make room for another goes to the home
+	// page afterwards, rather than back to the retired user's page.
+	if in.Reason == "replaced" {
+		result.Next = "/"
+	}
+	return result, nil
 }

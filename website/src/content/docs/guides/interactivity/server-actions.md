@@ -87,6 +87,21 @@ whether a person or an agent sent the input. When the tool succeeds, the route
 answers `303` back to the page. A reload then does not resubmit, and the page
 renders again from its loads, which is how the reader sees what changed.
 
+A tool that creates something can send the person on to it instead, by setting
+`Next` on its result:
+
+```go
+return pw.ToolResult[Changed]{
+	Structured: Changed{RoomID: room.ID},
+	Text:       "Opened auction room " + strconv.Itoa(room.ID) + ".",
+	Next:       "/rooms/" + strconv.Itoa(room.ID),
+}, nil
+```
+
+`Next` must be a path on this site, and a tool naming anything else fails
+rather than redirect off it. An MCP client does not see it, because a model has
+no page to go to; it reads the structured result.
+
 The same markup works in two ways and nothing configures which one. With no
 JavaScript, the browser posts natively and follows the redirect. With the
 runtime loaded, the runtime intercepts the submit, posts it with `fetch`, and is
