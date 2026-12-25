@@ -40,9 +40,13 @@ func DispatchOperations(w http.ResponseWriter, r *http.Request, operations ...st
 		WriteProblem(w, r, BadRequest(Problem{Code: "invalid_form", Message: "the form could not be read"}, err))
 		return
 	}
-	if err := pwruntime.CallFormOperation(r.Context(), operations, ActionSelector(r, ActionSelectorField), r.PostForm); err != nil {
+	next, err := pwruntime.CallFormOperation(r.Context(), operations, ActionSelector(r, ActionSelectorField), r.PostForm)
+	if err != nil {
 		WriteProblem(w, r, err)
 		return
 	}
-	RedirectSeeOther(w, r, r.URL.RequestURI())
+	if next == "" {
+		next = r.URL.RequestURI()
+	}
+	RedirectSeeOther(w, r, next)
 }

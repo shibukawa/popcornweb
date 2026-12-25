@@ -419,9 +419,9 @@ func CapabilityRegistration(packageName, importPath string, capabilities []Capab
 			if c.AppOnly {
 				visibility = "pwruntime.VisibleToAppOnly"
 			}
-			structured, text := "out", `""`
+			structured, text, next := "out", `""`, `""`
 			if c.Summary {
-				structured, text = "out.Structured", "out.Text"
+				structured, text, next = "out.Structured", "out.Text", "out.Next"
 			}
 			fmt.Fprintf(&b, `	pwruntime.RegisterTool(pwruntime.Tool{
 		Name:         %q,
@@ -445,11 +445,11 @@ func CapabilityRegistration(packageName, importPath string, capabilities []Capab
 			if !ok {
 				return pwruntime.ToolOutcome{}, errors.New("pw generate: no JSON encoder for %s")
 			}
-			return pwruntime.ToolOutcome{Structured: encode(nil, %s), Text: %s}, nil
+			return pwruntime.ToolOutcome{Structured: encode(nil, %s), Text: %s, Next: %s}, nil
 		},
 	})
 `, c.ID, c.Title, c.Description, inputSchema, outputSchema, c.Destructive, c.Idempotent, c.OpenWorld,
-				c.Scope, authorizeField(c), visibility, input, c.Func, c.Output, c.Output, structured, text)
+				c.Scope, authorizeField(c), visibility, input, c.Func, c.Output, c.Output, structured, text, next)
 		case KindResource:
 			fmt.Fprintf(&b, `	pwruntime.RegisterResource(pwruntime.Resource{
 		Name:         %q,

@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"slices"
+	"strings"
 )
 
 // FormArguments builds a tool's JSON arguments from the values a form
@@ -93,24 +95,41 @@ func toolProblem(err error) (Problem, bool) {
 // scope, because scopes limit what a token delegated to a client may do; a
 // bearer caller is held to the tool's. The returned error is a Problem, or one
 // MapProblem maps.
-func CallFormOperation(ctx context.Context, operations []string, operation string, values map[string][]string) error {
+func CallFormOperation(ctx context.Context, operations []string, operation string, values map[string][]string) (string, error) {
 	if !slices.Contains(operations, operation) {
-		return BadRequest(Problem{Code: "unknown_action", Message: "no operation on this page matches the submitted selector"})
+		return "", BadRequest(Problem{Code: "unknown_action", Message: "no operation on this page matches the submitted selector"})
 	}
 	tool, ok := DefaultCapabilities.Tool(operation)
 	if !ok {
-		return NotFound(Problem{Code: "unknown_operation", Message: "the operation " + operation + " is not registered"})
+		return "", NotFound(Problem{Code: "unknown_operation", Message: "the operation " + operation + " is not registered"})
 	}
 	if !HoldsScope(ctx, tool.Scope) {
 		if !RequestAuthentication(ctx).Authenticated {
-			return Unauthorized()
+			return "", Unauthorized()
 		}
-		return Forbidden(Problem{Code: "insufficient_scope", Message: "the token lacks the scope " + tool.Scope})
+		return "", Forbidden(Problem{Code: "insufficient_scope", Message: "the token lacks the scope " + tool.Scope})
 	}
 	arguments, err := FormArguments(tool.InputSchema, values)
 	if err != nil {
-		return err
+		return "", err
 	}
-	_, err = tool.Call(ctx, arguments)
-	return err
+	outcome, err := tool.Call(ctx, arguments)
+	if err != nil {
+		return "", err
+	}
+	if outcome.Next != "" && !LocalPath(outcome.Next) {
+		return "", InternalServerError(errors.New("pwruntime: " + operation + " named a next location that is not a local path: " + outcome.Next))
+	}
+	return outcome.Next, nil
+}
+
+// LocalPath reports whether a location is a path on this site: it begins with
+// one slash, names no scheme or host, and carries no backslash, which some
+// browsers read as a slash.
+func LocalPath(location string) bool {
+	if !strings.HasPrefix(location, "/") || strings.HasPrefix(location, "//") || strings.ContainsAny(location, "\\\x00") {
+		return false
+	}
+	parsed, err := url.Parse(location)
+	return err == nil && parsed.Scheme == "" && parsed.Host == ""
 }

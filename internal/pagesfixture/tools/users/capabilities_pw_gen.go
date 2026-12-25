@@ -33,7 +33,7 @@ func init() {
 			if !ok {
 				return pwruntime.ToolOutcome{}, errors.New("pw generate: no JSON encoder for Retired")
 			}
-			return pwruntime.ToolOutcome{Structured: encode(nil, out.Structured), Text: out.Text}, nil
+			return pwruntime.ToolOutcome{Structured: encode(nil, out.Structured), Text: out.Text, Next: out.Next}, nil
 		},
 	})
 }

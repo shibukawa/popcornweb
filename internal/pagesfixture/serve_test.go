@@ -148,6 +148,14 @@ func TestPagesServeAFormOperation(t *testing.T) {
 	}
 }
 
+// A tool's Next is where the form goes afterwards, instead of the page itself.
+func TestPagesFollowTheToolsNext(t *testing.T) {
+	recorder := postForm(t, "/users/42", url.Values{"_action": {"users.retire"}, "id": {"42"}, "reason": {"replaced"}})
+	if recorder.Code != http.StatusSeeOther || recorder.Header().Get("Location") != "/" {
+		t.Errorf("status %d, Location %q, want 303 to /", recorder.Code, recorder.Header().Get("Location"))
+	}
+}
+
 // The operation's own answers reach the person: the binder's refusal of a
 // missing required input is a 400, and a ToolFailure is a 422 carrying its
 // message.

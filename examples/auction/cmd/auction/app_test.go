@@ -203,9 +203,13 @@ func TestAuctionInTheBrowser(t *testing.T) {
 		"title": {"Weekend <auction>"}, "subject": {"Wristwatch"},
 		"subject_description": {"Runs fast"}, "starting_amount": {"10.50"},
 	})
-	if status != http.StatusOK || !strings.Contains(page, "Weekend &lt;auction&gt;") || !strings.Contains(page, "Your room") ||
-		!strings.Contains(page, `href="/rooms/1"`) {
-		t.Fatalf("after rooms.create: %d\n%s", status, page)
+	// The tool's Next takes alice on to the room she opened.
+	if status != http.StatusOK || !strings.Contains(page, "Weekend &lt;auction&gt;") || !strings.Contains(page, `server-action="rooms.close"`) &&
+		!strings.Contains(page, `value="rooms.close"`) {
+		t.Fatalf("after rooms.create, not on the room: %d\n%s", status, page)
+	}
+	if _, lobbyPage := alice.get("/"); !strings.Contains(lobbyPage, "Your room") || !strings.Contains(lobbyPage, `href="/rooms/1"`) {
+		t.Fatalf("the lobby after rooms.create:\n%s", lobbyPage)
 	}
 	select {
 	case <-changed:
@@ -229,8 +233,11 @@ func TestAuctionInTheBrowser(t *testing.T) {
 		!strings.Contains(page, "join auction room 1 with rooms.join before bidding") {
 		t.Errorf("a bid before joining: %d\n%s", status, page)
 	}
-	if status, page := bob.submit("/", "rooms.join", url.Values{"room_id": {"1"}}); status != http.StatusOK || !strings.Contains(page, ">Joined</a>") {
-		t.Fatalf("after rooms.join: %d\n%s", status, page)
+	if status, page := bob.submit("/", "rooms.join", url.Values{"room_id": {"1"}}); status != http.StatusOK || !strings.Contains(page, `value="rooms.bid"`) {
+		t.Errorf("after rooms.join, not on the room with its bid form: %d\n%s", status, page)
+	}
+	if _, page := bob.get("/"); !strings.Contains(page, ">Joined</a>") {
+		t.Fatalf("the lobby after rooms.join:\n%s", page)
 	}
 
 	roomChanged, unsubscribeRoom := lobby.SubscribeRoom(1)

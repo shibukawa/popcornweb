@@ -22,9 +22,13 @@ func DispatchOperations(r *fasthttp.RequestCtx, operations ...string) {
 			values[string(key)] = append(values[string(key)], string(value))
 		})
 	}
-	if err := pwruntime.CallFormOperation(r, operations, ActionSelector(r, ActionSelectorField), values); err != nil {
+	next, err := pwruntime.CallFormOperation(r, operations, ActionSelector(r, ActionSelectorField), values)
+	if err != nil {
 		WriteProblem(r, err)
 		return
 	}
-	RedirectSeeOther(r, string(r.RequestURI()))
+	if next == "" {
+		next = string(r.RequestURI())
+	}
+	RedirectSeeOther(r, next)
 }

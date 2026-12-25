@@ -93,6 +93,12 @@ type ToolResult[T any] struct {
 	Structured T
 	// Text is a short summary for the model, such as "User 3 is retired."
 	Text string
+	// Next, when set, is where a person who submitted a page's form goes
+	// afterwards: a path on this site, such as "/rooms/12" for the room a
+	// tool just created. Without it the page redirects back to itself. It
+	// has to be a local path; anything else is refused rather than followed.
+	// An MCP client does not see it.
+	Next string
 }
 
 // ErrNotFound is what a Resource returns, possibly wrapped, when its URI names
