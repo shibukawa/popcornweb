@@ -1,13 +1,13 @@
 ---
 title: Popcorn Web
-description: net/http の上に直接構築された、TinyGo 志向の小さな Go ウェブアプリケーションフレームワーク。
+description: 人がブラウザで使い、AI エージェントが MCP で使う 1 つのアプリケーションを作るための、net/http 上の Go フレームワーク。
 template: splash
 # これがないとタブが「Popcorn Web | Popcorn Web」になる。
 head:
   - tag: title
-    content: Popcorn Web — Go 向けの小さなウェブアプリケーションフレームワーク
+    content: Popcorn Web — 人と AI エージェントのための 1 つの Go アプリ
 hero:
-  tagline: net/http の上で動くサーバーレンダリングのウェブアプリケーション。型付きテンプレートと型付き SQL を事前生成します。
+  tagline: 人はブラウザから、AI エージェントは MCP から。どちらも同じ Go 関数を通して使う、1 つの Go アプリケーション。
   image:
     file: ../../../assets/logo.png
   actions:
@@ -16,6 +16,10 @@ hero:
     - text: はじめる
       link: /ja/tutorial/getting-started/
       icon: right-arrow
+    - text: 仕組みを知る
+      link: /ja/guides/mcp/overview/
+      icon: open-book
+      variant: secondary
     - text: GitHub で見る
       link: https://github.com/shibukawa/popcornweb
       icon: external
@@ -24,115 +28,73 @@ hero:
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
-このフレームワークの狙いは 2 つです。ひとつは、**素直な実装がそのまま速くて安全な
-実装になる**こと。当たり前の `net/http` ハンドラを書けば、本来なら後から足しに戻る
-はずだった性能とセキュリティが、最初から付いてきます。もうひとつは、**Web
-フロントエンドを Go で作る価値のあるものにする**こと。JSON の境界で JavaScript
-エコシステムへ渡してしまっていた半分を、Go の側に取り戻します。
+いまのアプリケーションには 2 種類の利用者がいます。ブラウザの前の人と、その人の
+代わりに動く AI エージェントです。Popcorn Web は、その両方に 1 本の Go プログラムで
+応えます。読み取りは **Resource**、変更は **Tool** で、どちらも 1 ファイルに 1 つの
+Go 関数です。ページは Resource を `load` し、フォームを Tool へ送ります。`/mcp` の
+MCP エンドポイントは同じ関数をエージェントに、素の HTTP は `GET /_r/…` と
+`POST /_tool/…` でスクリプトに提供します。どの入口も同じコードを呼ぶので、人に
+見えているものはエージェントが読めるものと同じで、片方でした変更はもう片方にも
+そのまま現れます。
 
-どちらも、Go がすでに提供している処理単位、1 つの `http.Handler` の上に乗ります。
-リクエストをバインドし、アプリケーションロジックを実行し、通常のナビゲーションと
-フォームのセマンティクスで完全なレスポンスを書き出す。コンポーネントグラフも
-パッチプロトコルもハイドレーションもブラウザランタイムもありません。それが、
-成果物を小さく実用的な TinyGo ターゲットに保っている理由でもあります。
+その下にあるのは標準的な Go です。サーバーは `net/http`、アプリケーションのコードは
+そのままテストできる普通の関数で、型付きテンプレートと型付き SQL はビルドの前に Go へ
+生成されます。食い違いは本番での不意打ちではなく、ビルドエラーになります。
 
 <CardGrid>
-  <Card title="Go のエコシステムを尊重" icon="seti:go">
-    ルーティングは `net/http` の `ServeMux` そのもの。パターンもワイルドカードも
-    優先順位も同じで、ハンドラは素の `http.HandlerFunc` です。手元のミドルウェアも
-    `httptest` のテストも `http.Handler` も、そのまま動きます。
+  <Card title="人とエージェントに 1 つのアプリ" icon="laptop">
+    ページは `load` で読み、`server-action` のフォームで変更します。MCP でつないだ
+    エージェントは、同じ関数を読み、呼びます。書いて、守って、足並みをそろえる
+    2 つ目の API はありません。`pw dev` は、動いているアプリに Claude Code をつなぐ
+    `claude mcp add` のコマンドを表示します。
   </Card>
-  <Card title="1 コマンド、その先は型付きの Go" icon="rocket">
-    `pw init` がハンドラ、型付きページ、ドキュメントシェル、SQL、マイグレーション、
-    エラーページ、Devbox まで含む完全なプロジェクトを作り、`pw dev` が監視します。
-    その裏で `pw generate` が、テンプレート、SQL、リクエストバインディング、OpenAPI
-    を型付きの Go へコンパイルします。テンプレート引数の改名も、結果型と食い違った
-    SELECT も、ビルドエラーです。リクエストのたびにリフレクションで形を探し直す
-    ことがないので、同じコードが **TinyGo** でも動きます。
+  <Card title="Resource と Tool" icon="list-format">
+    `resources/todos/list.go` は Resource の `todos.list`、`tools/todos/add.go` は
+    Tool の `todos.add` です。パスが名前になり、ドキュメントコメントがモデルの読む
+    説明になります。自前のローダーを持つページや、どの Tool も受け取らない
+    フィールドを持つフォームは、`pw generate` が拒みます。
   </Card>
-  <Card title="フロントエンドも Go で書く" icon="window">
-    [`.pw.html`](/ja/guides/frontend/templates/) は、型付きパラメータとスコープ付き
-    スタイルを持つコンポーネントへコンパイルされます。Tailwind は
-    `pw add tailwind` ひとつ、ルートはディレクトリで表せます。非同期レンダリングと
-    ライブレンダリングはまだ返ってこないクエリを迂回してページを流し始め、同一
-    オリジンのリンクにはマークアップが変わった領域だけを返す。すべてサーバー
-    レンダリングの HTML です。
+  <Card title="MCP の OAuth、ログインは 1 つ" icon="approve-check">
+    MCP エンドポイントは MCP の認可仕様どおりの OAuth 保護リソースで、アプリ自身が
+    認可サーバーを動かすこともできます。1 つの `[auth]` 設定がブラウザとエージェントの
+    両方に効き、1 つのスコープ規則と `Authorize` の検査がすべての入口に適用されます。
   </Card>
-  <Card title="最新の Web 標準がプリセット" icon="approve-check">
-    検証済みセキュリティヘッダと CSRF、WebAuthn パスキー、ネゴシエーション付きの
-    **zstd と gzip** 圧縮、SQL 1 文まで届く OpenTelemetry のトレース。どれも設定の
-    スイッチひとつで、自分で積み上げる依存関係ではありません。
+  <Card title="下にあるのは標準的な Go" icon="seti:go">
+    `net/http` の上に構築しています。`pw.ServeMux` は `http.ServeMux` の型エイリアスで、
+    操作ではないものは普通の `http.HandlerFunc` のままです。テンプレート、SQL、
+    入力バインディング、JSON Schema はビルドの前に生成され、リクエスト時の
+    リフレクションはありません。
   </Card>
 </CardGrid>
 
-後からより高度なインタラクションが必要になっても、オプトインのサーバー駆動 UI
-レイヤーが同じ `net/http` の土台を置き換えずに拡張します。アプリケーションがその
-レイヤーをインポートしなければ、コストも発生しません。
+設計の説明は [1 つのアプリ、2 種類の利用者](/ja/guides/mcp/overview/)にあります。
+[MCP のガイド](/ja/guides/mcp/overview/)の残りでは、[Resource](/ja/guides/mcp/resources/)、
+[Tool](/ja/guides/mcp/tools/)、[エンドポイント](/ja/guides/mcp/endpoint/)、
+[認可](/ja/guides/mcp/authorization/)、[スキル](/ja/guides/mcp/skills/)、
+[テスト](/ja/guides/mcp/testing/)、[可観測性](/ja/guides/mcp/observability/)を扱います。
+それぞれの選択の理由と、ほかの道具のほうが合う場面は
+[なぜ Popcorn Web なのか](/ja/start/why-popcorn-web/)にあります。
 
-## 同じ Todo アプリを二通りで測る
+## 素直な実装のコスト
 
-[`examples/todo`](https://github.com/shibukawa/popcornweb/tree/main/examples/todo)
-には、ひとつの PostgreSQL テーブルに対して二通りに書いた Todo リストが入っています。
-片方は `net/http`・`html/template`・`encoding/json`・`pgx`、もう片方は Popcorn Web。
-ルートは同じ 5 本、行も同じで、JSON の中身が食い違ったら計測ハーネスが測るのを
-拒否します。
-
-まずスループット。同じ 50 行に対して k6 を 20 VU で当て、フレームワーク側の各行につき
-10 パスを交互に走らせました（サーバー側セッションは、ほかの作業と重なった 1 パスを
-捨てた 9 パス）。比べる相手は、同じ実行で隣り合わせに測ったベースラインです。
-フレームワーク側の結果は、**セッションをどこに置くか**でほぼ決まります。
+リクエスト時に何も探し直さないので、素直な実装はそのまま速い実装でもあります。
+[`examples/todo`](https://github.com/shibukawa/popcornweb/tree/main/examples/todo) には、
+1 つの PostgreSQL テーブルに対して同じ ToDo リストを 2 回書いたものがあります。
+1 つは `net/http`、`html/template`、`encoding/json`、`pgx` で、もう 1 つは Popcorn Web で
+書いています。ルートも行も同じで、JSON の本文が食い違えば計測ハーネスは計測を
+拒みます。k6 を 20 VU で、投入済みの 50 行に対し、行ごとに交互に 10 回実行しました。
 
 | | requests/s | ベースライン比 | HTML p95 |
 | --- | --- | --- | --- |
-| `net/http` + pgx（cookie セッションの組） | 約 14,300 | — | 3.23〜3.98 ms |
-| Popcorn Web・cookie セッション | 約 14,750 | +3% | 2.58〜3.55 ms |
-| `net/http` + pgx（サーバー側セッションの組） | 約 15,350 | — | 2.80〜4.06 ms |
-| Popcorn Web・サーバー側セッション | 約 17,550 | +14% | 1.82〜2.64 ms |
+| `net/http` + pgx（Cookie セッションの比較用） | ~14,300 | — | 3.23–3.98 ms |
+| Popcorn Web、Cookie セッション | ~14,750 | +3% | 2.58–3.55 ms |
+| `net/http` + pgx（サーバー側セッションの比較用） | ~15,350 | — | 2.80–4.06 ms |
+| Popcorn Web、サーバー側セッション | ~17,550 | +14% | 1.82–2.64 ms |
 
-フレームワーク側の 2 行はアプリケーションのコードが同一で、**最初のバイトはどちらも
-フレームワークが速い**。cookie セッションはレコード全体を毎リクエスト 2 回線に載せます。
-`Set-Cookie` が 639 バイト対 299 バイト。2 行を 11 ポイント隔てているのはこれで、
-**AES-GCM の封印ではありません**（暗号処理は実測 0.5 µs）。サーバー側セッションの
-行はメモリ上の開発用バックエンドで、`rdb`・`redis`・`dynamo` が本番向けの形です。
-どれもバイト数と引き換えに、ストレージへの往復が 1 回増えます。
-
-1 リクエストあたりの CPU は **149 µs 対ベースライン 204 µs**。しかもフレームワーク側は
-セッション、CSRF チェック、セキュリティヘッダ、リクエスト ID という、手書き版が
-持たない仕事もこなしたうえでの数字です。ミドルウェア鎖全体で **3.3 µs**、
-ループバックのクエリ 1 本が **37 µs**。
-[パフォーマンス](/ja/guides/architecture/performance/)に全内訳と、
-チューニングすべき残り 4 項目があります。
-
-これだけの仕事をするコードは、当然バイナリに入っています。増えるとしたらそこです。
-Go 1.27.0、darwin/arm64。TinyGo ネイティブの数字は TinyGo 0.41.1 で測ったままです。
-TinyGo 0.42 が macOS 27 の SDK に対してネイティブバイナリをリンクできず、測り直せて
-いません。
-
-| ビルド | `net/http` + pgx | Popcorn Web |
-| --- | --- | --- |
-| ホスト `go build` | 20.07 MB | 22.43 MB |
-| ホスト `-ldflags="-s -w"` | 13.71 MB | 15.37 MB |
-| TinyGo ネイティブ | ビルド不可 | 6.13 MB |
-| TinyGo ネイティブ `-no-debug` | ビルド不可 | 6.13 MB |
-| TinyGo `wasip1` | ビルド不可 | ビルド不可 |
-
-値札はストリップ済みの行です。セッション、CSRF、セキュリティヘッダ、
-ネゴシエーション付き圧縮、SQL 1 文まで届く OpenTelemetry、生成されたテンプレートと
-生成されたクエリ。それらをひとつも持たないサービスに対して、合計 **1.66 MB**、
-12% 増。上のスループットを出していたのは、この差分込みのバイナリです。
-
-TinyGo の行に来ると、表はもう比較ではなくなります。`pgx` はそもそもコンパイルが
-通りません。`tls.X509KeyPair` を使っていて、TinyGo にはないからです。この列が
-存在するのはフレームワークが作り直したドライバ群のおかげで、前回測ったときには
-ホストのストリップ済みビルドに対して半分以下になっていました。
-
-`wasip1` にはどちらも届きませんが、フレームワーク側の理由は「未実装」ではなく
-**プラットフォームの制約**です。PostgreSQL エンジンは TinyGo のスレッドスケジューラ
-を要求します。協調スケジューラだとブロッキングソケット呼び出しがランタイム全体を
-握ってしまい、クエリがコンテキストの期限を超えても黙って返るからです。WASI
-preview 1 にスレッドはないので、エンジンは意図的なコンパイルエラーで拒否します。
-その識別子の名前自体が対処法になっています。
-
-[なぜ Popcorn Web なのか](/ja/start/why-popcorn-web/)では、2 つの狙いをそれぞれ
-最後まで書いています。素直な実装が何を無料で受け取るのか、そしてフロントエンドの
-仕事が Go に属するには何が必要なのか。
+フレームワークの行は、手書きのサービスには無いセッション、CSRF 検査、セキュリティ
+ヘッダ、リクエスト ID まで動かしたうえでの数字です。ミドルウェアのチェーン全体は
+3.3 µs で、ループバックでのクエリ 1 回の 37 µs と比べてください。圧縮と、SQL 文 1 つ
+1 つまで届く OpenTelemetry のスパンも含めて、ストリップしたホストのバイナリに
+足されるのは 1.66 MB です。支えるべきリフレクションが無いので、同じコードは TinyGo
+でもコンパイルでき、ネイティブバイナリは 6.13 MB になります。詳しい内訳は
+[パフォーマンス](/ja/guides/architecture/performance/)にあります。

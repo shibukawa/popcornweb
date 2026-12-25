@@ -104,6 +104,8 @@ templates = ["handlers", "templates"]
 queries = ["queries"]
 config = ["cmd/myapp"]
 pages = ["pages"]
+resources = ["resources"]
+tools = ["tools"]
 dynamo = []
 firestore = ["entities"]
 ```
@@ -115,6 +117,8 @@ firestore = ["entities"]
 | `queries` | `.pw.sql` | context ベースのクエリ関数 |
 | `config` | Go 中の `pw.RegisterConfig`, `pw.RegisterSubCommand` | 設定とサブコマンドのバインディング |
 | `pages` | ページツリーのルート | 探索型ルーティングのルート登録とページパラメータ |
+| `resources` | `resources/` ツリーのファイルごとに 1 つ公開された関数と、その `<Name>URI`・`<Name>Options` | Resource の登録、入力のバインディング、JSON Schema、MCP エンドポイントが提供する読み取り専用の対のツール |
+| `tools` | `tools/` ツリーのファイルごとに 1 つ公開された関数と、その `<Name>Options` | Tool の登録、入力のバインディング、JSON Schema、`server-action` のフォームに課す検査 |
 | `dynamo` | `dynamo` タグ付き Go 型と `.pw.dynamo` | レコードのコーデック、キー、型付き DynamoDB クエリ |
 | `firestore` | `firestore` タグ付き Go 型と `.pw.firestore` | エンティティのコーデック、キー、Datastore mode の型付きクエリ |
 
@@ -124,7 +128,7 @@ firestore = ["entities"]
 ありません。
 
 以前からある `handlers`、`templates`、`queries`、`config` の 4 キーは必須で、既定値は
-ありません。`pages`、`dynamo`、`firestore` は古いプロジェクトとの互換性のため省略できます。
+ありません。`pages`、`resources`、`tools`、`dynamo`、`firestore` は古いプロジェクトとの互換性のため省略できます。
 それでも、その用途では何も生成しないという判断は空リストで明示するのが分かりやすい書き方です。
 
 ```toml

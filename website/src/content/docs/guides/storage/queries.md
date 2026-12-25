@@ -9,6 +9,12 @@ SQL remains visible as SQL, but its boundary with Go becomes typed. You write
 statements in `.pw.sql` files; `pw generate` compiles them into functions that
 take a `context.Context` and return declared result types.
 
+The generated functions take a context and nothing else from the request, so
+they are called from anywhere. In a page-tree application that is usually a
+Resource or a Tool, which a page and an agent then share; see
+[Resources](/guides/mcp/resources/). The [tutorial](/tutorial/database/) builds
+one of each over a table.
+
 ## Code generation
 
 No SQL in a `.pw.sql` file is parsed at request time. `pw generate` compiles each

@@ -10,6 +10,34 @@ input by hand. The stable application-facing API,
 `github.com/shibukawa/popcornweb/pw`, adds routing-compatible generation and
 typed request binding without changing the handler signature.
 
+## When a handler is the right tool
+
+Most features are not handlers. Data a person reads is a Resource in
+`resources/`, and an action a person takes is a Tool in `tools/`. A page loads
+the one and posts its forms to the other, and the same functions are served to
+an agent at `/mcp` and as plain HTTP at `GET /_r/…` and `POST /_tool/…`. A
+handler that only reads or writes rows does the same work, but no agent can
+reach it, and its rules apply to one entry instead of every one. Start from
+[One app, two audiences](/guides/mcp/overview/) for that model.
+
+A registered handler is right when what you are writing is not an operation:
+
+- **A webhook.** A payment provider or a source host posts to a URL you gave it,
+  with its own signature instead of a session, and nobody but that sender should
+  call it.
+- **A public API with a contract you publish.** The path, the status codes, and
+  the body shape are promises to clients you do not control, documented in
+  OpenAPI. A Resource's JSON at `/_r/` is the operation's own shape, not a
+  versioned contract.
+- **A binary response.** A file download, a generated image, a CSV export, a
+  streamed archive. A Tool answers JSON, and a Resource answers what it reads.
+- **A partial-fetch helper.** A fragment endpoint that htmx or a component script
+  fetches to swap into a page, which is markup for one page rather than data an
+  agent would read.
+
+Handlers and a page tree share one mux, so a project uses both without choosing.
+The rest of this page is about writing the handlers.
+
 ## Code generation
 
 None of the binding below is reflection at request time. `pw generate` reads

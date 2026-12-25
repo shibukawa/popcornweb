@@ -11,6 +11,13 @@ is, both are fixed the moment the first byte of a body goes out. That is the
 protocol, not a rule this framework adds. The response helpers keep each case on
 the right side of that line while preserving the wire format it needs.
 
+This page is about registered handlers, which write their own responses. A page
+in a page tree does not: it renders from the Resources it loads, and a form posts
+to a Tool, whose result and errors the framework turns into the response, as
+described in [Tools](/guides/mcp/tools/#results-and-failures). The constructors
+under [Errors](#errors) apply to both, because a Resource or a Tool returns them
+as well.
+
 ## HTML
 
 ```go
@@ -191,14 +198,42 @@ handlers and loaders end differently. A handler holds the writer:
 pw.RedirectSeeOther(w, r, "/users/"+id)
 ```
 
-A function that has no writer — a page loader a template binds with `{val}`, or
-any code whose only way out is `(T, error)` — returns one instead:
+A function that has no writer, such as a service function a handler calls, or
+any code whose only way out is `(T, error)`, returns one instead:
 
 ```go
 if _, ok := auth.User(ctx); !ok {
 	return View{}, pw.SeeOther("/auth/login")
 }
 ```
+
+That form belongs to a registered handler's call chain. A page in a
+[discovered page tree](/guides/cross-layer/discovered-routing/) has no Go of its
+own to return it from, and its data comes from Resources, which an MCP client
+reads too and cannot follow a redirect from. A redirect decided by who is looking
+is therefore the Resource's `Authorize`, which runs before the page's `load`:
+
+```go
+// resources/reports/list.go
+var ListOptions = pw.ResourceOptions{Authorize: managersOnly}
+
+func managersOnly(ctx context.Context) error {
+	if !pw.RequestAuthenticationContext(ctx).Authenticated {
+		return pw.SeeOther("/auth/login")
+	}
+	if !isManager(ctx) {
+		return pw.SeeOther("/reports/request-access")
+	}
+	return nil
+}
+```
+
+`isManager` stands for your own role lookup. The page that loads `reports.list`
+answers `303` with that location. An MCP
+client, `GET /_r/`, or `POST /_tool/` reaching the same Resource is refused
+instead, because there is no page to send it to. For the common case of sending
+an anonymous reader to sign in, listing the path in `auth.protection.include`
+is simpler and needs no code.
 
 Those constructors return an `error`, and that is not a trick played on the
 type: a redirect is one of the ways a function can fail to produce a value, and

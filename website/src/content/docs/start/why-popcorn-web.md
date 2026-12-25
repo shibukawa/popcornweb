@@ -1,60 +1,133 @@
 ---
 title: Why Popcorn Web
-description: Two aims — make the naive Go implementation the fast and safe one, and make the web frontend a first-class thing to build in Go.
+description: Why one Go application serves people in a browser and AI agents over MCP from the same functions, and what standard Go gives that design underneath.
 sidebar:
   order: 0
 ---
 
-Two things this project is trying to do.
+An application used to have one kind of user. Now there are two: the person in
+a browser, and the AI agent working for that person, or for someone else, that
+reaches the application over MCP. The usual answer is a second front door. The
+pages come first, an API or an MCP server is written beside them, and every
+feature after that is built twice, secured twice, and drifts. The agent cannot
+see the field the page added last month. The page enforces a rule the agent's
+path forgot.
 
-The first is to make **the naive implementation the fast and safe one**. Write
-the obvious `net/http` handler, and get performance and security you would
-otherwise have to go back and add.
+Popcorn Web is one Go application with one set of operations behind both doors.
+A read is a **Resource** and a change is a **Tool**, each one Go function in its
+own file. The page reads Resources and posts its forms to Tools. The MCP
+endpoint at `/mcp` serves the same functions to agents, and plain HTTP serves
+them to scripts at `GET /_r/…` and `POST /_tool/…`. There is no second
+implementation to keep in step, so what a person sees is what an agent can
+read.
 
-The second is to **raise the standing of frontend work in Go**. Go is currently
-where you write the API while the frontend belongs to the JavaScript ecosystem.
-That division is not a law of nature, and this framework is an argument against
-it.
+The rest of this page gives the reasons for each of the choices that follow
+from that, and then the standard Go underneath them.
 
-## The naive implementation, and what it gets for free
+## Why reads and changes are split
 
-An application still looks like Go. `net/http` handlers, `context.Context`,
-ordinary middleware, and `database/sql` remain the boundaries a team reads,
-tests, and operates — so a handler can be wrapped by standard middleware,
-mounted beside another `http.Handler`, or tested with `httptest`. Adopting the
-framework does not also mean teaching the codebase a private request model.
+An agent's host treats a read and a change differently, and it is right to. A
+read can be done without asking anyone, cached, and handed to a model as
+context. A change may need a person's approval first, and the host decides
+whether to ask by what the server says the change does. MCP builds this into
+the protocol: Resources are context, Tools are actions, and a tool carries hints
+saying whether it is read-only, whether it destroys anything, and whether
+repeating it is safe.
 
-### Built on the interfaces Go already has
+If the application does not keep that split in its own code, the hints are
+guesses written by hand. Here the split is the directory layout. A function in
+`resources/` is a read, so it is offered read-only and answers `GET`. A function
+in `tools/` is a change, so it answers `POST`. It counts as destructive until
+its options declare otherwise, and a host asks a person before an agent runs a
+destructive tool. The browser gets the same rule from HTTP: a page reads with
+`load`, and only a form can change anything. One distinction, stated once,
+gives the right behaviour to the page, the agent and the script.
 
-A handler is an `http.HandlerFunc`, and what wraps it is the
-`func(http.Handler) http.Handler` every Go codebase already writes. Queries
-return through `database/sql`. Request-scoped values travel on the
-`context.Context` Go has carried since 1.7. Routing is the `http.ServeMux` that
-Go 1.22 taught to match methods and path parameters, so `GET /users/{id}` is the
-standard library's pattern rather than a syntax this framework invented.
+## The completeness principle
 
-That is what keeps the profiling tools, the middleware conventions, and the
-libraries already in your `go.mod` working, and it is why a handler can leave
-this framework as easily as it entered.
+The property the design protects above every other is this: **everything a
+person can see in the browser is readable as a Resource, and every change a
+person can make is a Tool.** An agent with no screen at all, such as a CLI, a
+background job or a client that renders nothing, can then use the whole
+application, not the subset somebody remembered to expose.
 
-A few things do take a different shape, for one reason: the second transport.
-fasthttp has no `http.ResponseWriter` and no routing of its own, so a read or a
-control that would go through one — `r.PathValue`, `http.NewResponseController`
-— is a `pw` call instead: `pw.PathValue`, `pw.QueryValue`, and the flush
-`Stream.Write` performs for you. Routing those through the framework is what
-lets one handler source compile for either build.
+A principle that depends on discipline erodes the first week a deadline
+arrives, so this one is enforced by `pw generate`. A page's data comes only from
+`load`, and a `load` calls a function of a `resources/` tree. A form's change
+comes only from a `server-action` naming a function of a `tools/` tree, and its
+fields must match that tool's input or generation stops. A file in either tree
+exports exactly one function, named after the file, so each operation has
+exactly one name, and the name comes from the path. Making a page show something
+an agent cannot read takes deliberate work against the tooling.
 
-### Generated code, no reflection, and TinyGo
+The principle covers the data, not every path to it. A webhook, an OAuth
+callback or a file download can still be an ordinary
+[registered handler](/guides/frontend/handlers/), as long as the data it
+returns is also reachable through a Resource.
 
-`pw generate` turns templates, SQL, request binding, response types, and
-configuration declarations into typed Go. A changed query result or a missing
-template argument fails during generation or compilation rather than in
-production, and the runtime does not rediscover those shapes with reflection on
-every request.
+## Why pages hold no data of their own
 
-Rendering is where that shows up most plainly. The same inventory table written
-twice — once as an `html/template` parsed at startup, once as a typed component
-— rendered to the same bytes. Medians of fifteen runs on Go 1.27.0, Apple M3:
+A page could have its own loader, as most frameworks give it: a function beside
+the template that queries the database and passes the result in. Each such
+loader would be a read only the browser can reach. The completeness principle
+would then depend on someone writing the matching Resource every time, and
+nobody would notice the day it was skipped.
+
+So a page holds no data of its own. It has no `Load`, and a page template's
+`external` functions take no `context.Context`, so they can format or compute
+but cannot reach a database. The one exception is `external live`, which streams
+updates into a page that is already open. Everything a page shows, it got from a
+Resource. That makes the page one reader of the Resources among several. It is
+not a different view of the data with rules of its own, and an agent reading
+`todos.list` gets exactly the rows the page rendered from.
+
+## Why one authorization for browser and agent
+
+Two front doors usually means two security models: sessions and CSRF for the
+page, API keys or a hand-rolled token check for the agent. They disagree at the
+edges, and the edges are where the incidents happen.
+
+Popcorn Web authorizes the operation, not the door. The MCP endpoint is an
+OAuth protected resource as the
+[MCP authorization spec](https://modelcontextprotocol.io/specification/latest/basic/authorization)
+describes, with RFC 9728 metadata a client can discover. The application can
+also run the authorization server itself, issuing tokens to the people who sign
+in through its own login methods. One `[auth]` configuration serves both
+doors. A person signs in once, in the browser or through an agent's OAuth flow,
+and the same account reaches the same operations.
+
+Below every entry, one rule applies. An operation may declare an OAuth scope
+and an `Authorize` function. A bearer token holds only the scopes the person
+granted, a person's own session holds every scope, and an anonymous caller holds
+none. `Authorize` then runs on `tools/call`, on the page's form, on
+`POST /_tool/` and on `load` alike. No entry is weaker than another, because
+none of them has a check of its own. [Authorization](/guides/mcp/authorization/)
+covers the rule in full.
+
+## Standard Go underneath
+
+None of this asks the application to leave ordinary Go. An operation is a
+function, `func(context.Context, In) (Out, error)`. A test calls it directly,
+and nothing about it knows whether a page, an agent or a script asked. The
+server is `net/http`. `pw.ServeMux` is a type alias for `http.ServeMux`, so
+routes are Go 1.22 patterns. Handlers for what is not an operation stay
+`http.HandlerFunc`, wrapped by the `func(http.Handler) http.Handler` middleware
+any Go codebase already has, and tested with `httptest`. A team reading the code
+reads Go, not a private request model.
+
+What the framework adds, it adds ahead of the build. `pw generate` compiles
+[`.pw.html`](/guides/frontend/templates/) templates, a typed template language,
+and [`.pw.sql`](/guides/storage/queries/) queries, a typed query language, into
+Go. It writes the input binders, the JSON Schemas an agent reads, and the
+operation registry. A renamed field, a form that no longer matches its tool, or
+a `SELECT` whose columns no longer fit its result type stops generation or
+compilation, rather than failing in front of a user or an agent. Nothing is
+rediscovered by reflection at request time.
+
+That is also why the obvious implementation is the fast one. The same inventory
+table rendered twice, once as an `html/template` parsed at startup and once as a
+generated component, produced the same bytes. Medians of fifteen runs on Go
+1.27.0, Apple M3:
 
 | Rows | `html/template` | Generated |
 | --- | --- | --- |
@@ -62,127 +135,54 @@ twice — once as an `html/template` parsed at startup, once as a typed componen
 | 50 | 77.3 µs · 25.8 KiB · 1264 allocs | 6.05 µs · 168 B · 4 allocs |
 | 500 | 785 µs · 259 KiB · 12 888 allocs | 58.4 µs · 168 B · 4 allocs |
 
-The memory column is the one that compounds. A fifty-row page costs 168 bytes
-instead of 26 KiB, and a five-hundred-row page the same 168 against 259 KiB. What
-is never allocated is never collected later — a cost the collector otherwise
-charges to whichever request happens to be running.
+The memory column is the one that compounds: a five-hundred-row page costs the
+same 168 bytes as a one-row page. [Performance](/guides/architecture/performance/)
+has the request-level numbers.
 
-Removing reflection has a second consequence, and it is the one the project is
-betting on. If WebAssembly becomes an ordinary place to deploy server code,
-TinyGo is the compiler that gets you there — and `html/template` does not run
-there at all. It compiles, then panics during package initialization on
-reflection TinyGo does not implement, before a single byte is rendered. A
-generated component has nothing to reflect over and simply runs.
+The obvious implementation is meant to be the safe one as well. Security
+headers, CSRF, sessions, passkeys, compression and OpenTelemetry traces down to
+each SQL statement are switches in configuration, not a stack to assemble later.
+On the wire the application speaks what the specifications say: errors are
+[RFC 9457 problem documents](/guides/frontend/responses/#errors), traces are W3C
+Trace Context, and the API describes itself as OpenAPI 3.1.
+[Web Standards](/appendix/web-standards/) lists each one.
 
-Most of what a Go server reaches for has the same problem: `crypto/tls`, the Go
-1.22 `ServeMux`, `aws-sdk-go-v2`, the Google client libraries. Rather than treat
-TinyGo as a degraded mode, the dependencies were rebuilt.
-[`tinygodriver`](https://github.com/shibukawa/tinygodriver) supplies a host
-network driver, HTTPS over the operating system's TLS stack, `database/sql`
-drivers for SQLite, PostgreSQL and MySQL, and clients for S3, DynamoDB and
-Datastore. That is more infrastructure than one person would sensibly take on,
-and it exists because AI assistance made it tractable.
+The frontend is written in Go too. Components with typed parameters, scoped
+styles, streamed and live regions, and partial updates are all server-rendered
+HTML. The only browser code is one small module that moves finished markup into
+place, so the frontend does not have to move to the JavaScript ecosystem at the
+JSON boundary.
 
-### Standards rather than house conventions
+One more consequence follows from having no reflection: the same code can
+compile with TinyGo, which gives a much smaller binary. The same source is also
+packaged by `pw build --target` for serverless hosts such as AWS Lambda and
+Cloudflare Workers. [Supported platforms](/guides/architecture/supported-platforms/)
+says what each target covers.
 
-What goes on the wire is what the specifications say, so the people and
-machines on the other side already know how to read it. Errors are
-[RFC 9457 problem documents](/guides/frontend/responses/#errors); rate limits
-carry `Retry-After`; deprecation uses RFC 9745 and RFC 8594; login is OpenID
-Connect and WebAuthn; traces are W3C Trace Context; the API describes itself as
-OpenAPI 3.1. [Web Standards](/appendix/web-standards/) lists each one — and,
-just as usefully, the ones deliberately left out and why.
+## When Popcorn Web is not the right choice
 
-### A simple implementation should not be a bare one
+If the application's value lives in the browser, such as an offline-first
+editor, a canvas, or a client holding a large amount of state between server
+round trips, use a client framework. Popcorn Web renders on the server, and its
+interactivity is HTML that the server sends.
 
-A short handler is attractive. A service that is short only because
-authentication, response policy, compression, observability, and configuration
-checks were left for later is not. Those concerns stay on the supported path, so
-a small application can gain them without growing a second framework around
-itself:
+If you already have a system and only want an MCP server in front of it, the
+[MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk) is a smaller step.
+Popcorn Web earns its place when the pages and the agent's surface are built
+together, so that neither can fall behind the other.
 
-- [Federated login and passkeys](/guides/backend/authentication/) provide both
-  external identity and phishing-resistant repeat login.
-- [Security response headers](/guides/frontend/security-headers/) establish
-  browser policy by default, while one switch enables negotiated
-  [response compression](/guides/backend/compression/) when the application
-  rather than a proxy owns compression.
-- Static analysis turns the handlers, bindings, response calls, and comments
-  already in the code into [OpenAPI 3.1 documentation](/productivity/api-documentation/).
-- [OpenTelemetry integration](/guides/architecture/telemetry/#reading-a-request-trace) exports structured
-  logs and traces, while framework spans make requests, renders, and database
-  statements visible without application-specific timers.
-- Typed [configuration](/guides/architecture/configuration/) accepts environment
-  variables, and [`pw doctor`](/pw/project/doctor/) resolves each named
-  environment and reports missing, conflicting, or unsafe settings before
-  deployment.
+If the application is mostly a public REST API for other systems, described by
+OpenAPI, or a static site with no data behind it, the Resource and Tool trees buy
+little. Popcorn Web can still serve the API through registered handlers, but a
+plain `net/http` service or a static site generator is the simpler choice.
 
-Some of these remain deliberate choices: compression is off when a proxy should
-own it, and federated login still needs a provider. What changes is the starting
-point. The straightforward implementation becomes naturally more secure, faster
-over the wire, observable, and easier to operate.
-
-## Frontend work belongs in Go too
-
-Ask where a Go web application ends today and the answer is usually "at the JSON
-boundary". The templates, the styling, the interactivity, and the routing that
-describes the site all moved to the JavaScript ecosystem, and Go kept the part
-that has no user interface.
-
-That split is worth challenging, because the reasons for it are historical
-rather than technical. `html/template` fails at render time instead of build
-time, has no component model, and cannot see a typo in a field name. A team that
-wants a typed, composable frontend has not had one in Go — so it reached for the
-ecosystem that did.
-
-What is here instead:
-
-- **Components with typed parameters.** A [`.pw.html`](/guides/frontend/templates/)
-  file compiles to Go. Rename a parameter and the handler stops compiling;
-  misspell a field and generation says so, with a position.
-- **Styles that belong to a component.** A scoped `<style>` block in a component
-  is compiled and namespaced, and [Tailwind CSS](/guides/frontend/styling/) is
-  one `pw add tailwind` away — including after the fact.
-- **Rendering that does not wait for the slowest query.**
-  [Async rendering](/guides/cross-layer/async-rendering/) streams a page around
-  the boundary that is still loading, and
-  [live rendering](/guides/cross-layer/live-rendering/) keeps updating a region
-  while the reader is still on the page.
-- **A route is a directory.** [Discovered routing](/guides/cross-layer/discovered-routing/)
-  reads the filesystem rather than a registration you keep in sync with it.
-- **Navigation that replaces what changed.**
-  [Partial updates](/guides/cross-layer/partial-updates/) answer a same-origin
-  link with the regions whose markup differs, and the layout chain you already
-  wrote is what makes the delta possible.
-
-Several of these are ideas the JavaScript ecosystem worked out first, and the
-debt is acknowledged. A few go further than their inspiration: async and live
-rendering are the same `await` clause in the template, distinguished by the
-declaration rather than by a second syntax, and partial updates need no client
-state because the boundaries are the layouts the server already renders.
-
-None of it is a client-side framework. The reader receives server-rendered HTML
-from the first byte to the last, and the only browser code involved is one small
-module that moves finished markup into place.
-
-Rendering only on the server can look like a step backwards. It is not. Next.js
-and React, the projects that led the web frontend ecosystem to where it is, have
-spent the last few years moving back toward the server, and server components
-rendering server-side are what they now put in front. The code they ship to the
-browser is the part they are trying to shrink. Rebuilding that client-component
-ecosystem in Go would cost more than it returns. Server components are a
-different proposition: assembling HTML on the server and sending it is work Go is
-already good at, and there is room to do it with less energy and more speed.
-
-The JavaScript ecosystem has been relentless in its pursuit of productivity; the
-Go ecosystem has favored stability. Popcorn Web is not trying to split the
-difference. The aim is to keep Go's stable interfaces and predictable operations,
-close the gap, and eventually move past the productivity bar the JavaScript
-ecosystem has set.
+The framework is also before 1.0, and a release may still break an
+application written against the one before it. [Road to 1.0](/appendix/road-to-v1/)
+keeps the record of what moved.
 
 ## Where to go next
 
-[Getting started](/tutorial/getting-started/) builds a running project in the
-first chapter. [Performance](/guides/architecture/performance/) has the numbers
-for each build target, including the `fasthttp` one, and what actually changes
-when you switch.
+[Getting started](/tutorial/getting-started/) builds a small application that a
+person uses in the browser and Claude Code uses over MCP, in about twenty
+minutes. [One app, two audiences](/guides/mcp/overview/) is the guide to the
+design this page argues for.

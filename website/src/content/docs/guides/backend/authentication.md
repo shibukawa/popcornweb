@@ -15,6 +15,11 @@ This page is the reference: keys, endpoints, ceremonies, storage. Which mode a
 deployment should pick, and what a session is trusted to do once the login is
 over, are decided in [Authentication design](/guides/backend/authentication-design/).
 
+The same `[auth]` also signs in agents. An MCP client acting for a person gets
+an access token through OAuth from the deployment's built-in authorization
+server, `[auth.server]`, after that person signs in here as usual. That side,
+with the scope rule and `Authorize`, is in [Authorization](/guides/mcp/authorization/).
+
 ## Turning it on
 
 An entry point and a configuration file:

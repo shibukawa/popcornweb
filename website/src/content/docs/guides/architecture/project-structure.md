@@ -13,6 +13,15 @@ The same design choice appears at all three scales. Keep familiar Go and Web
 interfaces visible. Package the repetitive work around them so a project does
 not have to invent it again.
 
+One choice sits above all three scales. A feature is built as operations: data
+a person reads is a Resource in `resources/`, an action is a Tool in `tools/`,
+and a page in `pages/` loads the one and posts its forms to the other. The same
+functions serve a browser, an agent over `/mcp`, and plain HTTP at `/_r/` and
+`/_tool/`. Registered handlers, the third scale below, remain for what is not an
+operation: webhooks, public APIs, binary responses, fragment endpoints. See
+[One app, two audiences](/guides/mcp/overview/) for that model; this page
+describes the structure around it.
+
 ## The development cradle
 
 During development, the application binary does not run alone. `pw dev` watches

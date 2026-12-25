@@ -20,6 +20,13 @@ Browser validation can provide that immediate feedback. Server validation must
 remain authoritative, because only the server can enforce every request. The
 useful design is to share the same rules without confusing their roles.
 
+The examples below bind a form in a registered handler with `payload` tags. In a
+page tree the form names a Tool with `server-action`, and the same `check` rules
+sit on the tool's input struct with `input` tags, where they also guard an
+agent's call. Generation then holds the form's fields to that struct. See
+[Server actions](/guides/interactivity/server-actions/) and
+[Tools](/guides/mcp/tools/). The browser side of this page applies to both.
+
 ## Two validators, one truth
 
 The server's `check` rules are the truth. They run on every request, including

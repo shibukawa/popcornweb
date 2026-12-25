@@ -1,14 +1,13 @@
 ---
 title: Installation
-description: Install the pw command through Homebrew, Nix, a release archive, or the Go toolchain, and add Popcorn Web to a Go module.
+description: Install the pw command through Homebrew, Nix, a release archive, or the Go toolchain, then run a project and connect an agent to its MCP endpoint.
 sidebar:
   order: 1
 ---
 
 The `pw` command handles scaffolding, code generation, migrations, and the
-development server. Install it first. Projects created by `pw init` pin their Go
-toolchain, so you do not need to install a separate Go version before creating
-the project.
+development server. Install it first, then create a project and connect an agent
+to it, which the last section of this page does in three commands.
 
 ## Installing `pw`
 
@@ -85,6 +84,9 @@ Commands:
   build     run generate and then compile the project
   dev       watch, regenerate, rebuild, and restart
   doctor    report what a named environment will actually run
+  request   send one request to the running application, routed by its OpenAPI
+  rename    rename a template declaration and everything that names it
+  lsp       serve editor analysis over the Language Server Protocol
   version   print the version, revision, and toolchain
   help      print this message
 ```
@@ -112,13 +114,57 @@ import "github.com/shibukawa/popcornweb/pw"
 
 ## Devbox (optional)
 
-Generated projects include a `devbox.json` that pins Go and a Valkey service.
-When you use `pw init --tailwind`, it pins the standalone Tailwind CSS binary as
-well. Devbox keeps those tools reproducible, but it is optional: if Go is
-already on `PATH`, skip `devbox shell` and run `pw dev` directly.
+A project created by `pw init` includes a `devbox.json` that pins Go and git,
+plus what the answers asked for: Valkey for Redis, the server for the chosen SQL
+engine, the standalone Tailwind CSS binary with `--tailwind`, and TinyGo with
+`--tinygo`. Devbox keeps those tools reproducible, but it is optional. If Go is
+already on `PATH`, skip `devbox shell` and run `pw dev` directly; `pw dev` then
+says it is skipping the Devbox services and carries on.
 
 Install Devbox from [jetify.com/devbox](https://www.jetify.com/devbox/).
 
+## Run a project and connect an agent
+
+Three commands take you from nothing to an application an agent can use:
+
+```sh
+pw init hello --yes --router=discovered --no-database --no-redis
+cd hello
+pw dev
+```
+
+`pw init` writes the project, runs `go mod tidy` and `pw generate`, and stops
+with a project that compiles. `pw dev` builds and runs it, and restarts it on
+every save. Open <http://localhost:8080/> to see the starter page.
+
+The MCP endpoint stays off until the configuration names it, so that no
+deployment serves agents by accident. Add two keys under `[server]` in
+`config.dev.toml`:
+
+```toml
+# config.dev.toml
+[server]
+mcp = "/mcp"
+mcp_origin = "http://127.0.0.1:8080"
+```
+
+`pw dev` restarts on the change, and its startup report now ends with the
+endpoint and the command that registers it with Claude Code:
+
+```
+listening on http://localhost:8080
+MCP endpoint http://127.0.0.1:8080/mcp
+  connect: claude mcp add --transport http hello http://127.0.0.1:8080/mcp
+```
+
+Run that command in the project directory. Claude Code records the server
+for that directory, so the next `claude` session started there can use the
+application. A fresh project has no Resources or Tools
+yet, so the agent finds nothing to call. The tutorial writes the first ones.
+
 ## Next steps
 
-- [1. Getting started](/tutorial/getting-started/) — create and run your first project.
+- [1. Getting started](/tutorial/getting-started/) builds a todo list that a
+  person uses in the browser and Claude Code uses over MCP.
+- [Why Popcorn Web](/start/why-popcorn-web/) gives the reasons behind that
+  design.

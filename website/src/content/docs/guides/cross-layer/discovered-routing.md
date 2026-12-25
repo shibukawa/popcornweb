@@ -287,8 +287,14 @@ path in `protection.include` and set `protection.unauthenticated = "redirect"`,
 and the guard redirects before the page or its loads run. A resource that must
 not answer anonymous callers still refuses them itself, with
 `pw.Unauthorized()` or an `Authorize` rule, because the guard covers only the
-paths it lists. Any other redirect, such as a retired address, is a registered
-route that writes it; see [Redirects](/guides/frontend/responses/#redirects).
+paths it lists.
+
+A redirect that depends on who is looking, such as sending a reader without a
+role to a page that requests it, is the one exception, and it lives in the
+Resource's `Authorize`. Returning `pw.SeeOther(url)` there answers the page's
+load with `303`, while an MCP client reading the same Resource is simply
+refused. Any other redirect, such as a retired address, is a registered route
+that writes it. [Redirects](/guides/frontend/responses/#redirects) shows both.
 
 ## Layouts
 

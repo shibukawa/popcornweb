@@ -1,42 +1,49 @@
 ---
-title: 4. ログインする
-description: ログインセッションを入れ、メモのページを保護し、アカウントごとに一覧を分ける。
+title: 3. ログインする
+description: ログインを入れ、アカウントごとに自分の一覧を持たせ、OAuth を通して Claude Code にそのアカウントの代わりに動いてもらう。
 sidebar:
-  order: 4
+  order: 3
 ---
 
-テーブルは1つ、一覧も1つ。ページを開いた人は全員それを見ています。人ごとにメモを
-分けるには、いまのアプリケーションには尋ねようのない質問への答えが要ります。
-これは誰なのか。
+テーブルは1つ、一覧も1つ。ページを開いた人も、接続したエージェントも、全員がそれを全部
+見ています。人ごとにメモを分けるには、いまのアプリケーションには尋ねようのない質問への
+答えが要ります。これは誰なのか。
 
-ログインは、ふつうなら3つのルートとプロトコルのライブラリと1週間の調べ物としてやってくる
-部分です。Popcorn Web はルートを自分で提供します。アプリケーション側に残るのは、
-列を1つ、絞り込みを1つ、そしてどのパスにセッションを要求するかの判断だけで、
-それがこの章です。ウィザードを含めて30分ほど。
+答える相手は2種類います。人はブラウザからサインインし、セッションを持ちます。Claude Code の
+ようなエージェントは人の*代わりに*動き、その人が許可したアクセストークンを持ちます。
+Popcorn Web はログインのルートも OAuth の認可サーバーも自分で提供し、1つの `[auth]` セクションが
+両方の呼び出し側を受け持ちます。アプリケーション側に残るのは、列を1つ、絞り込みを1つ、
+そして何にサインイン済みの呼び出し側を要求するかの判断だけで、それがこの章です。
+ウィザードを含めて40分ほど。
 
 :::note[ここから始めるには]
-3章の続きです。テーブルに入ったメモ、`ListMemos` と `CreateMemo` を持つ
-`queries/memos.pw.sql`、一覧を描画して POST を受けるハンドラ。
+2章の続きです。テーブルに入ったメモ、`ListMemos` と `CreateMemo` を持つ
+`queries/memos.pw.sql`、Resource の `resources/memos/list.go`、Tool の
+`tools/memos/add.go`、ページの `pages/page.pw.html`、そして `config.dev.toml` の
+`server.mcp`。
 :::
 
 :::caution[この章の範囲]
-扱うのは**セッションとログイン**です。ログイン状態を保つことと、あるパスにそれを
-要求すること。認証方式の選択、パスワードの保管、パスキーは扱いません。それらは
-[認証の組み込み](/ja/guides/backend/authentication/)の担当です。
+扱うのは**セッションとログイン、そしてエージェントのアクセストークン**です。認証方式の選択、
+パスワードの保管、パスキーは扱いません。それらは[認証の組み込み](/ja/guides/backend/authentication/)の
+担当で、エージェント側の全体は[認可](/ja/guides/mcp/authorization/)にあります。
 :::
 
 ## 1. 機能を追加する
+
+`pw dev` を止めてから実行します。
 
 ```sh
 pw add auth
 ```
 
-ウィザードが訊くのは2つです。`auth` を選び、OIDC プロバイダを訊かれたら
-**Local emulator** を選びます。書き込む前に、レビュー画面が書き込む内容を並べます。
+ウィザードが訊くのは3つです。`auth` を選び、次に `OIDC`、OIDC プロバイダを訊かれたら
+**local emulator** を選びます。書き込む前に、レビュー画面が書き込む内容を並べます。
 
 ```
   Review
     Capability     auth
+    Login          OIDC
     OIDC provider  Local emulator
 
     create  devidp.toml
@@ -44,6 +51,7 @@ pw add auth
     create  migrations/00003_init_popcornweb_session.sql
     create  migrations/00004_init_popcornweb_auth.sql
     append  config.dev.toml
+    append  config.prod.toml
     append  popcornweb.toml
     edit    cmd/memoapp/main.go
     then    pw migrate up
@@ -53,44 +61,27 @@ pw add auth
 `pw dev` はこれをローカルの OpenID Provider から提供し、パスワードは検証しません。
 だからこそ開発以外では決して動きません。
 
-### ログインが必要とするストレージは2種類
+### ログインが置くもの
 
-マイグレーションが2本来たのは偶然ではありません。ログインはサーバー側に2種類の
-ものを置きます。
+ログインはサーバー側に2種類のものを置きます。
 
-| 置くもの | 中身 | 担当パッケージ |
-| --- | --- | --- |
-| セッション | 誰がサインインしているか | `sessionstore/sqlite` |
-| ceremony レコード | 進行中のログイン1回分の単発の状態 | `authstate/sqlite` |
+**セッションは、誰がサインインしているかを表します。** ブラウザが持つ中身のないトークンの
+先にあるレコードで、だからサーバー側から失効させられます。`config.dev.toml` の
+`session.backend` は `pw init` が書いたままの `dev-volatile` なので、開発中のレコードは
+プロセスの中にあり、再起動するとサインアウトされます。`00003_init_popcornweb_session.sql` は、
+`rdb` バックエンドに切り替えたときに使うテーブルを作ります。
+
+**ceremony レコードは、進行中のログイン1回分です。** プロバイダへ送り出してから戻ってくるまでの
+1往復を照合するためのもので、使うのは1回だけです。`00004_init_popcornweb_auth.sql` はその
+テーブルと、auth プラグインが持つほかのテーブルを作ります。6節の認可サーバーが確かめる
+失効の記録もその1つです。
 
 ![auth はサインイン時に一度だけ動いて外部 IdP と往復し、決めたアカウント ID を session に渡す。session はそれ以降の毎リクエストでユーザーの状態を運ぶ。auth の下に外部 IdP と authstate、session の下に sessionstore が並ぶ図](../../../../assets/diagrams/auth-and-session.svg)
 
-**auth は「誰か」を決める役**です。外部の IdP へブラウザを送り出し、戻ってきた身元を
-検証して、このアプリケーションのアカウント ID を確定します。動くのはサインインの
-ときだけです。
-
-**session は「決まった誰か」を運ぶ役**です。それ以降のすべてのリクエストで、
-いま誰なのかと、その人について今なにが成り立っているかを保ちます。
-
-セッションは、ブラウザが持つ中身のないトークンの先にあるレコードです。だから
-サーバー側から失効させられます。ceremony レコードは、プロバイダへ送り出してから
-戻ってくるまでの1往復を照合するためのもので、使ったら消えます。
-
-`config.dev.toml` の `session.backend = "rdb"` が選ぶのは**どこに置くか**だけです。
-**その置き場所を実際にバイナリへ入れるのは import の方**です。ストレージがオプトインで、
-アプリケーションが持つのは設定したバックエンドだけ、というのはこのためです。クッキーに
-置くプロジェクトはストアを1つもリンクしません。cookie は
-[セッションストレージ](/ja/guides/storage/session-storage/)で比較するバックエンドの1つで、
-`pw init --session` から最初に選べます。
-
-設定と import が食い違うと、起動時にこう言われます。
-
-```
-popcornweb: auth.session: session.backend = "rdb" needs its plugin;
-add to the application: import _ "github.com/shibukawa/popcornweb/sessionstore/sqlite"
-```
-
-`edit cmd/memoapp/main.go` の行がそれです。承認すると、この形になります。
+**ストアを実際にバイナリへ入れるのは import の方**で、設定キーではありません。
+ストレージがオプトインだというのはこのことで、アプリケーションがリンクするのは設定した
+バックエンドだけです。`edit cmd/memoapp/main.go` の行がそれです。承認すると、ファイルは
+この形になります。
 
 ```go
 // cmd/memoapp/main.go
@@ -100,40 +91,50 @@ import (
 	"context"
 	"log"
 
-	"memoapp/handlers"
-
-	// 追加: session.backend = "rdb" を実際に提供するのがこれ。
-	_ "github.com/shibukawa/popcornweb/sessionstore/sqlite"
-	// 追加: 単発のログインレコードを置く先。
-	_ "github.com/shibukawa/popcornweb/authstate/sqlite"
-
 	"github.com/shibukawa/popcornweb/pw"
+
+	"memoapp/handlers" // 追加: RegisterAccounts の置き場所
+	"memoapp/pages"
+
+	// 設定した DSN が名指すエンジンを登録する。
+	_ "github.com/shibukawa/popcornweb/database/sqlite"
+	// session.backend = "rdb" を提供するのはこの import。ストレージはオプトイン。
+	_ "github.com/shibukawa/popcornweb/sessionstore/sqlite"
+
+	// 追加: 単発のログインレコードを置く先
+	_ "github.com/shibukawa/popcornweb/authstate/sqlite"
 )
 
 func main() {
-	// 追加: Run より前に入れる。OIDC のコールバック中にフレームワークが呼ぶ。
+	// 追加: Run より前に入れる。ログインを処理する途中で
+	// フレームワークがこれを呼ぶ。
 	handlers.RegisterAccounts()
-	if err := pw.Run(context.Background(), handlers.Handlers()); err != nil {
+	// server.openapi_path で配る API ドキュメントと、/docs のリファレンス UI に
+	// 名前を付ける。無ければどちらも "Application API" になる。
+	if err := pw.SetOpenAPIInfo(pw.OpenAPIInfo{Title: "memoapp", Version: "0.1.0"}); err != nil {
+		log.Fatal(err)
+	}
+
+	mux := pw.NewServeMux()
+	pages.Register(mux)
+	if err := pw.Run(context.Background(), mux); err != nil {
 		log.Fatal(err)
 	}
 }
 ```
 
-`pw init` で最初からログインを選んだプロジェクトでは、この3行は雛形に入っています。
-`pw add` が同じものを書くのはそのためです。初期化で断った機能を後から入れても、
-最初から選んだのと同じファイルに行き着く、というのがこのコマンドの約束です。
-
-`main.go` はアプリケーションの持ち物なので、勝手に書き換えられるのは本来避けたいところ
-です。それが許されるのは、書き込む前にレビュー画面がこのファイルを名指しするからです。
-編集はパーサーが見つけた位置に差し込むだけで、コメントも並びも書式もそのまま残ります。
+`main.go` はアプリケーションの持ち物なので、コマンドが黙って書き換えるべきではありません。
+書き込む前にレビュー画面がこのファイルを名指しし、編集はパーサーが見つけた位置に差し込む
+だけです。ファイルの残りはそのまま写されます。
 
 `RegisterAccounts` は、いまウィザードが書いた `handlers/accounts.go` にあります。
-中身は `auth.SetAccountResolver(resolveAccount)` の1行で、選んだモードが要求する
-継ぎ目をまとめて据え付ける関数です。フレームワークはプロバイダで身元を検証したあと、
-それがどのローカルアカウントなのかを `resolveAccount` に尋ねます。初期版は身元そのものから
-アカウントを導出するので、アカウントのテーブルを持つ前からログインできます。
+中身は `auth.SetAccountResolver(resolveAccount)` の1行です。フレームワークはプロバイダで
+身元を検証したあと、それがどのローカルアカウントなのかを `resolveAccount` に尋ねます。
+初期版は身元そのものからアカウントを導出するので、アカウントのテーブルを持つ前から
+ログインできます。ここでの `handlers/` はルートを1つも持ちません。アカウントの継ぎ目を
+置くためのパッケージで、ページを提供するものは何も入っていません。
 
-## 2. 何にセッションが要るかを決める
+## 2. 何にサインインを要求するかを決める
 
 `pw add auth` が `config.dev.toml` に足した `[auth]` は、何も保護していません。
 
@@ -144,16 +145,21 @@ protection.include = []
 このリストに現れるまで、すべてのパスは公開です。メモのページはそうであるべきではありません。
 
 ```toml
-protection.include = ["/", "/memos"]
+# config.dev.toml, in [auth]
+protection.include = ["/"]
 protection.unauthenticated = "redirect"
 ```
 
 パターンはパスのセグメント単位で照合し、末尾が `**` でない限り完全一致です。`"/"` は
-ルートだけで、その下は含みません。サブツリーなら `"/memos/**"` と書きます。
-このアプリケーションが実際に持つ2つのパスだけを挙げれば、`/healthz` などの運用エンドポイントは
-公開のままです。ロードバランサが必要としているのはそちらです。
+ルートだけで、その下は含みません。フォームの送信先も `/` なので、これでページとフォームの
+両方が覆えます。`/healthz` などの運用エンドポイントは公開のままです。ロードバランサが
+必要としているのはそちらです。
 
-`popcornweb.toml` の方は、`pw add auth` が書いた内容をそのまま使います。
+このリストが覆うのは**ページのパスだけ**です。エージェントは `/` を開きません。`memos.list` へは
+`/mcp` から届きますし、`GET /_r/memos` と `POST /_tool/memos.add` も同じです。4節で規則を
+関数の中にも書くのはそのためです。
+
+`popcornweb.toml` の方は、`pw add auth` が書いた内容がすでに望みどおりです。
 
 ```toml
 [dev.idp]
@@ -164,26 +170,20 @@ port = 18080
 
 `port` が入っているのは意図的です。これがなければプロバイダは空きポートを取り、
 `pw dev` のたびに issuer の URL が変わります。issuer はアカウントを識別する要素の
-半分で、4節で見る `resolveAccount` はアカウント ID を `issuer + "|" + subject` から
-作ります。ポートが動けば同じ人に新しいアカウントが渡り、3手先で言えば、再起動のたびに
-メモの一覧が空になります。すでに 18080 で何かが待ち受けているなら、ここを変えてください。
-
-マイグレーションを適用します。
-
-```sh
-pw migrate up
-```
+半分で、`resolveAccount` はアカウント ID を `issuer + "|" + subject` から作ります。
+ポートが動けば、再起動のたびに同じ人に新しいアカウントが渡り、メモの一覧も空になります。
+すでに 18080 で何かが待ち受けているなら、ここを変えてください。
 
 ### コードを書く前にログインする
 
-`handlers/` は1文字も変えていません。それでも、もう試せることがあります。ループを
-起動してください。
+ループをもう一度起動してください。
 
 ```sh
 pw dev
 ```
 
-いつもの出力に混じって、起動したプロバイダが報告されます。
+新しい2本のマイグレーションが適用され、いつもの出力に混じって、起動したプロバイダが
+報告されます。
 
 ```
 devidp: development identity provider on http://127.0.0.1:18080; no password is checked
@@ -193,29 +193,25 @@ pw dev:   client pw-dev-xCD4SA98_as (secret injected as AUTH_OIDC_CLIENT_SECRET)
 pw dev:   users admin, member
 ```
 
-issuer とクライアント資格情報は環境変数としてアプリケーションのプロセスに渡ります。
-プロバイダに関する何も、コミットされる設定ファイルには書かれません。
+issuer とクライアント資格情報は環境変数としてアプリケーションに渡ります。
+プロバイダに関する何も、コミットされるファイルには書かれません。
 
-<http://localhost:8080/> を開いてください。`pw dev` が出したホストであり、雛形の
-`auth.oidc.redirect_url` が指しているホストでもあります。両方が同じ事実の裏表です。
-ある origin で始めたログインが別の origin の cookie に戻ってきたら、コールバックは
-照合するものを持たないまま届き、拒否されます。
+`server.mcp_origin` が名指す origin、<http://localhost:8080/> を開いてください。
+`127.0.0.1` ではなくこのホストを使います。ある origin で始めたログインが別の origin の
+cookie に戻ってきたら、コールバックは照合するものを持たないまま届き、拒否されます。
 
 メモのページには着きません。リクエストはプロバイダのログイン画面へリダイレクトされ、
 そこに2人のユーザーが待っています。**Member** を選んでください。
 
 ![パスワードを検証しないと警告しつつ Administrator と Member を提示する開発用 ID プロバイダ](../../../../assets/screenshots/tutorial-login.png)
 
-ブラウザが戻る先は、3章のままのメモページです。見出しは **Memos** のままで、誰が書いた
-ものも全部並んでいます。それが正直な状態です。セッションはもうあり、アプリケーションは
-まだ、それが誰のものかを尋ねていません。
+ブラウザが戻る先は、2章のままのメモページです。誰が書いたものも全部並んでいます。
+セッションはもうあり、アプリケーションはまだ、それが誰のものかを尋ねていません。
 
 その間に起きたことを、このプロジェクトは実装していません。プロバイダへのリダイレクト、
 コールバック、検証、アカウントの照合、セッションレコード、cookie。3つのルート
-`/auth/login`、`/auth/callback`、`/auth/logout` は機能と一緒に来たもので、ここのどの
-ハンドラもそれらに言及しません。ここまでで編集したのは、すべて設定です。
-
-この章の残りは、フレームワークが代わりにやれない部分です。メモが誰のものかを決めること。
+`/auth/login`、`/auth/callback`、`/auth/logout` は機能と一緒に来たもので、あなたの
+どのファイルもそれらに言及しません。
 
 ## 3. メモに持ち主を持たせる
 
@@ -223,6 +219,7 @@ issuer とクライアント資格情報は環境変数としてアプリケー�
 列の追加を別のマイグレーションにします。`migrations/00005_add_memo_author.sql` を作ります。
 
 ```sql
+-- migrations/00005_add_memo_author.sql
 -- +goose Up
 ALTER TABLE memos ADD COLUMN author TEXT NOT NULL DEFAULT '';
 
@@ -230,13 +227,21 @@ ALTER TABLE memos ADD COLUMN author TEXT NOT NULL DEFAULT '';
 ALTER TABLE memos DROP COLUMN author;
 ```
 
-既定値が効いています。3章で書いた行に持ち主はいませんし、行のあるテーブルに既定値なしの
+既定値が効いています。2章で書いた行に持ち主はいませんし、行のあるテーブルに既定値なしの
 `NOT NULL` 列は足せません。古いメモは空文字列の持ち主になります。空文字列であるアカウントは
-存在しないので、テーブルには残ったまま、どのページにも出てこなくなります。
+存在しないので、テーブルには残ったまま、どこにも出てこなくなります。
 
 `queries/memos.pw.sql` の2つのステートメントが持ち主を取るようになります。
 
 ```sql
+// queries/memos.pw.sql
+package queries
+
+type Memo {
+  id: int
+  body: string
+}
+
 export statement ListMemos(author: string): sql.many<Memo> {
 SELECT id, body FROM memos WHERE author = {author} ORDER BY id DESC
 }
@@ -247,168 +252,286 @@ INSERT INTO memos (author, body) VALUES ({author}, {body})
 ```
 
 ステートメントのパラメータを変えると生成される関数のシグネチャが変わるので、新しい引数を
-渡すまで呼び出し側はコンパイルできません。1章がテンプレートで見せたのと同じ境界です。
-
-両方保存して、それを見てください。`pw dev` は再生成し、そこで止まります。
+渡すまで呼び出し側はコンパイルできません。両方保存すると、`pw dev` はそこで止まります。
+生成はページが読み込むパッケージを型検査し、報告される失敗はこの2つです。
 
 ```
-# memoapp/handlers
-handlers/home_handler.go:26:35: not enough arguments in call to queries.ListMemos
+resources/memos/list.go:30:42: not enough arguments in call to queries.ListMemos
 	have (context.Context)
 	want (context.Context, string)
-handlers/home_handler.go:45:38: not enough arguments in call to queries.CreateMemo
+tools/memos/add.go:27:39: not enough arguments in call to queries.CreateMemo
 	have (context.Context, string)
 	want (context.Context, string, string)
 ```
 
-エラーは2つ。この2つが、この章に残った仕事のすべてです。テーブルに列を足すのは
+この2つのエラーが、この章に残ったコードのすべてです。テーブルに列を足すのは
 どのコンパイラにも見えないスキーマの変更ですが、*ステートメント*に列を足すのは、
-すべての呼び出し側が答えなければならないシグネチャの変更です。同じテーブルに向けた
-作業でも、マイグレーションとクエリーの編集は種類が違う、と気づくならここです。
+すべての呼び出し側が答えなければならないシグネチャの変更です。呼び出し側はページではなく
+Resource と Tool です。ページは一度もデータベースに触れていないからです。
 
-4節は2つとも答えます。答えはどちらも同じ3行、これは誰かと尋ねることです。
+## 4. 呼び出し側を読む
 
-## 4. ユーザーを読む
-
-セッションはどのハンドラよりも先にフレームワークが解決しています。`auth.User` はその結果を
-答えます。
+どの操作が走るよりも先に、フレームワークはリクエストを認証しています。ブラウザなら
+セッションの cookie、エージェントなら bearer トークンです。`pw.RequestAuthenticationContext` は
+どちらの結果も同じ形で答え、その `Subject` がアカウント ID です。
 
 ```go
-// handlers/home_handler.go
+// resources/memos/list.go
+package memos
+
 import (
-	"net/http"
+	"context"
 
 	"memoapp/queries"
 
-	"github.com/shibukawa/popcornweb/plugin/auth" // 追加
 	"github.com/shibukawa/popcornweb/pw"
 )
 
-// home lists the signed-in account's memos.
-//
-// 変更: 3章の home に、ユーザーの取得と作者での絞り込みが加わる。
-func home(w http.ResponseWriter, r *http.Request) {
-	user, ok := auth.User(r.Context())
-	if !ok {
-		pw.WriteProblem(w, r, pw.Unauthorized())
-		return
+// ListInput takes nothing: the list is always the caller's own.
+type ListInput struct{}
+
+// MemoList is the signed-in account's memos, newest first.
+type MemoList struct {
+	Memos []Memo `json:"memos"`
+}
+
+// Memo is one memo.
+type Memo struct {
+	ID   int    `json:"id"`
+	Body string `json:"body"`
+}
+
+// ListURI is the resource's address. It is not a page URL.
+const ListURI = "memos"
+
+// List returns the signed-in account's memos, newest first.
+func List(ctx context.Context, in ListInput) (MemoList, error) {
+	// 追加: これが走る前に、フレームワークがセッションかトークンを解決している。
+	caller := pw.RequestAuthenticationContext(ctx)
+	if !caller.Authenticated {
+		return MemoList{}, pw.Unauthorized()
 	}
-	var list []Memo
-	// 変更: 作者が引数に増えた。ここが誰の一覧かを決めている。
-	for row, err := range queries.ListMemos(r.Context(), user.AccountID) {
+	list := MemoList{Memos: []Memo{}}
+	// 変更: 作者が引数に増えた。
+	for row, err := range queries.ListMemos(ctx, caller.Subject) {
 		if err != nil {
-			pw.WriteProblem(w, r, err)
-			return
+			return MemoList{}, err
 		}
-		list = append(list, Memo{Id: row.Id, Body: row.Body})
+		list.Memos = append(list.Memos, Memo{ID: row.Id, Body: row.Body})
 	}
-	pw.WriteHTML(w, r, Home(HomeParams{DisplayName: user.DisplayName, Memos: list}))
+	return list, nil
 }
 ```
-
-手順2で設定したガードが、匿名のリクエストをこのパスから追い返しています。つまり `!ok` の
-分岐には到達しないはずです。それでも書いてください。3行の値段で、
-`protection.include` をあとから触ったときに `user.AccountID` が黙って空文字列になり、
-持ち主のない行すべてに一致する、という事態を防げます。
-
-`createMemo` も同じ形に変わります。先にユーザーを読み、`user.AccountID` を
-`queries.CreateMemo` に渡します。
 
 ```go
-// handlers/home_handler.go
+// tools/memos/add.go
+package memos
 
-// createMemo は署名した本人のメモとして1件保存する。
-func createMemo(w http.ResponseWriter, r *http.Request) {
-	// 変更: ここから2行。誰のメモかを決めるのがこれ。
-	user, ok := auth.User(r.Context())
-	if !ok {
-		pw.WriteProblem(w, r, pw.Unauthorized())
-		return
-	}
-	input, err := pw.Parse[createMemoInput](r)
-	if err != nil {
-		pw.WriteProblem(w, r, err)
-		return
+import (
+	"context"
+
+	"memoapp/queries"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// AddInput is the memo to store.
+type AddInput struct {
+	// Body is the memo text. It is required and capped at 200 characters.
+	Body string `input:"body" check:"required,maxlen=200"`
+}
+
+// Added is the memo that was stored.
+type Added struct {
+	Body string `json:"body"`
+}
+
+// AddOptions: adding a memo loses nothing and touches nothing outside the app.
+var AddOptions = pw.ToolOptions{Title: "Add a memo", Effect: pw.EffectAdditive, ClosedWorld: true}
+
+// Add stores one memo as the signed-in account's own.
+func Add(ctx context.Context, in AddInput) (pw.ToolResult[Added], error) {
+	// 追加: 誰のメモかを決めるのがこの数行。
+	caller := pw.RequestAuthenticationContext(ctx)
+	if !caller.Authenticated {
+		return pw.ToolResult[Added]{}, pw.Unauthorized()
 	}
 	// 変更: 作者が引数に増えた。
-	if _, err := queries.CreateMemo(r.Context(), user.AccountID, input.Body); err != nil {
-		pw.WriteProblem(w, r, err)
-		return
+	if _, err := queries.CreateMemo(ctx, caller.Subject, in.Body); err != nil {
+		return pw.ToolResult[Added]{}, err
 	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	return pw.ToolResult[Added]{Structured: Added{Body: in.Body}, Text: "Added a memo."}, nil
 }
 ```
 
-ページは名前を受け取り、出口を用意します。
+`plugin/auth` の `auth.User(ctx)` が当然の呼び出しに見えますし、ブラウザでは実際に動きます。
+ただしこれはログインセッションを読むもので、アクセストークンを持つエージェントには
+セッションがありません。これで書いた関数は、Claude Code から呼ばれるとすべてのリクエストを
+拒否してしまいます。`pw.RequestAuthenticationContext` はフレームワークが両方について記録する
+ものなので、同じ関数が両方に応えられます。
+
+2節のガードが匿名のブラウザをログインへ送っているので、ブラウザでは
+`!caller.Authenticated` の分岐は走りません。それでも書いてください。
+`protection.include` が挙げるのはページのパスで、`/mcp`、`/_r/`、`/_tool/` はページのパスでは
+ありません。この分岐が無ければ、匿名の `GET /_r/memos` で `caller.Subject` が空文字列になり、
+その文字列はこの章より前に書かれたすべてのメモの持ち主です。
+
+ページには出口を用意します。
 
 ```html
-// handlers/home.pw.html
-package handlers
+// pages/page.pw.html
+package pages
 
-type Memo {
-  id: int
-  body: string
-}
+import "memoapp/resources/memos"
 
-export component Home(displayName: string, memos: Memo[]): html {
-  <h1 class="text-3xl font-bold">{displayName}'s memos</h1>
+load list = memos.List()
+
+export component Page(): html {
+  <h1 class="text-3xl font-bold">Memos</h1>
   <form method="post" action="/auth/logout"><button type="submit">Sign out</button></form>
-  <form method="post" action="/memos" class="mt-6 space-y-2">
+  <form server-action="memos.add" class="mt-6 space-y-2">
     <textarea name="body" rows="3" required maxlength="200"
       class="w-full rounded-lg border border-slate-300 p-3"></textarea>
     <button type="submit"
       class="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white">Add</button>
   </form>
   <ul class="mt-8 space-y-2">
-  {for memo in memos}
-    <li class="rounded-lg border border-slate-200 p-3">{memo.body}</li>
+  {for memo in list.Memos}
+    <li class="rounded-lg border border-slate-200 p-3">{memo.Body}</li>
   {/for}
   </ul>
 }
 ```
 
 サインアウトがリンクではなくフォームなのは、エンドポイントが `POST` しか受け付けないからです。
-セッションを終わらせるリンクは、ブラウザの先読みや他人のページの画像タグから叩けてしまいます。
-`GET /auth/logout` は `405` を返します。
+セッションを終わらせるリンクは、ブラウザの先読みや他人のページの画像タグから叩けてしまうので、
+`GET /auth/logout` は `405` を返します。`server-action` ではなく素のフォームなのは、
+サインアウトがエージェントに呼ばせるべき操作ではないからです。
+
+### 規則を一度だけ宣言する
+
+2つの関数は同じ3行を繰り返しています。どちらにしてもアカウントを読む必要があるので、
+ここでの繰り返しは安いものです。「管理者だけ」のように呼び出し側だけで決まる規則は、
+代わりにオプションに置きます。たとえば自前の `adminsOnly` 関数を使うならこうです。
+
+```go
+var AddOptions = pw.ToolOptions{Title: "Add a memo", Authorize: adminsOnly}
+```
+
+`Authorize` は引数を束縛する前に、すべての入口で走ります。ページの `load` やフォーム、
+`tools/call`、`/_r/`、`/_tool/`。これが拒否する MCP クライアントには、その操作が見えさえ
+しません。「メモの作者だけが削除できる」のようなレコードについての規則は関数の中に置いて
+ください。そのレコードを持っているのは関数だけです。
+[認可](/ja/guides/mcp/authorization/#すべての入口での-authorize)を参照してください。
 
 ## 5. 片方のアカウント、そしてもう片方
 
-保存します。ビルドが通り、アプリケーションが再起動し、2節から **Member** のまま
-開いていたページの見出しが **Member's memos** に変わります。3章のメモはそこから
-消えています。テーブルには残っていて、持ち主が空文字列で、`Member` は空文字列では
-ないというだけです。
+保存します。ビルドが通り、アプリケーションが再起動し、セッションが `dev-volatile` なので
+サインアウトされます。もう一度 **Member** でサインインしてください。2章のメモはページから
+消えています。テーブルには残っていて、持ち主が空文字列で、`Member` は空文字列ではない
+というだけです。
 
 メモを1件書いてください。**Sign out** して **Administrator** で入り直すと、一覧は
 空です。このアプリケーションが一度も見たことのないアカウントが、同じテーブルを
 見ている状態です。こちらでも1件書いてください。**Member** に戻ると、Member のメモが
 あって、Administrator のメモはありません。
 
-同じ事実を平らに見せるのが **data** ペインです。`memos` テーブルは1つ、`author` 列に
+同じ事実を絞り込みなしで見せるのが **data** ペインです。`memos` テーブルは1つ、`author` 列に
 異なる値が2つ、そしてどの行も、コンソールを開ける人には全部見えています。アカウント間の
-分離は WHERE 句であって、保存先の性質ではありません。到達しないはずの `!ok` 分岐を
-それでも書いておく3行に、意味があるのはそのためです。
+分離は WHERE 句であって、保存先の性質ではありません。それでも書いてくださいと言った
+分岐に意味があるのはそのためです。
+
+## 6. エージェントをサインインさせる
+
+いま Claude Code にメモを尋ねても、何も返ってきません。`memos.list` には匿名の呼び出し側が
+見えて `401` を返し、エンドポイントはクライアントに誰かになる手段を与えていないからです。
+設定を2つ足すと、その手段ができます。
+
+1つ目は、このデプロイを OAuth の認可サーバーにします。`config.dev.toml` の末尾に足します。
+
+```toml
+# config.dev.toml
+[auth.server]
+enabled = true
+issuer = "http://localhost:8080"
+resources = ["http://localhost:8080/mcp"]
+```
+
+2つ目は、MCP エンドポイントのトークンをこのサーバーが発行することを伝えます。
+`[server]` の `mcp` と `mcp_origin` の隣に足します。
+
+```toml
+# config.dev.toml, in [server]
+mcp_authorization_servers = ["http://localhost:8080"]
+```
+
+`issuer` はデプロイの origin で、`resources` はエンドポイントの完全な URL、つまりすべての
+トークンの発行先となる audience です。ほかのサービス向けのトークンは、それ以外の点で
+有効でもここでは拒否されます。素の `http` が通るのは開発中の `localhost` だけです。
+開発以外ではどちらも `https` でなければならず、署名鍵は `AUTH_SERVER_SIGNING_KEY` から来ます。
+`pw dev` の下ではプロセスごとに鍵が生成されるので、再起動するとすべてのトークンが無効になり、
+クライアントはサインインし直します。
+
+保存すると、アプリケーションが再起動します。認証なしで `/mcp` を呼ぶと `401` になり、その
+`WWW-Authenticate` ヘッダが `/.well-known/oauth-protected-resource/mcp` を指し、その文書が
+`http://localhost:8080` を認可サーバーとして名指しします。MCP の認可仕様に従うクライアントには、
+これ以上何も要りません。
+
+Claude Code で `/mcp` を実行し、`memoapp` を選んでください。サーバーが認証を必要としていると
+報告されます。認証を選ぶと、Claude Code が `/oauth/authorize` でブラウザを開きます。
+サインインしていなければ、まず開発用プロバイダへ行くので **Member** を選びます。同意画面が
+アクセスを求めているクライアントを名指しし、承認するとブラウザはコードを持って Claude Code に
+戻り、Claude Code はそれをトークンに交換します。クライアント ID は1つも設定していません。
+クライアントは自分のメタデータ文書の URL で名乗り、サーバーがそれを取りに行くからです。
+
+Claude Code にメモを尋ねてください。答えは Member の一覧で、それ以外は含まれません。1件
+追加を頼めば、Member としてサインインしているページにそれが現れます。エージェントは新しい
+種類のユーザーではありません。トークンを通して動く Member であり、`caller.Subject` は
+セッションが運ぶのと同じアカウント ID です。
+
+トークンは人より狭くできます。どう狭くなるかを決める規則はこうです。
+
+- **ブラウザのセッションはすべてのスコープを持ちます。** 誰も何も委任していないので、
+  自分のブラウザにいる本人は、エージェントに許可する範囲には縛られません。
+- **トークンは許可されたスコープだけを持ちます。** `AddOptions` が
+  `Scope: "memos:write"` を宣言していても、ブラウザのフォームはそのまま動きます。Claude Code は
+  認可のときにそのスコープを求め、それを持たずに発行されたトークンは `memos.add` を
+  `403 insufficient_scope` で拒否されます。
+- **匿名の呼び出し側は何も持ちません。**
+
+規則は `/mcp` でも、`/_r/` と `/_tool/` でも、ページ自身のフォームでも同じなので、
+ほかより弱い入口はありません。
+
+作業中に `curl` で手でエンドポイントを呼びたいときのために、`pw dev` は自分が発行していない
+トークンをループバックからに限って受け入れます。
+[`pw dev` での検証しないトークン](/ja/guides/mcp/authorization/#pw-dev-での検証しないトークン)を
+参照してください。
 
 ## あえて足りていないもの
 
 開発用プロバイダは代役です。このアプリケーションをデプロイするなら、実在の OpenID Provider を
-指定し、`AUTH_OIDC_ISSUER`、`AUTH_OIDC_CLIENT_ID`、`AUTH_OIDC_CLIENT_SECRET`、そして
-`SESSION_SECRET` を環境から与えることになります。これらがなければアプリケーションは
-起動を拒否します。安全でない何かにフォールバックするのではなく。
+指定し、`AUTH_OIDC_ISSUER`、`AUTH_OIDC_CLIENT_ID`、`AUTH_OIDC_CLIENT_SECRET`、
+`SESSION_SECRET`、そして `AUTH_SERVER_SIGNING_KEY` を環境から与えることになります。これらが
+なければアプリケーションは起動を拒否します。安全でない何かにフォールバックするのではなく。
 
 初期のリゾルバは、アカウントを保存せずに検証済みの身元から導出します。実際のアプリケーションは
 アカウントのテーブルを持ち、issuer と識別クレームに紐づけ、見たことのない身元をどう扱うかを
 決めます。それは[認証の組み込み](/ja/guides/backend/authentication/)の担当で、リポジトリの
 `examples/oidclogin` がその動く実装です。
 
-そして `auth.User` が答えるのは*誰か*であって、*何をしてよいか*ではありません。認可は
-アプリケーションに残ります。この章が WHERE 句で答えた問いも、その1つです。
+そして認証が答えるのは*誰か*であって、*何をしてよいか*ではありません。それはアプリケーションに
+残ります。呼び出し側についての規則なら `Authorize` に、レコードについての規則なら関数の中に。
+この章が書いた WHERE 句も後者です。
 
-## 4章かけて作ったもの
+## ここまでで手元にあるもの
 
-雛形から動くプロジェクトへ。規則を一度だけ宣言し、ハンドラ本体より前に効かせるフォームへ。
-バージョン管理されたスキーマと、その上の型付き SQL へ。そして、プロトコルの仕事が
-どこか別の場所で済んでいるログインへ。
+- プロトコルの仕事をフレームワークが済ませるログイン。ブラウザにもエージェントにも。
+- アカウントごとのメモ一覧。どの入口からも必ず通る2つの関数が強制している。
+- 本人が承認したトークンで、その1人として動く Claude Code。
 
-ここまでは、ごく普通のサーバーレンダリングのアプリケーションです。専用のテンプレート言語が
-なくても、ここまでは作れました。[第5章](/ja/tutorial/page-tree/)でそれが変わります。
-ファイルシステムが記述するルートと、一度描画されたあともページが変わり続ける3つの方法です。
+ここまでは、1枚より多くのページを必要としませんでした。[4章](/ja/tutorial/page-tree/)で
+ページを増やし、すでに開いているページが変わり続ける仕組みを見せます。
+
+- [4. 自分で更新するページ](/ja/tutorial/page-tree/) — 次の章。
+- [認可](/ja/guides/mcp/authorization/) — スコープの規則、`Authorize`、認可サーバーの全体。
+- [認証の組み込み](/ja/guides/backend/authentication/) — ログイン方式とアカウントのテーブル。

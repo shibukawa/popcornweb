@@ -14,6 +14,12 @@ A short response alone is not the integration. If the first render and later
 swaps have separate definitions of their markup, they will drift. The useful
 property is that both response paths call the same generated component.
 
+A fragment endpoint is one of the cases where a registered handler is the right
+tool: it returns markup for one page, not data an agent would read. Keep the data
+behind it in a Resource and the change in a Tool, and call those functions from
+the handler, so an agent over [MCP](/guides/mcp/overview/) reaches the same
+operation the swap does.
+
 ## Load htmx
 
 For an application that already serves its own assets, a pinned `htmx.min.js`

@@ -11,6 +11,10 @@ middleware stack, and configuration binding against an isolated copy of every
 registered setting. Tests reach that application over HTTP instead of calling a
 hand-assembled approximation.
 
+The tests on this page reach the application over HTTP, pages and handlers
+alike. To drive Resources and Tools the way an agent does, through `/mcp`, see
+[Testing agents](/guides/mcp/testing/).
+
 ## A first test
 
 ```go

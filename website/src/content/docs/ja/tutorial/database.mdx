@@ -1,49 +1,51 @@
 ---
-title: 3. メモを保存する
-description: マイグレーションを書き、SQL を型付き関数にコンパイルし、メモリ上のリストをテーブルに置き換える。
+title: 2. メモを保存する
+description: memoapp を始め、メモをテーブルに置き、そのテーブルを1つの Resource と1つの Tool でブラウザにもエージェントにも提供する。
 sidebar:
-  order: 3
+  order: 2
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-`pw dev` を再起動すると、2章で書いたメモは全部消えています。一覧はスライスの中にあり、
-スライスはプロセスの中にあるからです。
+1章のリストはメモリの中にあったので、再起動のたびに消えていました。実際のアプリケーションは
+データをデータベースに置きます。この章では、チュートリアルの残りで育てていくプロジェクト
+`memoapp` を、最初のコマンドからデータベース付きで始めます。
 
-これをデータベースに移すには3つの部品が要ります。テーブルを作るマイグレーション、
-型付きの Go 関数にコンパイルされる `.pw.sql`、そしてそれを呼ぶハンドラ。所要時間は30分ほど。
-ハンドラは3つ目であって、他の2つが動くかどうかを見るために先に用意するものでは
-ありません。マイグレーションが作ったテーブルも、宣言した文も、コンソールが単体で
-動かします。
+とはいえ、データアクセスを書けば終わりではありません。ページからクエリーを直接呼ぶものは
+何もないからです。テーブルが供給する先は1つの Resource `memos.list` と1つの Tool
+`memos.add` で、ページは前者を読み込み、フォームを後者へ送ります。MCP でつないだエージェントも、
+同じ2つの関数を読み、呼びます。部品は4つです。テーブルを作るマイグレーション、
+型付きの Go 関数にコンパイルされる `.pw.sql`、それを呼ぶ Resource と Tool、そしてページ。
+所要時間は40分ほどで、どの部品も次の部品ができる前に単体で確かめられます。
 
-:::note[ここから始めるには]
-2章の続きです。`Memo` を宣言した `handlers/home.pw.html`、メモリ上のリストを持つ
-`handlers/memos.go`、`GET /{$}` と `POST /memos` を持つ `handlers/home_handler.go`。
-データベースはまだありません。0節で入れます。
+:::note[始める前に]
+[インストール](/ja/start/installation/)の通りに、Go 1.27 以降と `pw` コマンドを用意してください。
+この章は新しいプロジェクトから始めるので1章は必須ではありませんが、Resource と Tool を
+最初から説明しているのは1章です。7節では
+[Claude Code](https://docs.anthropic.com/en/docs/claude-code) を使います。飛ばしてもかまいません。
 :::
 
-## 0. データベースを足す
-
-**1章でデータベースを断った場合は、ここで入れてください。**このチュートリアル通りに
-進めていればその状態です。すでに `config.dev.toml` に `[middleware.rdb]` があり、
-`migrations/` が存在するなら、この節は飛ばして1節へ進んでください。
+## 1. プロジェクトを作る
 
 ```sh
-pw add
+pw init memoapp --yes --router=discovered --db=sqlite --tailwind --no-redis
+cd memoapp
 ```
 
-引数無しで実行すると、このプロジェクトがまだ持っていない機能が並びます。
-**database**（説明に rdb 設定・マイグレーションディレクトリ・型付き SQL の例と出ているもの）
-を選んでください。`pw add database` と直接書いても同じです。
+`--router=discovered` はプロジェクトに `pages/` ツリーを与えます。ページテンプレートを持つ
+ディレクトリが、そのままルートになります。`--db=sqlite` は最初からデータベースを入れます。
+`config.dev.toml` の `[middleware.rdb]`、`migrations/` ディレクトリ、`queries/` と、それを
+生成に読ませる `generate.queries` です。SQLite はファイル1つで動き、アプリケーションの横に
+別のサーバーを起動しておく必要がありません。`--tailwind` は、後の章でページを装飾するための
+CSS ツールチェーンを入れます。`--no-redis` は、このチュートリアルが一度も接続しない
+キャッシュサーバーを外します。
 
-続けてエンジンを聞かれるので **SQLite** を選びます。ファイル1つで動き、別に起動して
-おくサーバーが要りません。確認画面を承認すると、`config.dev.toml` の
-`[middleware.rdb]`、`migrations/` ディレクトリ、`queries/` と、それを読ませる
-`generate.queries` が入ります。
+雛形が書いた例のルート `pages/greet/` は削除してください。`pages/page.pw.html` と
+`pages/layout.pw.html` は残します。前者は6節で置き換え、後者はすべてのページを包むからです。
 
-`migrations/00001_init.sql` は中身が全部コメントです。データベースを足しただけで
-テーブルが1つ増えていた、ということにはなりません。書いてあるのはマイグレーションの形と、
-このプロジェクトのエンジンの方言だけで、自分の version 1 はその下に書きます。
+`migrations/00001_init.sql` は中身が全部コメントです。頼んでもいないテーブルが最初から
+増えている、ということにはなりません。書いてあるのはこのプロジェクトの方言で書いた
+マイグレーションの形だけで、自分のスキーマは次のバージョンに書きます。
 
 :::caution[マイグレーションにテストデータを入れないでください]
 マイグレーションは全環境に適用されます。本番も含めてです。しかも適用済みのファイルは
@@ -51,7 +53,7 @@ pw add
 開発用のデータは [`pw seed`](/ja/pw/database/seed/) とデータセットの担当です。
 :::
 
-## 1. テーブルのマイグレーション
+## 2. テーブルのマイグレーション
 
 マイグレーションは [goose](https://github.com/pressly/goose) 形式のただの SQL ファイルで、
 適用される順に番号が振られます。`migrations/00002_create_memos.sql` を作ります。
@@ -108,28 +110,30 @@ DROP TABLE memos;
 取り消すものです。いま `Down` を書くのは安上がりですが、3バージョン先のスキーマから
 これを復元するのはそうではありません。
 
-`00001_init.sql` は最初からありましたが、何も作りません。中身はコメントだからです。
-放っておいてください。適用済みで、何のコストもなく、そして適用済みのマイグレーションに
-番号を振り直すことだけは、絶対にしてはいけないことです。
-
 上のタブは同じマイグレーションを各エンジンの方言で書いたものです。互いに翻訳する仕組みは
-ありません。`pw add database` は選んだエンジンの方言で書いているので、これもそれに
-合わせてください。
+ありません。`pw init` は `--db` で選んだ方言で `00001_init.sql` を書いているので、
+これもそれに合わせてください。
 
-`pw dev` は起動時と、マイグレーションディレクトリのファイルが変わるたびに未適用のものを
-適用します。つまりこのファイルは保存するだけです。
+ループを起動します。
+
+```sh
+pw dev
+```
+
+`pw dev` は起動時と、マイグレーションディレクトリのファイルが変わるたびに、未適用のものを
+適用します。
 
 ```
+up	1	00001_init.sql	1ms
 up	2	00002_create_memos.sql	1ms
-version 1 -> 2
+version 0 -> 2
 ```
 
 ループの外では `pw migrate up` が同じことをし、`pw migrate status` が適用状況を答えます。
 [マイグレーション](/ja/productivity/migrations/)を参照してください。
 
-その行が言っているのは「ファイルが走った」までです。何ができたのかはペイン1つ隣に
-あります。[http://127.0.0.1:18081](http://127.0.0.1:18081) のコンソールを開いて
-**data** を選んでください。
+その出力が言っているのは「ファイルが走った」までです。何ができたのかを見るには、
+[http://127.0.0.1:18081](http://127.0.0.1:18081) のコンソールを開いて **data** を選んでください。
 ヘッダに接続先、エンジン、そしてスキーマのバージョン——ループがいま出した 2 ——が並び、
 テーブル一覧に `memos` が、行0件で入っています。読む価値があるのは **schema** タブです。
 マイグレーションが書いた説明ではなく、データベースが理解した形のテーブルがそこにあります。
@@ -139,11 +143,12 @@ version 1 -> 2
 溶けるのもここが理由です。「そのファイルはもう走った」という記録は、この表の行しか
 ありません。
 
-## 2. コンパイルされる SQL
+## 3. コンパイルされる SQL
 
 `queries/memos.pw.sql` を作ります。
 
 ```sql
+// queries/memos.pw.sql
 package queries
 
 type Memo {
@@ -172,8 +177,8 @@ INSERT が差し出せるのはそれです。
 `{body}` はパラメータで、プリペアドステートメントのプレースホルダになります。ここでは `?`、
 PostgreSQL なら `$1`。決めるのは `popcornweb.toml` の `project.database` です。
 生成器はテンプレート式を SQL テキストに連結しませんし、手書きのプレースホルダは拒否します。
-この書き方をしたステートメントがインジェクションになる余地はありません。境界はまさにそこで、
-パラメータが束縛するのは**値**であって、テーブル名でも列名でも並び順でもありません。
+この書き方をしたステートメントがインジェクションになる余地はありません。パラメータが
+束縛するのは**値**だけで、テーブル名でも列名でも並び順でもありません。
 
 あとで生成を止める規則が2つあり、出会う前に知っておく価値があります。WHERE のない
 UPDATE と DELETE はその場で拒否されます。そして SELECT の列は、順序も名前も、宣言した
@@ -181,13 +186,12 @@ UPDATE と DELETE はその場で拒否されます。そして SELECT の列は
 説明でいられるのは、この規則のおかげです。条件付き SQL、スライスの展開、再利用可能な
 predicate は[クエリー](/ja/guides/storage/queries/)にあります。
 
-## 3. 呼ぶものが無いまま実行する
+## 4. 呼ぶものが無いまま実行する
 
 保存すると `pw dev` が再生成します。プロジェクトに Go の関数が2つ増えて、呼び出し側は
-ゼロです。`queries` を import しているものはまだありません。コンパイルが通ったこと自体に
-意味はあります。列名の打ち間違いは、本番で失敗するリクエストではなくビルドエラーに
-なりました。とはいえ、コンパイルの通る文が間違った行を返すことはできます。それは
-コンパイラの答える問いではありません。
+ゼロです。コンパイルが通ったこと自体に意味はあります。列名の打ち間違いは、本番で
+失敗するリクエストではなくビルドエラーになりました。とはいえ、コンパイルの通る文が
+間違った行を返すことはできます。それはコンパイラの答える問いではありません。
 
 もう一度 **data** ペインへ行き、**declared queries** をたどってください。2つの文が
 引数付きで並んでいます。`CreateMemo` を開き、`body` に `eggs` と入れて実行します。
@@ -208,95 +212,203 @@ INSERT INTO memos (body) VALUES (?)
 `queries` パッケージを開発用バイナリに引き込むためだけのファイルを書きます。
 `pwdev` ビルドタグが付いているので、`pw build` はそれを1バイトもリンクしません。
 
-もう1件入れてもかまいません。本物のテーブルの本物の行です。**data** ペインにも出ますし、
-5節でそれを見つけることになります。
+## 5. テーブルの上の Resource と Tool
 
-## 4. ハンドラをテーブルにつなぐ
+このプロジェクトのページは自分の Go コードを持たないので、`queries` を呼べません。
+ページが表示するものは **Resource**、つまり `resources/` ツリーにある読み取りから来て、
+ページが変更するものは **Tool**、つまり `tools/` ツリーにある変更を通ります。どちらの
+ツリーでも1ファイルが公開する関数はちょうど1つで、名前はファイル名に合わせます。
+ファイルのパスがそのまま操作の ID です。
+
+読み取りを作ります。
 
 ```go
-// handlers/home_handler.go
-package handlers
+// resources/memos/list.go
+package memos
 
 import (
-	"net/http"
+	"context"
 
-	"memoapp/queries" // 追加
+	"memoapp/queries"
+)
+
+// ListInput takes nothing.
+type ListInput struct{}
+
+// MemoList is every memo, newest first.
+type MemoList struct {
+	Memos []Memo `json:"memos"`
+}
+
+// Memo is one memo.
+type Memo struct {
+	ID   int    `json:"id"`
+	Body string `json:"body"`
+}
+
+// ListURI is the resource's address. It is not a page URL.
+const ListURI = "memos"
+
+// List returns every memo, newest first.
+func List(ctx context.Context, in ListInput) (MemoList, error) {
+	list := MemoList{Memos: []Memo{}}
+	// 生成された関数は行を流してくる。1行読むごとに失敗しうる。
+	for row, err := range queries.ListMemos(ctx) {
+		if err != nil {
+			return MemoList{}, err
+		}
+		list.Memos = append(list.Memos, Memo{ID: row.Id, Body: row.Body})
+	}
+	return list, nil
+}
+```
+
+そして変更です。
+
+```go
+// tools/memos/add.go
+package memos
+
+import (
+	"context"
+
+	"memoapp/queries"
 
 	"github.com/shibukawa/popcornweb/pw"
 )
 
-// init は2章のまま。ルートは変わらない。
-func init() {
-	mux.HandleFunc("GET /{$}", home)
-	mux.HandleFunc("POST /memos", createMemo)
+// AddInput is the memo to store.
+type AddInput struct {
+	// Body is the memo text. It is required and capped at 200 characters.
+	Body string `input:"body" check:"required,maxlen=200"`
 }
 
-// home lists every memo that has been written.
-//
-// 変更: memos.list() は失敗しなかったが、テーブルを読む方は失敗しうる。
-func home(w http.ResponseWriter, r *http.Request) {
-	// 生成された関数は行を流してきます。テンプレートが要るのはスライスなので、
-	// ここで溜めます。行ごとの err は、その行を読んだ時点の失敗です。
-	var list []Memo
-	for row, err := range queries.ListMemos(r.Context()) {
-		if err != nil {
-			pw.WriteProblem(w, r, err)
-			return
-		}
-		list = append(list, Memo{Id: row.Id, Body: row.Body})
+// Added is the memo that was stored.
+type Added struct {
+	Body string `json:"body"`
+}
+
+// AddOptions: adding a memo loses nothing and touches nothing outside the app.
+var AddOptions = pw.ToolOptions{Title: "Add a memo", Effect: pw.EffectAdditive, ClosedWorld: true}
+
+// Add stores one memo.
+func Add(ctx context.Context, in AddInput) (pw.ToolResult[Added], error) {
+	if _, err := queries.CreateMemo(ctx, in.Body); err != nil {
+		return pw.ToolResult[Added]{}, err
 	}
-	pw.WriteHTML(w, r, Home(HomeParams{Memos: list}))
+	return pw.ToolResult[Added]{Structured: Added{Body: in.Body}, Text: "Added a memo."}, nil
 }
-
-// createMemoInput は送られてきたフォーム。2章のまま。
-type createMemoInput struct {
-	// Body はメモ本文。必須で、200文字まで。
-	Body string `payload:"body" check:"required,maxlen=200"`
-}
-
-// createMemo は1件保存して一覧へ戻す。
-func createMemo(w http.ResponseWriter, r *http.Request) {
-	input, err := pw.Parse[createMemoInput](r)
-	if err != nil {
-		pw.WriteProblem(w, r, err)
-		return
-	}
-	// 変更: memos.add(input.Body) の置き換え。
-	if _, err := queries.CreateMemo(r.Context(), input.Body); err != nil {
-		pw.WriteProblem(w, r, err)
-		return
-	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
-}
-
 ```
 
-そして `handlers/memos.go` を削除します。スライスは消えました。
+ID はパスから決まります。`resources/memos/list.go` は `memos.list`、`tools/memos/add.go` は
+`memos.add` です。2つの `memos` パッケージはたまたま同じ名前を持つ別々のパッケージで、
+両方を import するものはありません。ここではドキュメントコメントがいつもより重要です。
+MCP でつないだモデルは、関数のコメントを操作の説明として、フィールドのコメントをスキーマの
+説明として読むので、コメントはその読み手に向けて書きます。
 
-このファイルで立ち止まる価値のある点が2つあります。
+`check:"required,maxlen=200"` は生成時にコンパイルされる検証です。ページのフォーム、
+MCP の `tools/call`、`POST /_tool/memos.add` のどの入口から来ても `Add` より先に走るので、
+`Add` が空の本文を受け取ることはありません。拒否されたときに人に何が見えるかは
+[5章](/ja/tutorial/forms/)の話題です。
+
+生成がどちらのツリーを読むかは、`popcornweb.toml` が名指しするまで決まりません。
+`[generate]` セクションでは、雛形が2つのリストを空にしています。
+
+```toml
+# popcornweb.toml, in [generate]
+resources = ["resources"]
+tools = ["tools"]
+```
+
+これらのファイルで立ち止まる価値のある点が3つあります。
 
 **接続はコンテキストが運びます。** `queries.CreateMemo` にハンドルは渡していません。
 `context.Context` を受け取り、その中からプールを見つけます。同じ呼び出しが
 `pw.Transaction` の中では実行中のトランザクションを見つけます。生成された1つの関数が
 両方の場所で動き、`*sql.Tx` を取る変種が要らないのはそのためです。
 
-**`Memo` 型が2つになりました。** 変換しているのが `home` の中のループです。`queries.Memo` は
-行の説明で、`handlers.Memo` はページが描画するものの説明です。統合すれば今日のコードは
-短くなりますが、境界としては明日そのぶん悪くなります。ページが表示をやめる最初の列、
-あるいはどの列も供給しない最初のフィールドが出てきたとき、両方の役目を背負った型の中で
-決着をつけることになるからです。
+**`Memo` 型が2つあります。** 変換しているのが `List` の中のループです。`queries.Memo` は
+行の説明で、`memos.Memo` はページと MCP クライアントに公開する形です。統合すれば今日の
+コードは短くなりますが、境界としては明日そのぶん悪くなります。エージェントに読ませたくない
+最初の列、あるいはどの列も供給しないのにクライアントが必要とする最初のフィールドが
+出てきたとき、2つの役目を背負った型の中で決着をつけることになるからです。
 
-## 5. 動かす
+**`AddOptions` は Go ではなくホストに向けた宣言です。** `EffectAdditive` はこの Tool が
+何も失わせないこと、`ClosedWorld` はこのアプリケーションの外に何も触れないことを言います。
+MCP のホストは、エージェントがこの Tool を呼ぶ前に人に確認するかどうかを決めるとき、
+両方を読みます。何も宣言しない Tool は破壊的なものとして扱われます。
+[Tool](/ja/guides/mcp/tools/#オプション)を参照してください。
 
-保存してください。`pw dev` が `queries/memos_pw_gen.go` を再生成し、リビルドし、
-再起動します。ページをリロードすると、`eggs` がもう並んでいます。3節でコンソールから
-入れた行を、このハンドラがそのまま読んでいるからです。あれは模擬でも下書きでも
-ありませんでした。
+## 6. ページ
+
+`pages/page.pw.html` を置き換えます。
+
+```html
+// pages/page.pw.html
+package pages
+
+import "memoapp/resources/memos"
+
+load list = memos.List()
+
+export component Page(): html {
+  <h1 class="text-3xl font-bold">Memos</h1>
+  <form server-action="memos.add" class="mt-6 space-y-2">
+    <textarea name="body" rows="3" required maxlength="200"
+      class="w-full rounded-lg border border-slate-300 p-3"></textarea>
+    <button type="submit"
+      class="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white">Add</button>
+  </form>
+  <ul class="mt-8 space-y-2">
+  {for memo in list.Memos}
+    <li class="rounded-lg border border-slate-200 p-3">{memo.Body}</li>
+  {/for}
+  </ul>
+}
+```
+
+`load list = memos.List()` は、ページが1バイトも書き出す前に Resource を呼びます。
+以降 `list` は `MemoList` です。型は Resource 自身の Go の構造体なので、フィールドは
+`memo.Body` のように Go の名前で読みます。
+
+`server-action="memos.add"` は Tool をその ID で名指しします。生成はフォームを `AddInput` と
+突き合わせます。Tool が受け取らないフィールドや `body` の欠落は、最初の送信時ではなく、
+フォームの位置で `pw generate` を失敗させます。フォームは `/` 自身へ送られ、ルートは MCP と
+同じバインダーを通して `Add` を実行し、`/` へ `303` を返します。ブラウザは一覧を読み直し、
+リロードしても再送信にはなりません。
+
+## 7. 動かす、両側から
+
+すべて保存してください。`pw dev` が再生成し、リビルドし、再起動します。
+[http://localhost:8080/](http://localhost:8080/) を開くと、`eggs` がもう並んでいます。4節でコンソールから入れた行を、
+`memos.list` がそのまま読んでいるからです。
 
 フォームからもメモを追加してください。そのあと `Ctrl-C` で `pw dev` を止めて、
-もう一度起動します。一覧はそのままです。2章では書けなかった一文がこれです。
+もう一度起動します。一覧はそのままです。1章ではできなかったことがこれです。
 
-**data** ペインで `memos` を選べば、同じ行を反対側から見られます。
+次はエージェントに触らせます。`config.dev.toml` の `[server]` セクションにエンドポイントを
+足します。
+
+```toml
+# config.dev.toml, in [server]
+mcp = "/mcp"
+mcp_origin = "http://localhost:8080"
+```
+
+`mcp_origin` は、ブラウザで開くアドレスと同じでなければなりません。エンドポイントはこれ以外の
+ブラウザの `Origin` を拒否しますし、次の章のログインは2つが一致していることを前提にしています。
+起動時の報告の最後に、コピーするための行が出るようになります。
+
+```
+MCP endpoint http://localhost:8080/mcp
+  connect: claude mcp add --transport http memoapp http://localhost:8080/mcp
+```
+
+そのコマンドを実行して `claude` を起動し、*メモに「牛乳を買う」を追加して*と頼んでください。
+Claude Code は `memos.add` を呼びます。ブラウザをリロードすると、そのメモが一覧の先頭にあります。
+エージェントはフォームと同じ関数を通り、同じ `check` の規則を前にしてテーブルに届いたわけです。
+
+**data** ペインで `memos` を選べば、同じ行をデータベースの側から見られます。
 
 ![id と body の列、保存された2行を表示する pw dev コンソールの memos テーブル](../../../../assets/screenshots/tutorial-database.png)
 
@@ -312,8 +424,8 @@ func createMemo(w http.ResponseWriter, r *http.Request) {
 ```
 
 設定した閾値より遅いステートメントは、実行計画と貼り付け可能な再現用スニペットを
-連れてきます。コードは1行も変えずに、です
-（[スロークエリー診断](/ja/productivity/query-diagnostics/)）。
+連れてきます。コードは1行も変えずに、です。
+[スロークエリー診断](/ja/productivity/query-diagnostics/)を参照してください。
 
 データベースそのものは `memoapp.db` というファイルで、名前は `config.dev.toml` の
 DSN が決めています。スキーマがまだ動いている間は、これを消して `pw dev` に
@@ -323,12 +435,13 @@ DSN が決めています。スキーマがまだ動いている間は、これ�
 
 - バージョン管理されたスキーマ。適用するのはコードをビルドするのと同じループ。
 - SQL のまま書かれ、パラメータと行に型の付いた関数へコンパイルされるクエリー。
-- 再起動しても中身の残るページ。
+- テーブルの上の Resource と Tool が1つずつ。ページもエージェントも同じように使う。
 
-訪問者は全員、全員のメモを見ています。4章で、誰が尋ねているのかという概念を
-アプリケーションに与えます。
+ページを開いた人も、接続したエージェントも、全員が全部のメモを見ています。3章で、
+ブラウザにとってもエージェントにとっても、誰が尋ねているのかという概念をアプリケーションに
+与えます。
 
-- [4. ログインする](/ja/tutorial/login/) — 次の章。
+- [3. ログインする](/ja/tutorial/login/) — 次の章。
+- [Resource](/ja/guides/mcp/resources/) と [Tool](/ja/guides/mcp/tools/) — それぞれのツリーの規則。
 - [クエリー](/ja/guides/storage/queries/) — 条件付き SQL、predicate、トランザクション。
-- [リレーショナルデータベース](/ja/guides/storage/rdb/) — エンジン、プールの上限、リードレプリカ。
 - [マイグレーション](/ja/productivity/migrations/)と[シードデータ](/ja/productivity/seed-data/) — スキーマ運用の残り。

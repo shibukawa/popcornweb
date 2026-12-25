@@ -106,6 +106,8 @@ templates = ["handlers", "templates"]
 queries = ["queries"]
 config = ["cmd/myapp"]
 pages = ["pages"]
+resources = ["resources"]
+tools = ["tools"]
 dynamo = []
 firestore = ["entities"]
 ```
@@ -117,6 +119,8 @@ firestore = ["entities"]
 | `queries` | `.pw.sql` | context-based query functions |
 | `config` | `pw.RegisterConfig` and `pw.RegisterSubCommand` calls in Go | configuration and subcommand binding |
 | `pages` | page-tree roots | route registration and page parameters for discovered routing |
+| `resources` | one exported function per file in a `resources/` tree, with its `<Name>URI` and `<Name>Options` | the Resource registration, input binding, JSON Schemas, and the read-only twin tool the MCP endpoint offers |
+| `tools` | one exported function per file in a `tools/` tree, with its `<Name>Options` | the Tool registration, input binding, JSON Schemas, and the form check a `server-action` is held to |
 | `dynamo` | `dynamo`-tagged Go types and `.pw.dynamo` | record codecs, keys, and typed DynamoDB queries |
 | `firestore` | `firestore`-tagged Go types and `.pw.firestore` | entity codecs, keys, and typed Datastore-mode queries |
 
@@ -126,7 +130,7 @@ handler that renders it. Each listed directory is walked recursively, so nested
 packages need no entry of their own.
 
 The original four keys—`handlers`, `templates`, `queries`, and `config`—are
-required and have no default. `pages`, `dynamo`, and `firestore` are optional
+required and have no default. `pages`, `resources`, `tools`, `dynamo`, and `firestore` are optional
 for compatibility with older projects. An empty list is still the clearest way
 to state that a project deliberately generates nothing for a purpose:
 
