@@ -71,6 +71,9 @@ func entryPointSource(root, mainPackage string) (string, string, error) {
 type blankImport struct {
 	path    string
 	comment string
+	// named imports the package by its own name rather than for its side
+	// effects, for a call the edit adds that refers to it.
+	named bool
 }
 
 // withBlankImports splices imports into the file's import block, skipping any it
@@ -110,7 +113,11 @@ func withBlankImports(source string, imports ...blankImport) (string, error) {
 		if wanted.comment != "" {
 			addition.WriteString("\t// " + wanted.comment + "\n")
 		}
-		addition.WriteString("\t_ " + strconv.Quote(wanted.path) + "\n")
+		if wanted.named {
+			addition.WriteString("\t" + strconv.Quote(wanted.path) + "\n")
+		} else {
+			addition.WriteString("\t_ " + strconv.Quote(wanted.path) + "\n")
+		}
 	}
 	offset := fileset.Position(block.Rparen).Offset
 	return formatted(source[:offset] + addition.String() + source[offset:])

@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+
+	tinybind "github.com/shibukawa/tinybind-go/httpbind"
 )
 
 // FormArguments builds a tool's JSON arguments from the values a form
@@ -76,8 +78,17 @@ func toolProblem(err error) (Problem, bool) {
 		return Problem{Status: http.StatusForbidden, Title: http.StatusText(http.StatusForbidden),
 			Code: "forbidden", Cause: err}, true
 	case errors.As(err, &argument):
-		return Problem{Status: http.StatusBadRequest, Title: http.StatusText(http.StatusBadRequest),
-			Code: "invalid_arguments", Message: argument.Err.Error(), Cause: err}, true
+		problem := Problem{Status: http.StatusBadRequest, Title: http.StatusText(http.StatusBadRequest),
+			Code: "invalid_arguments", Message: argument.Err.Error(), Cause: err}
+		// The binder says which input was wrong and why; keep that rather
+		// than only its summary.
+		if mapped, ok := tinybind.AsHTTPError(argument.Err); ok {
+			problem.Fields = append([]FieldError(nil), mapped.Fields...)
+			if mapped.Problem.Message != "" {
+				problem.Message = mapped.Problem.Message
+			}
+		}
+		return problem, true
 	case errors.Is(err, ErrResourceNotFound):
 		return Problem{Status: http.StatusNotFound, Title: http.StatusText(http.StatusNotFound),
 			Code: "not_found", Cause: err}, true
@@ -132,4 +143,11 @@ func LocalPath(location string) bool {
 	}
 	parsed, err := url.Parse(location)
 	return err == nil && parsed.Scheme == "" && parsed.Host == ""
+}
+
+// CallerFacingProblem reports a problem whose message an operation wrote for
+// its caller, which an error page may show outside development: a
+// ToolFailure's, and invalid arguments, which say which input was wrong.
+func CallerFacingProblem(problem Problem) bool {
+	return problem.Code == "tool_failed" || problem.Code == "invalid_arguments"
 }

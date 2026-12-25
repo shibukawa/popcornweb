@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os/exec"
 	"slices"
 	"strings"
 
@@ -131,6 +132,18 @@ func applyCapability(ctx context.Context, state projectState, options addOptions
 		}
 		for _, line := range plan.summary() {
 			fmt.Fprintln(stdout, " ", line)
+		}
+		// An edit that added imports to Go source, such as a database driver to
+		// main, leaves go.mod behind it, and generation loads those packages:
+		// resolve the modules first, as pw init does.
+		if plan.editsGoSource() {
+			tidy := exec.Command("go", "mod", "tidy")
+			tidy.Dir = state.root
+			tidy.Stdout = stdout
+			tidy.Stderr = stdout
+			if err := tidy.Run(); err != nil {
+				return fmt.Errorf("resolve modules for %s: %w", name, err)
+			}
 		}
 		if plan.generate {
 			if _, err := generateProject(ctx, false, stdout, false); err != nil {
