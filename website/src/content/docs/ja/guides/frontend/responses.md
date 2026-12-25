@@ -11,6 +11,12 @@ HTTP はステータス行とヘッダをボディより先に送るので、ど
 足した制約ではありません。レスポンスヘルパーは、それぞれに必要なワイヤ形式を保ちながら、
 この線の内側に収めてくれます。
 
+このページが扱うのは、自分でレスポンスを書く登録型のハンドラです。ページツリーの
+ページは書きません。読み込んだ Resource から描画され、フォームは Tool へ送られ、
+その結果とエラーをフレームワークがレスポンスにします。それは
+[Tool](/ja/guides/mcp/tools/#結果と失敗)に書いてあります。[エラー](#エラー)の
+コンストラクタはどちらにも当てはまります。Resource や Tool もそれを返すからです。
+
 ## HTML
 
 ```go
@@ -185,14 +191,42 @@ Server-Sent Events、NDJSON、JSON 配列のどれになるかを選ぶのはク
 pw.RedirectSeeOther(w, r, "/users/"+id)
 ```
 
-writer を持たない側——テンプレートが `{val}` で束縛するページローダーや、
-`(T, error)` でしか外に出られない関数——は、返します。
+writer を持たない側、たとえばハンドラが呼ぶサービス関数や、`(T, error)` でしか
+外に出られない関数は、返します。
 
 ```go
 if _, ok := auth.User(ctx); !ok {
 	return View{}, pw.SeeOther("/auth/login")
 }
 ```
+
+この形は登録型のハンドラの呼び出し経路のものです。
+[探索型のページツリー](/ja/guides/cross-layer/discovered-routing/)のページには、
+これを返す自前の Go がありません。データは Resource から来て、Resource は MCP
+クライアントも読み、そちらはリダイレクトを辿れません。見ている人によって決まる
+リダイレクトは、だから Resource の `Authorize` に書きます。これはページの `load`
+より前に走ります。
+
+```go
+// resources/reports/list.go
+var ListOptions = pw.ResourceOptions{Authorize: managersOnly}
+
+func managersOnly(ctx context.Context) error {
+	if !pw.RequestAuthenticationContext(ctx).Authenticated {
+		return pw.SeeOther("/auth/login")
+	}
+	if !isManager(ctx) {
+		return pw.SeeOther("/reports/request-access")
+	}
+	return nil
+}
+```
+
+`isManager` は自前の役割の判定の代わりです。`reports.list` を読み込むページは、
+その場所へ `303` で答えます。同じ Resource に MCP クライアントや `GET /_r/`、
+`POST /_tool/` から来た場合は、送り先のページがないので拒否になります。匿名の読み手を
+サインインへ送るというよくある場合は、パスを `auth.protection.include` に挙げる方が
+簡単で、コードも要りません。
 
 これらのコンストラクタが返すのは `error` です。型で誤魔化しているわけではありません。
 リダイレクトは「値を作れなかった」ときの答えの 1 つですし、その手の答えを運ぶ経路は

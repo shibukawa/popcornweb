@@ -1,13 +1,13 @@
 ---
 title: Popcorn Web
-description: A small, TinyGo-oriented web application framework for Go, built directly on net/http.
+description: A Go framework for one application that people use in a browser and AI agents use over MCP, built on net/http.
 template: splash
 # Without this the browser tab reads "Popcorn Web | Popcorn Web".
 head:
   - tag: title
-    content: Popcorn Web — a small web application framework for Go
+    content: Popcorn Web — one Go app for people and AI agents
 hero:
-  tagline: Server-rendered web applications on plain net/http, with typed templates and typed SQL generated ahead of time.
+  tagline: One Go application that people use in a browser and AI agents use over MCP, both through the same Go functions.
   image:
     file: ../../assets/logo.png
   actions:
@@ -17,6 +17,10 @@ hero:
     - text: Get started
       link: /tutorial/getting-started/
       icon: right-arrow
+    - text: How it works
+      link: /guides/mcp/overview/
+      icon: open-book
+      variant: secondary
     - text: View on GitHub
       link: https://github.com/shibukawa/popcornweb
       icon: external
@@ -25,66 +29,66 @@ hero:
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
 
-Two aims hold this framework together. The first is to make **the naive
-implementation the fast and safe one**: write the obvious `net/http` handler and
-get the performance and the security posture you would otherwise have to go back
-and add. The second is to **make the web frontend a first-class thing to build
-in Go**, rather than the half of an application that leaves for the JavaScript
-ecosystem at the JSON boundary.
+An application now has two kinds of user: the person in a browser, and the AI
+agent acting for them. Popcorn Web serves both from one Go program. Reads are
+**Resources** and changes are **Tools**, each one Go function in its own file.
+The page loads Resources and posts its forms to Tools. The MCP endpoint at
+`/mcp` offers the same functions to agents, and plain HTTP offers them to
+scripts at `GET /_r/…` and `POST /_tool/…`. Every entry calls the same code, so
+what a person sees is what an agent can read, and a change made on one side is
+there on the other.
 
-Both rest on the unit Go already gives you — one `http.Handler` that binds a
-request, runs application logic, and writes a complete response through ordinary
-navigation and form semantics. No component graph, patch protocol, hydration
-step, or browser runtime, which is also what keeps the result a small, practical
-TinyGo target.
+Underneath is standard Go. The server is `net/http`, application code is
+ordinary functions you can test directly, and typed templates and typed SQL are
+generated into Go before the build, so a mismatch is a build error and not a
+surprise in production.
 
 <CardGrid>
-  <Card title="Go's ecosystem, respected" icon="seti:go">
-    Routing is `net/http`'s own `ServeMux` — same patterns, wildcards, and
-    precedence — and handlers stay plain `http.HandlerFunc`, so the middleware,
-    `httptest` tests, and `http.Handler`s you already have keep working.
+  <Card title="One app for people and agents" icon="laptop">
+    A page reads with `load` and changes with a `server-action` form. An agent
+    connected over MCP reads and calls the same functions. There is no second
+    API to write, secure or keep in step, and `pw dev` prints the
+    `claude mcp add` command that connects Claude Code to the running app.
   </Card>
-  <Card title="One command, then typed Go" icon="rocket">
-    `pw init` scaffolds a complete project — handler, typed page, document
-    shell, SQL, migration, error pages, Devbox — and `pw dev` watches it. Behind
-    both, `pw generate` compiles templates, SQL, request binding, and OpenAPI
-    into typed Go, so a renamed template argument or a SELECT that no longer
-    matches its result type is a build error. Nothing is rediscovered by
-    reflection at request time, which is what lets the same code run on
-    **TinyGo**.
+  <Card title="Resources and Tools" icon="list-format">
+    `resources/todos/list.go` is the Resource `todos.list`, and
+    `tools/todos/add.go` is the Tool `todos.add`. The path is the name, the doc
+    comments are what a model reads, and `pw generate` refuses a page with a
+    loader of its own or a form whose fields no Tool takes.
   </Card>
-  <Card title="The frontend, written in Go" icon="window">
-    A [`.pw.html`](/guides/frontend/templates/) file compiles to a component
-    with typed parameters and scoped styles, Tailwind is one `pw add tailwind`
-    away, and a route can be a directory. Async and live rendering stream a page
-    around the query still running, and a same-origin link is answered with only
-    the regions whose markup differs — all of it server-rendered HTML.
+  <Card title="MCP OAuth, one login" icon="approve-check">
+    The MCP endpoint is an OAuth protected resource as the MCP authorization
+    spec describes, and the app can run its own authorization server. One
+    `[auth]` configuration serves the browser and the agent, and one scope rule
+    and `Authorize` check apply on every entry.
   </Card>
-  <Card title="Modern web standards, preset" icon="approve-check">
-    Validated security headers and CSRF, WebAuthn passkeys, negotiated
-    **zstd and gzip** compression, and OpenTelemetry traces reaching each SQL
-    statement — every one a switch in configuration rather than a stack to
-    assemble.
+  <Card title="Standard Go underneath" icon="seti:go">
+    Built on `net/http`. `pw.ServeMux` is a type alias for `http.ServeMux`, and
+    what is not an operation stays an ordinary `http.HandlerFunc`. Templates,
+    SQL, input binding and JSON Schemas are generated ahead of the build, with
+    no reflection at request time.
   </Card>
 </CardGrid>
 
-Need richer interactions later? An opt-in server-driven UI layer extends the
-same `net/http` foundation rather than replacing it. If an application does not
-import that layer, it does not pay for it.
+[One app, two audiences](/guides/mcp/overview/) explains the design, and the
+rest of the [MCP guides](/guides/mcp/overview/) cover
+[Resources](/guides/mcp/resources/), [Tools](/guides/mcp/tools/),
+[the endpoint](/guides/mcp/endpoint/), [authorization](/guides/mcp/authorization/),
+[skills](/guides/mcp/skills/), [testing](/guides/mcp/testing/) and
+[observability](/guides/mcp/observability/).
+[Why Popcorn Web](/start/why-popcorn-web/) gives the reasoning behind each
+choice, and says when another tool is the better fit.
 
-## The same todo app, measured twice
+## What the naive implementation costs
 
+Because nothing is rediscovered at request time, the straightforward
+implementation is also the fast one.
 [`examples/todo`](https://github.com/shibukawa/popcornweb/tree/main/examples/todo)
-holds one todo list written twice against one PostgreSQL table — once with
+holds one todo list written twice against one PostgreSQL table: once with
 `net/http`, `html/template`, `encoding/json` and `pgx`, once with Popcorn Web.
-Same five routes, same rows, and the harness refuses to measure them if their
-JSON bodies disagree.
-
-Throughput first, k6 at 20 VUs against the same seeded 50 rows, ten alternating
-passes per framework row (nine for the server-side session, after one that other
-work on the machine had disturbed was discarded), each read against the baseline
-measured beside it. The framework result depends almost entirely on where the
-session lives:
+Same routes and same rows, and the harness refuses to measure them if their JSON
+bodies disagree. k6 at 20 VUs against 50 seeded rows, ten alternating passes per
+row:
 
 | | requests/s | vs baseline | HTML p95 |
 | --- | --- | --- | --- |
@@ -93,53 +97,10 @@ session lives:
 | `net/http` + pgx, beside the server-side session | ~15,350 | — | 2.80–4.06 ms |
 | Popcorn Web, server-side session | ~17,550 | +14% | 1.82–2.64 ms |
 
-Same application code in both framework rows, and the framework is quicker to
-first byte in both. A cookie session puts the whole record on the wire twice per
-request — 639 bytes of `Set-Cookie` against 299 — and that, not the AES-GCM
-sealing it, is what separates the two rows by eleven points: the crypto measures
-0.5 µs. The server-side row is the in-memory development backend; `rdb`, `redis`
-and `dynamo` are its production shapes, and each adds a storage round trip in
-exchange for the bytes.
-
-Per request the framework spends **149 µs of CPU against the baseline's 204**,
-while also running a session, a CSRF check, security headers and a request ID
-the hand-written service does not have. Its whole middleware chain is **3.3 µs**,
-against **37 µs** for one loopback query.
-[Performance](/guides/architecture/performance/) has the full breakdown and the
-four other settings worth tuning.
-
-All of that has to be linked in, and the binary is where you would expect to pay
-for it. Go 1.27.0 on darwin/arm64; the TinyGo native figures are from TinyGo
-0.41.1 and have not been repeated, because TinyGo 0.42 cannot yet link a native
-binary against the macOS 27 SDK:
-
-| Build | `net/http` + pgx | Popcorn Web |
-| --- | --- | --- |
-| host `go build` | 20.07 MB | 22.43 MB |
-| host `-ldflags="-s -w"` | 13.71 MB | 15.37 MB |
-| TinyGo native | does not build | 6.13 MB |
-| TinyGo native `-no-debug` | does not build | 6.13 MB |
-| TinyGo `wasip1` | does not build | does not build |
-
-Read the stripped row as the price list. Sessions, CSRF, security headers,
-negotiated compression, OpenTelemetry spans down to each SQL statement, the
-generated templates and the generated queries together come to **1.66 MB** over
-a service that has none of them — 12%, for everything the throughput table
-above was already running.
-
-The TinyGo rows are where the table stops being a comparison. `pgx` does not
-compile there at all — it reaches for `tls.X509KeyPair`, which TinyGo does not
-have — so the framework's rebuilt driver stack is what makes the column exist,
-and when it was last measured it more than halved the binary against a stripped
-host build.
-
-Neither service reaches `wasip1`, and for the framework that is a platform
-limit rather than missing work: the PostgreSQL engine requires TinyGo's threaded
-scheduler, because under the cooperative one a blocking socket call holds the
-runtime and a query outlives its context deadline in silence. WASI preview 1 has
-no threads, so the engine refuses to build there — by way of a deliberate
-compile error whose identifier names the fix.
-
-[Why Popcorn Web](/start/why-popcorn-web/) takes both aims in full: what the
-naive implementation gets for free, and what it takes for frontend work to
-belong in Go.
+The framework rows also run a session, a CSRF check, security headers and a
+request ID that the hand-written service does not have. Its whole middleware
+chain costs 3.3 µs, against 37 µs for one loopback query. All of that, with
+compression and OpenTelemetry spans down to each SQL statement, adds 1.66 MB to
+a stripped host binary. With no reflection to support, the same code also
+compiles with TinyGo, into a native binary of 6.13 MB.
+[Performance](/guides/architecture/performance/) has the full breakdown.

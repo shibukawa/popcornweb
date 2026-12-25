@@ -277,8 +277,13 @@ func Get(ctx context.Context, in GetInput) (User, error) {
 並べて `protection.unauthenticated = "redirect"` にすれば、ページやその load が動く前に
 ガードがリダイレクトします。匿名の呼び出しに答えてはいけない Resource は、それでも
 `pw.Unauthorized()` か `Authorize` の規則で自分でも拒みます。ガードが守るのは列挙したパス
-だけだからです。それ以外のリダイレクト、たとえば廃止したアドレスは、それを書く登録型の
-ルートです。[リダイレクト](/ja/guides/frontend/responses/#リダイレクト)を参照してください。
+だけだからです。
+
+見ている人によって決まるリダイレクト、たとえば役割を持たない読み手を申請のページへ送る
+ものは例外で、Resource の `Authorize` に置きます。そこで `pw.SeeOther(url)` を返すと、
+ページの load は `303` で答え、同じ Resource を読む MCP クライアントはただ拒否されます。
+それ以外のリダイレクト、たとえば廃止したアドレスは、それを書く登録型のルートです。
+両方の書き方は[リダイレクト](/ja/guides/frontend/responses/#リダイレクト)にあります。
 
 ## レイアウト
 

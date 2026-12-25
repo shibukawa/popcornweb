@@ -1,318 +1,298 @@
 ---
-title: 2. フォームとバリデーション
-description: POST リクエストの受け取り、入力規則の宣言、検証エラーをフォームに表示する方法を学びます。
+title: 5. フォームとバリデーション
+description: server-action のフォームを Tool と突き合わせ、1 つの規則がどの入口でも悪い入力を弾くのを確かめ、Tool が作ったものへ人を送ります。
 sidebar:
-  order: 2
+  order: 5
 ---
 
-1章で残ったのは、挨拶を返し、保存のたびにリロードするプロジェクトでした。
-クエリパラメータを読むのと、人が入力したものを受け取るのとは別の話です。
-人は何も書かずに送信ボタンを押しますし、200行を貼り付けることもあります。
+`memoapp` のフォームは、すでにどれも Tool へ POST しています。この章はその POST の周りの話です。
+何が入力を確かめるのか、弾かれたとき人に何が見えるのか、Tool が仕事を終えたあとブラウザは
+どこへ行くのか。エージェントはフォームなしで同じ Tool に同じ引数を送るので、どの答えも
+その呼び出し元に対しても成り立っていなければなりません。
 
-この章でフォームを足します。メモの置き場所はいったんメモリの上です。テーブルに移すのは
-3章なので、変更は3ファイル、30分ほど。途中で一度止まって、残り2ファイルが無い状態の
-1つ目が何をするのかを見ます。
+30分ほど。大半は 3 節です。
 
-:::note[ここから始めるには]
-1章の続きです。`pw init memoapp` を実行し、`handlers/home.pw.html` が雛形の
-`Home(name: string, project: string)` に戻っている状態。1章を飛ばした場合、`pw init memoapp` を
-実行すればちょうどその状態になります。
+:::note[ここから始めます]
+第4章の状態から。Resource `memos.list` と Tool `memos.add`、ページ `/`、`/about`、`/archive`、
+ログイン、そして `protection.include = ["/", "/archive"]`。
 :::
 
-## 0. Tailwind を足す
+## 1. フォームは Tool と突き合わされる
 
-1章で断った Tailwind を、ここで入れます。
-
-```sh
-pw add tailwind
-```
-
-ウィザードが開き、書き込む前に「何を作り、何に追記するか」を並べた確認画面が出ます。
-`pw add` にはフラグで飛ばす方法がありません。これから触るのは、すでに動いている
-プロジェクトのファイルだからです。承認すると、ツールチェーンのピン留め、
-`assets/app.css`、CSS のビルド手順が入ります。
-
-初期化で断った機能が後からそのまま入る、というのはこういうことです。3章はデータベースを、
-4章はログインを、同じやり方で足します。
-
-## 1. フォームのあるページ
-
-ページの仕事が2つになりました。書かれたものを並べることと、次の1件を書く箱を出すこと。
-`handlers/home.pw.html` を置き換えます。
+ホームのページのテキストエリアの名前が `body` なのは、`AddInput` が `input:"body"` を
+宣言しているからです。名前を変えて保存してみてください。
 
 ```html
-// handlers/home.pw.html
-package handlers
+<!-- pages/page.pw.html、わざと間違える -->
+<textarea name="text" rows="3" required maxlength="200"
+  class="w-full rounded-lg border border-slate-300 p-3"></textarea>
+```
+
+`pw dev` は生成の段階で止まります。
+
+```
+pw: pages: page /, component Page, line 10: memos.add requires "body", which the form does not always send
+page /, component Page, line 10: the form sends "text", which memos.add does not take
+```
+
+`server-action` のフォームは、コンパイル時に Tool の入力構造体と突き合わされます。Tool が
+取らないフィールドも、フォームが送らない必須フィールドも、あとで失敗する送信ではなく、
+フォームの位置で出るビルドエラーです。名前を `body` に戻してください。
+
+生成は `server-action` を `<form>` 要素にしか許しません。データを変えるボタンやリンクは、
+ボタンが 1 つだけのフォームです。
+
+## 2. 弾かれたとき
+
+テキストエリアの `required` と `maxlength="200"` は、フォームが受け付けるものをブラウザに
+伝えています。箱を空にしたまま **Add** を押しても、**何も送られません。**ブラウザが送信を
+止めて自分のメッセージを出し、200 文字を超えて貼り付ければ 200 文字目で止まります。
+
+フォームが止めているのは、フォームからの送信だけです。Tool には別の呼び出し元があります。
+`AddInput` の `check:"required,maxlen=200"` はそのすべてに対して `Add` より前に動くので、
+1 つずつ試してみます。
+
+属性を無視するブラウザのふりをして、サインインしたセッションから送ると、こうなります。
+
+```
+HTTP/1.1 400 Bad Request
+Content-Type: text/html; charset=utf-8
+```
+
+返ってきたページは `templates/400.pw.html` で、`pw init` が置いていったものです。ステータス、
+タイトル、詳細、コードをパラメータで受け取り、問題のどこまでをそこに入れるかは環境が決めます。
+`dev` では、読むのは原因を作った開発者本人なので、全部を出します。それ以外では
+ステータスとタイトルと request ID だけを出すので、同じページが公開先で出ても、何が起きたかは
+言い、なぜ起きたかは言いません。
+
+`POST /_tool/memos.add` に JSON を送るスクリプトから見ると、同じ失敗は Problem Details に
+なります。
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "detail": "Validation failed",
+  "code": "invalid_arguments"
+}
+```
+
+Claude Code からは、空のメモを足すよう頼んでみてください。Tool の呼び出しはエラーの結果
+`invalid arguments: Validation failed` として返り、モデルはそれを読んでやり直せます。
+
+**フォームから `required` を消しても、どの答えも変わりません。**どちらの検証も無駄では
+ありませんでした。フォームは打ち間違えた人を助け、`check` はあらゆる呼び出し元から Tool を
+守ります。規則を書いたのは Go の中の 1 回だけで、生成がそれを、すべての入口が共有する
+バインダと、エージェントが読む JSON Schema の両方へコンパイルしました。テキストエリアの
+属性は、ブラウザのために手で持っておく唯一の写しです。
+
+「同じメモがもうある」のようにデータベースが要る規則は `check` タグにできません。その場合は
+Tool から `pw.ToolFailure("a memo with that text already exists")` を返します。メッセージは
+呼び出し元に向けて書くものです。人は `422` のページでそれを見て、モデルはそれをエラーとして
+読みます。Tool が返すそれ以外のエラーはログに残したうえで固定のメッセージに置き換えられます。
+その文面にテーブル名や秘密が含まれているかもしれないからです。
+
+## 3. フォームの次の行き先
+
+送信に成功すると、ルートはフォームを送ったページへ `303` を返します。一覧ならそれで正しく、
+人が見たいものを作るフォームなら間違いです。メモ 1 件ごとにページを与えて、そこへ人を
+送りましょう。
+
+まず、メモ 1 件を取るクエリを `queries/memos.pw.sql` に足します。
+
+```sql
+// queries/memos.pw.sql
+package queries
 
 type Memo {
   id: int
   body: string
 }
 
-export component Home(memos: Memo[]): html {
-  <h1 class="text-3xl font-bold">Memos</h1>
-  <form method="post" action="/memos" class="mt-6 space-y-2">
-    <textarea name="body" rows="3" required maxlength="200"
-      class="w-full rounded-lg border border-slate-300 p-3 focus:border-indigo-500 focus:outline-none"></textarea>
-    <button type="submit"
-      class="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-500">Add</button>
-  </form>
-  <ul class="mt-8 space-y-2">
-  {for memo in memos}
-    <li class="rounded-lg border border-slate-200 p-3">{memo.body}</li>
-  {/for}
-  </ul>
+export statement ListMemos(author: string): sql.many<Memo> {
+SELECT id, body FROM memos WHERE author = {author} ORDER BY id DESC
+}
+
+export statement CreateMemo(author: string, body: string): sql.exec {
+INSERT INTO memos (author, body) VALUES ({author}, {body})
+}
+
+// 追加: メモ 1 件。呼び出した本人のものに限る。
+export statement GetMemo(author: string, id: int): sql.one<Memo> {
+SELECT id, body FROM memos WHERE author = {author} AND id = {id}
 }
 ```
 
-`type Memo` は Go の構造体になる複合型の宣言です。テンプレートが描画する行と
-ハンドラが組み立てる行が1つの型になるので、2つの型を足並みそろえて保守する必要が
-ありません。`Memo[]` はそのスライスです。
+`sql.one<Memo>` は `Memo` を返し、一致する行がなければ `sql.ErrNoRows` を返します。
 
-`required` と `maxlength="200"` は、フォーム自身が受け付ける条件の宣言です。
-このあと書く `createMemoInput` の `check` 規則と同じ内容を、ブラウザにも言わせています。
-空のまま、あるいは200文字を超えて送信ボタンを押しても、リクエストは飛びません。
-
-これはサーバー側の検証を置き換えるものではありません。**フォームは利便性で、
-ハンドラが境界です。**両方書くのは重複ではなく、効く相手が違います。5節でその違いを
-実際に見ます。
-
-## 2. ビルドを通して、見てみる
-
-テンプレートを保存するとビルドが止まります。
-
-```
-handlers/home_handler.go:21:37: unknown field Name in struct literal of type HomeParams
-```
-
-1章では、これをわざと出しました。今回はついでに出ています。コンポーネントが受け取るのは
-メモになり、名前を受け取るものは無くなったので、ハンドラはもう存在しない形の関数を
-呼んでいます。いま渡せるものを渡してください。つまり、何も渡しません。
+次に、`list.go` の隣に 2 つ目の Resource を置きます。ツリーのファイルはそれぞれ関数を 1 つだけ
+export するので、別のファイルです。
 
 ```go
-// handlers/home_handler.go — 3節で並べるものができるまでの home
-func home(w http.ResponseWriter, r *http.Request) {
-	pw.WriteHTML(w, r, Home(HomeParams{}))
-}
-```
-
-`homeInput` と `pw.Parse` の呼び出しも消してください。クエリ文字列を読むものは
-もうありません。
-
-ページは機能の半分です。存在しないルートへ POST するフォーム。それでもここで
-立ち止まる価値があります。いま書いた3つのうち2つは、もう確かめられるからです。
-
-**テンプレート単体。** <http://127.0.0.1:18081> のコンソールを開き、**storybook**
-ペインで `Home` を選んでください。アプリケーションを通さずに描画されます。リストは
-2件で、どちらも `Body` と表示されます。引数は型から合成され、文字列のフィールドには
-その名前が入るからです。ストーリーの下の引数は編集できるので、書き換えて描画し直せば
-別の問いを投げられます。ハンドラもルートも1行のデータも無いまま、
-「このテンプレートは思った通りのものか」に答えが出ます。
-
-![単体で描画されたテンプレート。描画結果と HTML の切り替えタブ、その下に編集できる引数](../../../../assets/screenshots/dev-console-story.png)
-
-**ページとして。** <http://localhost:8080/> をリロードします。フォームがあり、その下の
-リストは空です。空のスライスはそう描画されます。何か入力して **Add** を押してください。
-
-```
-404 page not found
-```
-
-壊れてはいません。`POST /memos` は誰も登録していないルートなので、mux は照合する
-先を持たず、そう答えます。登録するのは4節です。
-
-## 3. 置き場所
-
-メモはリクエストをまたいで残る必要があります。1章ぶんならミューテックス付きの
-スライスで足ります。
-
-```go
-// handlers/memos.go
-package handlers
-
-import "sync"
-
-// memos はメモリ上のリスト。3章でテーブルに置き換わる。
-var memos = &store{}
-
-type store struct {
-	mu     sync.Mutex
-	nextID int
-	items  []Memo
-}
-
-func (s *store) list() []Memo {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return append([]Memo(nil), s.items...)
-}
-
-func (s *store) add(body string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.nextID++
-	s.items = append([]Memo{{Id: s.nextID, Body: body}}, s.items...)
-}
-```
-
-ここでの `Memo` はテンプレートが宣言した型です。表示用の型と保存用の型の変換が
-どこにもないのは、この規模では型が1つしかないからです。2つ目の型と、それに伴う変換は
-3章で出てきます。
-
-## 4. ルートを2つ
-
-```go
-// handlers/home_handler.go
-package handlers
+// resources/memos/get.go
+package memos
 
 import (
-	"net/http"
+	"context"
+	"database/sql"
+	"errors"
+
+	"memoapp/queries"
 
 	"github.com/shibukawa/popcornweb/pw"
 )
 
-func init() {
-	mux.HandleFunc("GET /{$}", home)
-	mux.HandleFunc("POST /memos", createMemo) // 追加
+// GetInput はメモ 1 件を指名する。
+type GetInput struct {
+	// ID はメモの id。memos.list が報告するもの。
+	ID int `input:"id" check:"required,min=1"`
 }
 
-// homeInput と pw.Parse の呼び出しは2節で消した。このページにクエリ文字列を
-// 読むものはもう無い。
+// GetURI はこの Resource のアドレス。memos/3 は id が 3 のメモ。
+const GetURI = "memos/{id}"
 
-// home lists every memo that has been written.
-//
-// 変更: 2節では空だった HomeParams が、ストアの一覧を運ぶ。
-func home(w http.ResponseWriter, r *http.Request) {
-	pw.WriteHTML(w, r, Home(HomeParams{Memos: memos.list()}))
-}
-
-// ここから下は雛形に無い。すべて追加。
-
-// createMemoInput is the submitted form.
-type createMemoInput struct {
-	// Body is the memo text. It is required and capped at 200 characters.
-	Body string `payload:"body" check:"required,maxlen=200"`
-}
-
-// createMemo stores one memo and redirects back to the list.
-//
-// A rejected submission comes back as the same page with the message beside
-// the field, not as a problem document.
-func createMemo(w http.ResponseWriter, r *http.Request) {
-	input, err := pw.Parse[createMemoInput](r)
-	if err != nil {
-		pw.WriteProblem(w, r, err)
-		return
+// Get はサインインしたアカウントのメモを 1 件返す。
+func Get(ctx context.Context, in GetInput) (Memo, error) {
+	caller := pw.RequestAuthenticationContext(ctx)
+	if !caller.Authenticated {
+		return Memo{}, pw.Unauthorized()
 	}
-	memos.add(input.Body)
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	row, err := queries.GetMemo(ctx, caller.Subject, in.ID)
+	if errors.Is(err, sql.ErrNoRows) {
+		// 他人のメモも見つからない扱いにする。存在するかどうかは
+		// この呼び出し元の知ることではない。
+		return Memo{}, pw.ErrNotFound
+	}
+	if err != nil {
+		return Memo{}, err
+	}
+	return Memo{ID: row.Id, Body: row.Body}, nil
 }
 ```
 
-`GET /{$}` は雛形のままです。Go の mux で `GET /` と書くと、より具体的なパターンが
-拾わなかったすべてのパスにマッチしてしまいます。`{$}` を付けるとルートだけにマッチするので、
-URL を打ち間違えたらメモ一覧ではなく 404 が返ります。
+`GetURI` に `{id}` が入っているので、これは URI テンプレートです。MCP クライアントは
+`memos/3` を読み、`GET /_r/memos/3` も同じ JSON を返します。`pw.ErrNotFound` は MCP では
+not-found のエラーに、HTTP では `404` になります。`Memo` は `list.go` がすでに宣言している型です。
+2 つのファイルは同じパッケージだからです。
 
-`payload:"body"` はクエリ文字列ではなくリクエストボディを読みます。フォームは
-`application/x-www-form-urlencoded` で送りますが、同じ宣言のまま API クライアントからの
-JSON ボディも受け取れます。分岐は増えません。`check` の規則は生成時にコンパイルされるので、
-`required` も `maxlen=200` もリクエスト時のリフレクションを必要としません。
-規則の一覧は[ハンドラ](/ja/guides/frontend/handlers/#バリデーション)にあります。
+これを見せるページは、動的セグメントを持つディレクトリです。末尾のアンダースコアで、`id_` が
+セグメント `{id}` になります。
 
-リダイレクトは `303 See Other` で、見た目より重要です。POST にページを返すと、
-ブラウザは再送信できるリクエストを抱えたままになります。リロードすればメモは2件になります。
-`GET /` へのリダイレクトを返せば、リロードは一覧を読み直すだけです。
+```html
+// pages/memos/id_/page.pw.html
+package id_
 
-保存してください。`pw dev` が再生成、リビルド、再起動します。箱に何か書いて **Add** を
-押します。404 は消え、ブラウザはリダイレクトに従って `/` に戻り、メモは一覧の先頭に
-出ます。もう1件足してリロードしても両方残ります。再起動していないプロセスの中に
-あるからです。適当なファイルを保存して再起動させれば、消えます。3章はまるごとその話です。
+import "memoapp/resources/memos"
 
-![テキストエリアと Add ボタン、その下に追加した2件のメモが並ぶメモフォーム](../../../../assets/screenshots/tutorial-forms.png)
+load memo = memos.Get(id: id)
 
-## 5. 弾かれたとき
-
-箱を空にしたまま **Add** を押してください。**何も起きません。**ブラウザが送信を止め、
-箱の下に「このフィールドを入力してください」と出します。`required` を書いたからです。
-200文字を超えて貼り付ければ、ブラウザは201文字目を受け付けません。
-
-これで終わり、ではありません。フォームが止めているのはフォームからの送信だけです。
-ブラウザを介さずに同じルートを叩いてみてください。
-
-```sh
-curl -i -X POST http://localhost:8080/memos \
-  -H 'Content-Type: application/x-www-form-urlencoded' \
-  --data 'body='
-```
-
-```json
-{
-  "code": "validation_failed",
-  "detail": "Validation failed",
-  "errors": [{ "field": "body", "location": "payload", "message": "required" }],
-  "status": 400,
-  "title": "Validation failed",
-  "type": "about:blank"
+export component Page(id: int): html {
+  <p class="text-slate-500">Memo {memo.ID}</p>
+  <p class="mt-2 text-xl">{memo.Body}</p>
+  <a href="/" class="text-indigo-600 underline">All memos</a>
 }
 ```
 
-`check:"required"` が効いています。RFC 9457 の Problem Details、ステータス 400、
-問題のあるフィールドの名前。**フォームの `required` を消してもこの応答は変わりません。**
-どちらか一方でよかったのではなく、止めている相手が違います。フォームは人の
-打ち間違いを、`check` はリクエストそのものを見ています。
+コンポーネントの引数がセグメントで、load がそれを Resource へ渡します。パスをガードに足します。
 
-もう一度、今度はブラウザのふりをして同じことをします。
-
-```sh
-curl -i -X POST http://localhost:8080/memos \
-  -H 'Accept: text/html' \
-  -H 'Content-Type: application/x-www-form-urlencoded' \
-  --data 'body='
+```toml
+# config.dev.toml — [auth] の中
+protection.include = ["/", "/archive", "/memos/**"]
 ```
 
+次は Tool です。新しいメモの ID が要り、それは INSERT の結果が持っています。そして、そのあと
+人がどこへ行くかを `Next` で伝えます。
+
+```go
+// tools/memos/add.go
+package memos
+
+import (
+	"context"
+	"strconv"
+
+	"memoapp/queries"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// AddInput は保存するメモ。
+type AddInput struct {
+	// Body はメモの本文。必須で、200 文字まで。
+	Body string `input:"body" check:"required,maxlen=200"`
+}
+
+// Added は保存したメモ。
+type Added struct {
+	// ID は新しいメモの id。memos.get が読むもの。
+	ID   int    `json:"id"`
+	Body string `json:"body"`
+}
+
+// AddOptions: メモの追加は何も失わず、アプリの外に触れない。
+var AddOptions = pw.ToolOptions{Title: "Add a memo", Effect: pw.EffectAdditive, ClosedWorld: true}
+
+// Add はメモを 1 件、サインインしたアカウントのものとして保存する。
+func Add(ctx context.Context, in AddInput) (pw.ToolResult[Added], error) {
+	caller := pw.RequestAuthenticationContext(ctx)
+	if !caller.Authenticated {
+		return pw.ToolResult[Added]{}, pw.Unauthorized()
+	}
+	result, err := queries.CreateMemo(ctx, caller.Subject, in.Body)
+	if err != nil {
+		return pw.ToolResult[Added]{}, err
+	}
+	// 追加: INSERT が割り当てた id。
+	id, err := result.LastInsertId()
+	if err != nil {
+		return pw.ToolResult[Added]{}, err
+	}
+	return pw.ToolResult[Added]{
+		Structured: Added{ID: int(id), Body: in.Body},
+		Text:       "Added memo " + strconv.Itoa(int(id)) + ".",
+		// 追加: フォームを送った人は、そのメモへ進む。
+		Next: "/memos/" + strconv.Itoa(int(id)),
+	}, nil
+}
 ```
-HTTP/1.1 400 Bad Request
-Content-Type: text/html; charset=utf-8
-Vary: Accept
-```
 
-同じ失敗が、今度は HTML で返ってきます。`pw.WriteProblem` は `Accept` を見て表現を
-選びます。ページを欲しがるクライアントには `templates/400.pw.html`、それ以外には
-Problem Details。ハンドラには分岐が1つもないことに注意してください。1つのルートが
-ブラウザと API クライアントの両方に答えるのに、そのために書くコードはありません。
+保存して、ホームのページからメモを足してください。送信は `303 /memos/7` を返し、ブラウザは
+いま書いたメモを表示します。アーカイブのフォームも同じ Tool へ POST するので、同じところへ
+行きます。
 
-返ってきたページは `templates/400.pw.html` で、`pw init` が置いていったものです。
-中身を見ると、ステータス・タイトル・詳細・フィールドの一覧をパラメータで受け取って
-います。誰がそれを埋めるかは環境が決めます。
+`Next` はブラウザ専用です。モデルには行くページがないので、MCP クライアントには見えません。
+代わりに構造化された結果を読みます。そこには `id` が入るようになったので、Claude Code は
+続けて自分で `memos/7` を読めます。`Next` はこのサイトのパスでなければなりません。絶対 URL や
+別のホストを指した Tool は、サイトの外へリダイレクトするのではなくリクエストを失敗させます。
+だから入力から来た値がフォームをオープンリダイレクトに変えることはありません。
 
-- `dev`: 問題が持っているものを全部。原因を作ったのは目の前の開発者で、これから直すからです
-- それ以外: ステータスとタイトルと request id だけ。同じページが公開先で出るとき、
-  何が起きたかは言い、なぜ起きたかは言いません
+`LastInsertId` は SQLite と MySQL が提供するものです。PostgreSQL では、ステートメントを
+`RETURNING id` 付きの `sql.one` として宣言してください。
 
-テンプレートは1つで、切り替わるのは渡される中身の方です。`APP_ENV=prod` で起動し直して
-同じ curl を投げれば、詳細が消えたページが返ります。
+## 4. フォームが Tool ではないとき
 
-:::note[書いた godoc がどこに出るか]
-`pw dev` を動かしたまま <http://localhost:8080/docs> を開いてください。この章で足した
-2つのルートが並んでいます。`POST /memos` の要約は `createMemo` の godoc の1文目、
-説明はその続き、`body` パラメータの説明は `createMemoInput` のフィールドコメントです。
+エージェントにも変えられるデータを変えるなら、そのフォームは Tool のものです。ほとんどの
+フォームはそうです。そもそもオペレーションではないものもあります。オブジェクトストレージへの
+ファイルのアップロード、エクスポートのダウンロード、決済プロバイダからのコールバックの受け取りは、
+JSON の結果ではないバイト列を送ったり返したりするもので、どのエージェントも Tool として呼ぶべき
+ではありません。それらは登録型のハンドラです。自分で持つルートで、`pw.Parse` でフォームを
+バインドし、`303` も自分で書きます。その場合の話は
+[ハンドラ](/ja/guides/frontend/handlers/#ハンドラが正しい場面)にあります。あくまで例外に
+留めてください。行を読み書きするだけのハンドラは、MCP から誰も届かない Resource や Tool です。
 
-`pw generate` がこれらを OpenAPI ドキュメントに反映します。godoc がなければ、
-ドキュメントにはパスと型しか表示されません。API の動作は変わりませんが、利用者にとっての
-分かりやすさは大きく変わります。コメントを書き足して保存すれば、すぐに反映されます。
+## いま手元にあるもの
 
-この参照 UI は `config.dev.toml` の `server.api_doc` が出しています。本番の設定
-ファイルからこのキーを外せば、文書は生成されたまま公開はされません。
-:::
+- Tool からずれようのないフォーム。生成が Tool の入力と突き合わせるからです。
+- 1 つのバリデーション規則。人のフォームにも、スクリプトの JSON にも、エージェントの呼び出しにも
+  同じようにかかります。
+- 作ったものへ人を送り、エージェントには同じことをデータで伝える Tool。
 
-## ここまでで手元にあるもの
+チュートリアルはここまでです。`memoapp` は 1 つの Go プログラムで、ブラウザの人にも MCP の
+エージェントにも、同じ関数と同じ規則で応えています。
 
-- POST するフォーム、それを受けるルート、リロードに耐えるリダイレクト。
-- 2箇所のバリデーション。フォームが人の打ち間違いを止め、`check` の規則がリクエストを止めます。
-- 1つの失敗に対する2通りの表現。`Accept` を見てフレームワークが選ぶので、ハンドラに分岐はありません。
-
-一覧は再起動のたびに消えたままです。3章でテーブルを与えます。
-
-- [3. メモを保存する](/ja/tutorial/database/) — 次の章。
-- [ハンドラ](/ja/guides/frontend/handlers/) — 取得元タグと check 規則の全体。
-- [レスポンス](/ja/guides/frontend/responses/) — 問題詳細、JSON、フラグメント。
+- [サーバーアクション](/ja/guides/interactivity/server-actions/) — `server-action` のフォームが
+  ブラウザのランタイムがあるときとないときに何をするか。
+- [Tool](/ja/guides/mcp/tools/) — 結果、失敗、オプション、リスクの段階。
+- [リクエストのバインディング](/ja/reference/request-binding/) — すべての `check` 規則。
+- [pw build](/ja/pw/project/build/) — デプロイするバイナリを作る。

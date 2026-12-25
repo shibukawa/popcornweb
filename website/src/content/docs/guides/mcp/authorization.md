@@ -1,0 +1,247 @@
+---
+title: Authorization
+description: Decide who may call what on every entry with one scope rule and Authorize, make the MCP endpoint an OAuth protected resource, and run the built-in authorization server.
+sidebar:
+  order: 5
+---
+
+An agent acting for a person needs two answers before it touches anything: who
+it is acting for, and how much of that person's power it was given. Popcorn Web
+answers both once, below every surface. The same rule decides a `tools/call`, a
+`resources/read`, a `GET /_r/`, a `POST /_tool/`, a page's form and a page's
+`load`, so no entry is weaker than the others.
+
+:::note[Before you start]
+People sign in to the deployment through `[auth]`, as described in
+[Authentication](/guides/backend/authentication/). An MCP client acts as one of
+those people, so the login has to exist before an agent can borrow it.
+:::
+
+## The one scope rule
+
+An operation may declare a `Scope` in its options. Whether a caller holds that
+scope depends only on how the caller is authenticated:
+
+- **A bearer token holds exactly the scopes it was granted.** Scopes are how a
+  person limits what an agent acting for them may do.
+- **A person's own session holds every scope**, because nobody delegated
+  anything. A person clicking a button in their own browser is not limited by
+  what they would grant an agent.
+- **An anonymous caller holds none**, so an operation with a scope is never
+  reachable without signing in.
+
+An operation with no scope is not limited by this rule. The rule is the same on
+an endpoint with no authorization server configured, where it still keeps
+scoped operations away from anonymous callers.
+
+A scope is therefore a statement about delegation, not a role. `Scope:
+"users:write"` says an agent needs the person's permission to retire users; it
+does not say the person is allowed to. That is what `Authorize` is for.
+
+## `Authorize` on every entry
+
+`Authorize` is a `func(context.Context) error` in a Tool's or a Resource's
+options. It runs before the arguments are bound, on every entry that reaches the
+operation: for a Tool, `tools/call`, a page's form and `POST /_tool/`; for a
+Resource, `resources/read`, its twin tool, `GET /_r/` and a page's `load`. The
+auction example makes every operation require a signed-in account:
+
+```go
+// internal/viewer/viewer.go
+package viewer
+
+import (
+	"context"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// SignedIn refuses an anonymous caller with 401.
+func SignedIn(ctx context.Context) error {
+	_, err := Account(ctx)
+	return err
+}
+
+// Account returns the account ID of the request's caller, or 401. It is
+// read from the recorded authentication rather than from the session, so
+// it answers for a person signed in through the browser and for an agent
+// holding a token alike.
+func Account(ctx context.Context) (string, error) {
+	caller := pw.RequestAuthenticationContext(ctx)
+	if !caller.Authenticated || caller.Subject == "" {
+		return "", pw.Unauthorized()
+	}
+	return caller.Subject, nil
+}
+```
+
+```go
+// resources/rooms/get.go
+var GetOptions = pw.ResourceOptions{Title: "Auction room", Authorize: viewer.SignedIn}
+```
+
+On HTTP entries the error is the answer: `pw.Unauthorized()` is a `401`,
+`pw.Forbidden()` a `403`, and any other error a `403`. An MCP caller it refuses
+is not shown the operation in any listing, and calling it by name anyway is
+answered without revealing more.
+
+Why the declaration rather than a protected path: `[auth] protection.include`
+sends a browser to the login before a page runs, but it covers page paths only.
+MCP, `/_r/` and `/_tool/` reach the same functions without passing any page
+path, so a rule written on the path is a rule those entries skip.
+
+Keep `Authorize` for rules about the caller: signed in, an administrator, a
+member of the organization. **A rule about the record stays inside the
+function**, which is the only place that has the record. "Only the room's host
+may close it" is `rooms.close` reading the room and returning a
+`pw.ToolFailure` when the caller is not its host. An ID from a form or from a
+model's arguments is something the caller chose, so it earns no trust either
+way.
+
+## Making the endpoint a protected resource
+
+Without `server.mcp_authorization_servers`, the endpoint takes whatever the
+deployment's authentication recorded, which is usually the browser session, and
+otherwise serves the caller anonymously. That suits an open site and local
+development.
+Naming an authorization server makes it an OAuth 2.1 protected resource, as the
+MCP authorization spec describes:
+
+```toml
+[server]
+mcp = "/mcp"
+mcp_origin = "https://app.example.com"
+mcp_authorization_servers = ["https://app.example.com"]
+```
+
+Then a request with no authentication, `tools/list` included, gets `401` with a
+`WWW-Authenticate` challenge pointing at the endpoint's RFC 9728 metadata and
+listing every scope the operations declare, so a client can ask for all of them
+at once. The metadata is served at
+`/.well-known/oauth-protected-resource/mcp`, above any guard, because a client
+reads it before it holds a credential. It names the authorization servers, and
+the client goes there to sign the person in. An authenticated call to an
+operation whose scope the token lacks gets `403 insufficient_scope` naming that
+scope, which is the spec's step-up: the client asks the person for that scope
+and retries.
+
+A token must be issued for this endpoint. Its audience must be the endpoint's
+URL, `https://app.example.com/mcp`, and the endpoint checks that itself, beside
+whatever verifies the token, so a token a client obtained for another service is
+refused even if a setting is wrong. Issuers must be `https`, with plain `http`
+to loopback allowed only in development.
+
+The issuer can be an external one, whose tokens `[auth.jwt]` verifies, or the
+deployment itself, with the built-in server below. Choose the built-in server
+when people already sign in to this deployment, because the person who connects
+an agent is then the same account as the person in the browser, with no other
+system to run. Choose an external issuer when the organization's identity
+provider already issues tokens for this resource.
+
+## The built-in authorization server
+
+`[auth.server]` makes the deployment its own authorization server. It issues
+access tokens to MCP clients for the people who sign in through the
+deployment's login methods, and verifies them with its own key beside the
+browser sessions:
+
+```toml
+[auth]
+enabled = true
+mode = "oidc_only"
+
+[auth.server]
+enabled = true
+issuer = "https://app.example.com"
+resources = ["https://app.example.com/mcp"]
+# signing_key comes from AUTH_SERVER_SIGNING_KEY outside development.
+```
+
+With `server.mcp_authorization_servers = ["https://app.example.com"]` the
+endpoint points clients here. A person connecting an agent signs in as usual,
+sees a consent page naming the client's host, and the client receives tokens.
+The flow is the one MCP specifies, and the server's choices are the strict ones.
+
+**Clients register by URL.** A client's ID is the `https` URL of its Client ID
+Metadata Document, which names it and its redirect URIs. Nothing is registered
+ahead of time. Fetching a URL a caller chose is a server-side request forgery
+risk, so the fetch refuses private, loopback and link-local addresses, checks
+the address at dial time so DNS rebinding cannot swap it, follows no redirect,
+and bounds the time and size. The consent page shows the client ID's host rather
+than a name the client chose for itself.
+
+**PKCE with S256 is required** on every authorization request.
+
+**Tokens are short and refresh rotates.** Access tokens are RS256 JWTs of type
+`at+jwt`, ten minutes by default and at most an hour. A refresh token is rotated
+on every use, and presenting a rotated one again revokes the whole chain, its
+access tokens included, because only a stolen copy would be replayed.
+`/oauth/revoke` ends a grant when given a refresh token, or one access token
+when given that.
+
+**Key rotation takes three deployments**, so no token and no cached JWKS is left
+without its key. Publish the new key in `verification_keys` and wait for clients
+to refetch the JWKS. Make it `signing_key` and move the old one to
+`verification_keys`, as its public half. Remove the old key once
+`access_token_ttl` has passed.
+
+**The server limits itself.** Its endpoints are answered before the
+deployment's own rate limiter sees them, so it counts for itself:
+`requests_per_minute` per address across authorize, token and revoke, and a
+fixed ceiling on uncached client-metadata fetches for the whole process. The
+limit has no off position, because every anonymous `/oauth/authorize` makes the
+server fetch a URL the caller chose.
+
+A client whose metadata declares `token_endpoint_auth_method = "private_key_jwt"`
+and publishes its keys signs a client assertion at the token endpoint instead of
+sending only its ID, and is held to that for every grant.
+
+### Enterprise-managed authorization
+
+`[auth.server.id_jag]` lets the server redeem an identity assertion (ID-JAG)
+from the organization's identity provider for an access token, with no consent
+page. The person signed in to the IdP, and the client asked the IdP for an
+assertion naming this server, so connecting an agent is governed by the
+organization's policy rather than by one click per server.
+
+```toml
+[auth.server.id_jag]
+issuer = "https://idp.example.com"
+tenant = "example-org"
+admission = "existing"
+```
+
+The client must authenticate with `private_key_jwt`, because an assertion alone
+is a bearer credential anyone who saw it could redeem. Set `tenant` for a
+multi-tenant IdP, or every other organization on it is trusted too. `admission`
+maps the IdP's people to accounts exactly as a login does. No refresh token is
+issued; the client presents a fresh assertion instead.
+
+## Unverified tokens under `pw dev`
+
+Walking the whole flow to test one tool with `curl` is slow. Under `pw dev`, from
+a loopback address, the built-in server admits a bearer token without verifying
+its signature, issuer, type or times, and logs a warning each time it does. Four
+locks hold this to a developer's machine: the binary must be a `pw dev` build,
+the environment must be development, the request must come from loopback, and
+`auth.server.dev.verify_tokens` must be left `false`. A binary built any other
+way verifies always.
+
+Only verification is skipped. The token's audience must still be one of
+`auth.server.resources`, and the account gate still runs, so a hand-written
+token is shaped like a real one and a suspended account is still refused. Set
+`auth.server.dev.verify_tokens = true` when you want development to behave as
+production does.
+
+## When not to use it
+
+Leave `server.mcp_authorization_servers` unset when every operation is safe for
+whoever reaches it: a public catalogue whose Resources are all `Public`, or a
+development server only you can reach. Declare no `Scope` on an operation an
+agent never needs a person's permission for, because a scope nobody grants is a
+tool nobody can call.
+
+Every key, with its default, is in the configuration reference under
+[`[server]`](/reference/configuration/#server),
+[`[auth.server]`](/reference/configuration/#authserver) and
+[`[auth.server.id_jag]`](/reference/configuration/#authserverid_jag).

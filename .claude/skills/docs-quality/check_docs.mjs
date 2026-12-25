@@ -42,7 +42,7 @@ const TAILWIND_OFF = [
 ];
 
 // Chapters in order, for the code-continuity ledger.
-const TUTORIAL_ORDER = ['getting-started', 'forms', 'database', 'login', 'page-tree'];
+const TUTORIAL_ORDER = ['getting-started', 'database', 'login', 'page-tree', 'forms'];
 
 const BANNED_TERMS = [
   {

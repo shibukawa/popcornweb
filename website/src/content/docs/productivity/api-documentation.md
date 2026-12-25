@@ -17,6 +17,11 @@ merges them at startup.
 Nothing is annotated. There is no separate specification file to keep in sync,
 because there is no separate specification.
 
+The document describes the API your registered handlers publish, for clients
+that read OpenAPI. An agent does not need it. It connects to the
+[MCP endpoint](/guides/mcp/endpoint/), where every Resource and Tool carries its
+own JSON Schema, generated from the same Go source.
+
 ## Serving it
 
 ```toml

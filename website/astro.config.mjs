@@ -94,6 +94,11 @@ export default defineConfig({
           translations: { ja: 'ガイド' },
           items: [
             {
+              label: 'Agents and MCP',
+              translations: { ja: 'エージェントと MCP' },
+              items: [{ autogenerate: { directory: 'guides/mcp' } }],
+            },
+            {
               label: 'Architecture',
               translations: { ja: 'アーキテクチャ' },
               items: [{ autogenerate: { directory: 'guides/architecture' } }],

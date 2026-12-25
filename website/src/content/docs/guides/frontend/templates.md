@@ -10,6 +10,12 @@ moves that failure earlier: `pw generate` compiles it into a `_pw_gen.go` file
 beside the source, checking value types and HTML insertion contexts before the
 application runs.
 
+A template in a `pages/` tree reads its data with a `load` of a Resource and posts
+its forms to Tools, so it never receives data a handler assembled; see
+[Discovered routing](/guides/cross-layer/discovered-routing/#what-a-page-is).
+Everything below, the types, the escaping, the components, is the same language
+in both places.
+
 ## Code generation
 
 A `.pw.html` file is never read at runtime. `pw generate` compiles each one into

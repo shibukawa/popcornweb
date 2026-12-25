@@ -1,14 +1,13 @@
 ---
 title: インストール
-description: pw コマンドを Homebrew、Nix、リリースアーカイブ、Go ツールチェインのいずれかで導入し、Popcorn Web を Go モジュールに追加する。
+description: pw コマンドを Homebrew、Nix、リリースアーカイブ、Go ツールチェインのいずれかで導入し、プロジェクトを動かしてエージェントを MCP エンドポイントにつなぎます。
 sidebar:
   order: 1
 ---
 
 `pw` コマンドは、スキャフォールド、コード生成、マイグレーション、開発サーバーを
-まとめて扱います。まず `pw` をインストールしてください。`pw init` で作る
-プロジェクトは Go のツールチェーンを固定するため、プロジェクト作成前に別途 Go を
-インストールする必要はありません。
+まとめて扱います。まず `pw` をインストールし、次にプロジェクトを作ってエージェントを
+つなぎます。後者はこのページの最後の節で、3 つのコマンドで済みます。
 
 ## `pw` を入れる
 
@@ -83,6 +82,9 @@ Commands:
   build     run generate and then compile the project
   dev       watch, regenerate, rebuild, and restart
   doctor    report what a named environment will actually run
+  request   send one request to the running application, routed by its OpenAPI
+  rename    rename a template declaration and everything that names it
+  lsp       serve editor analysis over the Language Server Protocol
   version   print the version, revision, and toolchain
   help      print this message
 ```
@@ -111,13 +113,57 @@ import "github.com/shibukawa/popcornweb/pw"
 
 ## Devbox（任意）
 
-生成されるプロジェクトには、Go と Valkey サービスをピン留めした `devbox.json` が
-付属します。`pw init --tailwind` を使った場合は、スタンドアロンの Tailwind CSS
-バイナリもピン留めされます。Devbox はツールの再現性を保ちますが必須ではありません。
-Go が `PATH` にあれば、`devbox shell` を飛ばして `pw dev` を直接実行できます。
+`pw init` で作るプロジェクトには、Go と git をピン留めした `devbox.json` が付きます。
+回答に応じて、Redis を選べば Valkey、SQL エンジンを選べばそのサーバー、`--tailwind` なら
+スタンドアロンの Tailwind CSS バイナリ、`--tinygo` なら TinyGo も加わります。Devbox は
+ツールの再現性を保ちますが、必須ではありません。Go が `PATH` にあれば `devbox shell` を
+飛ばして `pw dev` を直接実行できます。その場合 `pw dev` は、Devbox のサービスを
+飛ばすと告げてから先へ進みます。
 
 Devbox は [jetify.com/devbox](https://www.jetify.com/devbox/) から導入できます。
 
+## プロジェクトを動かし、エージェントをつなぐ
+
+何も無い状態から、エージェントが使えるアプリケーションまでは 3 つのコマンドです。
+
+```sh
+pw init hello --yes --router=discovered --no-database --no-redis
+cd hello
+pw dev
+```
+
+`pw init` はプロジェクトを書き出し、`go mod tidy` と `pw generate` まで実行して、
+コンパイルの通る状態で終わります。`pw dev` はそれをビルドして動かし、保存のたびに
+再起動します。<http://localhost:8080/> を開くと最初のページが見えます。
+
+MCP エンドポイントは、設定で名前を付けるまで閉じています。うっかりエージェントに
+公開してしまうデプロイが無いようにするためです。`config.dev.toml` の `[server]` に
+キーを 2 つ足します。
+
+```toml
+# config.dev.toml
+[server]
+mcp = "/mcp"
+mcp_origin = "http://127.0.0.1:8080"
+```
+
+`pw dev` は変更を受けて再起動し、起動時の報告の最後に、エンドポイントと、それを
+Claude Code に登録するコマンドが出るようになります。
+
+```
+listening on http://localhost:8080
+MCP endpoint http://127.0.0.1:8080/mcp
+  connect: claude mcp add --transport http hello http://127.0.0.1:8080/mcp
+```
+
+そのコマンドをプロジェクトのディレクトリで実行します。Claude Code はサーバーを
+そのディレクトリ用に記録するので、そこで次に起動する `claude` のセッションから
+このアプリケーションを使えます。作ったばかりのプロジェクトには
+Resource も Tool もまだ無いので、エージェントが呼べるものはありません。最初の
+Resource と Tool はチュートリアルで書きます。
+
 ## 次のステップ
 
-- [1. はじめる](/ja/tutorial/getting-started/) — 最初のプロジェクトを作って動かす。
+- [1. はじめる](/ja/tutorial/getting-started/) — 人がブラウザで使い、Claude Code が
+  MCP で使う ToDo リストを作る。
+- [なぜ Popcorn Web なのか](/ja/start/why-popcorn-web/) — その設計の理由。

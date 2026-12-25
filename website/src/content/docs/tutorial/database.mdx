@@ -1,62 +1,66 @@
 ---
-title: 3. Storing the memos
-description: Write a migration, compile SQL into typed functions, and replace the in-memory list with a table.
+title: 2. Storing the memos
+description: Start memoapp, put its memos in a table, and serve that table to the browser and to an agent through one Resource and one Tool.
 sidebar:
-  order: 3
+  order: 2
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-Restart `pw dev` and every memo from chapter 2 is gone. The list lives in a
-slice, and the slice lives in a process.
+Chapter 1 kept its list in memory, so every restart lost it. A real application
+keeps its data in a database, and this chapter starts the project the rest of
+the tutorial builds, `memoapp`, with one from the first command.
 
-Moving it into the database means three new pieces: a migration that creates the
-table, a `.pw.sql` file that compiles into typed Go functions, and a handler
-that calls them. Half an hour or so, and the handler is the last of the three
-rather than the thing that has to exist before you can see whether the other two
-work — the console runs a migration's table and a declared statement on their
-own.
+The data access is not the end of the work, though. Nothing calls a query
+directly from a page. The table feeds one Resource, `memos.list`, and one Tool,
+`memos.add`. The page loads the first and posts its form to the second, and an
+agent connected over MCP reads and calls the same two functions. The work comes
+in four pieces: a migration that creates the table, a `.pw.sql` file that
+compiles into typed Go functions, the Resource and the Tool that call them, and
+the page. It takes about forty minutes, and you can check each piece before the
+next one exists.
 
-:::note[Where this starts]
-From chapter 2: `handlers/home.pw.html` with `Memo`, `handlers/memos.go` holding
-the list in memory, and `handlers/home_handler.go` with `GET /{$}` and
-`POST /memos`. There is no database yet; section 0 adds it.
+:::note[Before you start]
+Go 1.27 or later and the `pw` command, as described in
+[Installation](/start/installation/). Chapter 1 is not required, because this
+chapter starts a new project, but it is where Resources and Tools are explained
+from the beginning. Section 7 uses
+[Claude Code](https://docs.anthropic.com/en/docs/claude-code), and you can skip
+it.
 :::
 
-## 0. Add the database
-
-**If you declined the database in chapter 1, add it now** — following this
-tutorial leaves you in exactly that state. If `config.dev.toml` already has a
-`[middleware.rdb]` section and `migrations/` exists, you have one already; skip
-to section 1.
+## 1. Create the project
 
 ```sh
-pw add
+pw init memoapp --yes --router=discovered --db=sqlite --tailwind --no-redis
+cd memoapp
 ```
 
-With no argument it lists the capabilities this project does not have yet.
-Choose **database** — the one described as the rdb configuration, the migration
-directory, and a typed SQL example. Writing `pw add database` goes straight
-there.
+`--router=discovered` gives the project a `pages/` tree, where a directory
+holding a page template is a route. `--db=sqlite` brings the database in from
+the start: `[middleware.rdb]` in `config.dev.toml`, a `migrations/` directory,
+a `queries/` directory, and the `generate.queries` entry that makes generation
+read it. SQLite is one file and needs no server running beside the
+application. `--tailwind` installs the CSS toolchain the later chapters style
+the pages with. `--no-redis` leaves out a cache server this tutorial never
+connects to.
 
-It then asks for an engine; choose **SQLite**, which is one file and no server
-to start beside the application. Accept the review screen and you get
-`[middleware.rdb]` in `config.dev.toml`, the `migrations/` directory, and
-`queries/` together with the `generate.queries` entry that makes anything read
-it.
+Delete `pages/greet/`, the example route the scaffold writes. Keep
+`pages/page.pw.html` and `pages/layout.pw.html`, because section 6 replaces the
+first and the second wraps every page.
 
-`migrations/00001_init.sql` is comments all the way down. Adding a database does
-not also add a table you did not ask for: the file carries the shape of a
-migration and the dialect of this project's engine, and your own version 1 goes
-under it.
+`migrations/00001_init.sql` is all comments. A database does not come with a
+table you did not ask for. The file shows the shape of a migration in this
+project's dialect, and your own schema goes in the next version.
 
 :::caution[Migrations are not for test data]
 A migration runs in every environment, production included, and an applied one
-cannot be edited — correcting a wrong row means a later version that deletes it.
-Development data belongs to [`pw seed`](/pw/database/seed/) and a dataset.
+cannot be edited. Correcting a wrong row means writing a later version that
+deletes it. Development data belongs to [`pw seed`](/pw/database/seed/) and a
+dataset.
 :::
 
-## 1. A migration for the table
+## 2. A migration for the table
 
 Migrations are plain SQL files in [goose](https://github.com/pressly/goose)
 format, numbered in the order they must be applied. Create
@@ -110,49 +114,50 @@ DROP TABLE memos;
 </TabItem>
 </Tabs>
 
-The two annotations divide the file: `Up` is what this version does, `Down` is
-what undoes it. Writing the `Down` half now is cheap; reconstructing it later,
+The two annotations divide the file. `Up` is what this version does, and `Down`
+is what undoes it. Writing the `Down` half now is cheap. Reconstructing it later,
 from a schema three versions further along, is not.
 
-`00001_init.sql` was already there, and it creates nothing: it is comments, so
-adding a database did not also add a table. Leave it where it is. It is applied,
-it costs nothing, and renumbering an applied migration is the one thing
-migrations must never do.
+The tabs are the same migration in each engine's dialect, and nothing
+translates between them. `pw init` wrote `00001_init.sql` in the dialect you
+chose with `--db`, and yours has to match it.
 
-The tabs above are the same migration in each engine's dialect. Nothing
-translates between them — `pw add database` wrote `00001_init.sql` in the
-dialect you chose, and yours has to match.
+Start the loop:
+
+```sh
+pw dev
+```
 
 `pw dev` applies pending migrations on startup and again whenever a file in the
-migration directory changes, so saving this file is enough:
+migration directory changes:
 
 ```
+up	1	00001_init.sql	1ms
 up	2	00002_create_memos.sql	1ms
-version 1 -> 2
+version 0 -> 2
 ```
 
 Outside the loop, `pw migrate up` does the same thing, and `pw migrate status`
-answers what has been applied. See
-[Migrations](/productivity/migrations/).
+tells you what has been applied. See [Migrations](/productivity/migrations/).
 
-That line says the file ran. What it produced is one pane away: open the console
-at [http://127.0.0.1:18081](http://127.0.0.1:18081) and take **data**. The
-header names the connection,
-the engine, and the schema version — 2, the number the loop just printed — and
-`memos` is in the table list, empty. Its **schema** tab is the one worth reading,
-because it shows the table as the database understands it rather than as your
-migration described it.
+That output says the files ran. To see what they produced, open the console at
+[http://127.0.0.1:18081](http://127.0.0.1:18081) and choose **data**. The header
+names the connection, the engine, and the schema version, which is 2, the
+number the loop just printed. `memos` is in the table list, empty. Its
+**schema** tab is worth reading, because it shows the table as the database
+understands it rather than as your migration described it.
 
-The tables the framework owns are listed too, marked as such. `goose_db_version`
-is where that version number came from, and it is why renumbering an applied
-migration costs an afternoon: the row in that table is the only record that the
-file already ran.
+The tables the framework owns are listed too, and marked as such.
+`goose_db_version` is where the version number came from. It is also why
+renumbering an applied migration costs an afternoon: the row in that table is
+the only record that the file already ran.
 
-## 2. SQL that compiles
+## 3. SQL that compiles
 
 Create `queries/memos.pw.sql`:
 
 ```sql
+// queries/memos.pw.sql
 package queries
 
 type Memo {
@@ -169,150 +174,260 @@ INSERT INTO memos (body) VALUES ({body})
 }
 ```
 
-The shape is the same one `.pw.html` uses: a package line, a declared result
-type, and exported declarations with typed parameters. `pw generate` turns each
+The shape is the one `.pw.html` uses: a package line, a declared result type,
+and exported declarations with typed parameters. `pw generate` turns each
 `export statement` into a Go function beside the source.
 
 The result kind decides the signature. `sql.many<Memo>` returns
-`iter.Seq2[Memo, error]` — rows are streamed rather than collected into a slice,
-which is what keeps a large table from becoming a large allocation. `sql.exec`
-returns a `sql.Result`, which is what an INSERT has to offer.
+`iter.Seq2[Memo, error]`. The rows are streamed rather than collected into a
+slice, so a large table does not become a large allocation. `sql.exec` returns
+a `sql.Result`, which is what an INSERT has to offer.
 
-`{body}` is a parameter, and it becomes a prepared-statement placeholder — `?`
+`{body}` is a parameter, and it becomes a prepared-statement placeholder: `?`
 here, `$1` on PostgreSQL, decided by `project.database` in `popcornweb.toml`.
-The generator will not concatenate a template expression into SQL text and
+The generator will not concatenate a template expression into SQL text, and it
 rejects a handwritten placeholder, so a statement written this way cannot become
-an injection. The boundary is exactly that: parameters bind **values**, never
-table names, column names, or sort directions.
+an injection. Parameters bind **values** only, never table names, column names,
+or sort directions.
 
-Two rules will stop generation later, and both are worth knowing before you meet
+Two rules will stop generation later, and it helps to know them before you meet
 them. An UPDATE or DELETE without a WHERE clause is rejected outright. And the
-SELECT columns must match the declared result type, in order and by name — which
+SELECT columns must match the declared result type, in order and by name, which
 is what makes `Memo` an accurate description of every row the statement can
 return. [Queries](/guides/storage/queries/) covers conditional SQL, slice
 expansion, and reusable predicates.
 
-## 3. Run them before anything calls them
+## 4. Run them before anything calls them
 
-Save the file and `pw dev` regenerates. There are two new Go functions in the
-project now and not one caller: nothing imports `queries` yet. Compiling them was
-worth something on its own — a typo in a column name is a build error rather than
-a request that fails in production — but a statement that compiles can still
-return the wrong rows, and that is not a question a compiler answers.
+Save the file and `pw dev` regenerates. The project now has two new Go functions
+and nothing that calls them. Compiling them already caught one kind of mistake:
+a typo in a column name is a build error, not a request that fails in
+production. A statement that compiles can still return the wrong rows, though,
+and a compiler cannot tell you that.
 
-Take the **data** pane again and follow **declared queries**. Both statements are
-listed with their parameters. Open `CreateMemo`, type `eggs` into `body`, and run
-it: one row affected, and above the result, the SQL that ran.
+Go to the **data** pane again and follow **declared queries**. Both statements
+are listed with their parameters. Open `CreateMemo`, type `eggs` into `body`, and
+run it. One row is affected, and the SQL that ran appears above the result:
 
 ```
 INSERT INTO memos (body) VALUES (?)
 ```
 
-That is not the pane echoing your source back. It called the same generated
-builder the application will call, so a statement whose SQL is assembled
-conditionally is assembled here exactly as it will be at request time. Run
-`ListMemos` — no parameters, so there is only the button — and the row comes
-back.
+The pane is not echoing your source back. It called the same generated builder
+the application will call, so a statement whose SQL is assembled conditionally
+is assembled here exactly as it will be at request time. Run `ListMemos`. It has
+no parameters, so there is only the button, and the row comes back.
 
-The link that makes this possible is one generated file. Package initialisation
-is what registers a statement with the pane, and initialisation only runs if
-something links the package; a statement written before its caller links from
-nowhere. So generation writes a file whose only job is to pull every `queries`
-package into the development binary. It carries the `pwdev` build tag, which is
-why `pw build` links none of it.
+One generated file makes this possible. Package initialisation registers a
+statement with the pane, and initialisation only runs if something links the
+package. A statement written before its caller is linked from nowhere. So
+generation writes a file whose only job is to pull every `queries` package into
+the development binary. It carries the `pwdev` build tag, so `pw build` links
+none of it.
 
-Insert a second memo if you like. They are real rows in the real table — the
-**data** pane shows them, and section 5 finds them there.
+## 5. A Resource and a Tool over the table
 
-## 4. The handler talks to the table
+A page in this project has no Go of its own, so it cannot call `queries`. What
+it shows comes from a **Resource**, a read in the `resources/` tree, and what it
+changes goes through a **Tool**, a change in the `tools/` tree. Each file in
+those trees exports exactly one function, named after the file, and the file's
+path is the operation's ID.
+
+Create the read:
 
 ```go
-// handlers/home_handler.go
-package handlers
+// resources/memos/list.go
+package memos
 
 import (
-	"net/http"
+	"context"
 
-	"memoapp/queries" // new
+	"memoapp/queries"
+)
+
+// ListInput takes nothing.
+type ListInput struct{}
+
+// MemoList is every memo, newest first.
+type MemoList struct {
+	Memos []Memo `json:"memos"`
+}
+
+// Memo is one memo.
+type Memo struct {
+	ID   int    `json:"id"`
+	Body string `json:"body"`
+}
+
+// ListURI is the resource's address. It is not a page URL.
+const ListURI = "memos"
+
+// List returns every memo, newest first.
+func List(ctx context.Context, in ListInput) (MemoList, error) {
+	list := MemoList{Memos: []Memo{}}
+	// The generated function streams rows, and reading one can fail.
+	for row, err := range queries.ListMemos(ctx) {
+		if err != nil {
+			return MemoList{}, err
+		}
+		list.Memos = append(list.Memos, Memo{ID: row.Id, Body: row.Body})
+	}
+	return list, nil
+}
+```
+
+And the change:
+
+```go
+// tools/memos/add.go
+package memos
+
+import (
+	"context"
+
+	"memoapp/queries"
 
 	"github.com/shibukawa/popcornweb/pw"
 )
 
-// init is unchanged from chapter 2; the routes stay as they were.
-func init() {
-	mux.HandleFunc("GET /{$}", home)
-	mux.HandleFunc("POST /memos", createMemo)
-}
-
-// home lists every memo that has been written.
-//
-// changed: memos.list() could not fail, and reading the table can.
-func home(w http.ResponseWriter, r *http.Request) {
-	// The generated function streams rows. The template wants a slice, so this
-	// is where they accumulate; the per-row err is the failure of reading that
-	// row.
-	var list []Memo
-	for row, err := range queries.ListMemos(r.Context()) {
-		if err != nil {
-			pw.WriteProblem(w, r, err)
-			return
-		}
-		list = append(list, Memo{Id: row.Id, Body: row.Body})
-	}
-	pw.WriteHTML(w, r, Home(HomeParams{Memos: list}))
-}
-
-// createMemoInput is the submitted form, unchanged from chapter 2.
-type createMemoInput struct {
+// AddInput is the memo to store.
+type AddInput struct {
 	// Body is the memo text. It is required and capped at 200 characters.
-	Body string `payload:"body" check:"required,maxlen=200"`
+	Body string `input:"body" check:"required,maxlen=200"`
 }
 
-// createMemo stores one memo and redirects back to the list.
-func createMemo(w http.ResponseWriter, r *http.Request) {
-	input, err := pw.Parse[createMemoInput](r)
-	if err != nil {
-		pw.WriteProblem(w, r, err)
-		return
+// Added is the memo that was stored.
+type Added struct {
+	Body string `json:"body"`
+}
+
+// AddOptions: adding a memo loses nothing and touches nothing outside the app.
+var AddOptions = pw.ToolOptions{Title: "Add a memo", Effect: pw.EffectAdditive, ClosedWorld: true}
+
+// Add stores one memo.
+func Add(ctx context.Context, in AddInput) (pw.ToolResult[Added], error) {
+	if _, err := queries.CreateMemo(ctx, in.Body); err != nil {
+		return pw.ToolResult[Added]{}, err
 	}
-	// changed: this replaces memos.add(input.Body).
-	if _, err := queries.CreateMemo(r.Context(), input.Body); err != nil {
-		pw.WriteProblem(w, r, err)
-		return
-	}
-	http.Redirect(w, r, "/", http.StatusSeeOther)
+	return pw.ToolResult[Added]{Structured: Added{Body: in.Body}, Text: "Added a memo."}, nil
 }
 ```
 
-Then delete `handlers/memos.go`. The slice is gone.
+The paths make the IDs: `resources/memos/list.go` is `memos.list`, and
+`tools/memos/add.go` is `memos.add`. The two `memos` packages are different
+packages that happen to share a name, and nothing imports both. The doc comments
+matter more than usual. A model connected over MCP reads a function's comment as
+the operation's description and a field's comment as its schema description, so
+they are written for that reader.
 
-Two details in that file are worth pausing on.
+`check:"required,maxlen=200"` is validation, compiled during generation. It
+runs before `Add` on every way in: a page's form, an MCP `tools/call`, and
+`POST /_tool/memos.add`. `Add` never sees an empty body.
+[Chapter 5](/tutorial/forms/) is about what a person sees when one is rejected.
+
+Generation does not read either tree until `popcornweb.toml` names it. In the
+`[generate]` section, the scaffold left both lists empty:
+
+```toml
+# popcornweb.toml, in [generate]
+resources = ["resources"]
+tools = ["tools"]
+```
+
+Three details in these files are worth a pause.
 
 **The context carries the connection.** No handle is passed to
-`queries.CreateMemo`; it takes a `context.Context` and finds the pool there. The
-same call inside `pw.Transaction` finds the active transaction instead, which is
-why one generated function works in both places without a variant that takes a
+`queries.CreateMemo`. It takes a `context.Context` and finds the pool there.
+The same call inside `pw.Transaction` finds the active transaction instead, so
+one generated function works in both places without a variant that takes a
 `*sql.Tx`.
 
-**There are now two `Memo` types**, and the loop inside `home` converts
-between them.
-`queries.Memo` describes a row; `handlers.Memo` describes what the page renders.
-Merging them would be less code today and a worse boundary tomorrow, because the
-first column a page stops showing — or the first field it needs that no column
-supplies — would have to be resolved in whichever type was carrying both jobs.
+**There are two `Memo` types**, and the loop in `List` converts between them.
+`queries.Memo` describes a row. `memos.Memo` is the shape published to pages and
+to MCP clients. Merging them would be less code today and a worse boundary
+later. The first column you do not want an agent to read, or the first field
+a client needs that no column supplies, would have to be handled in a type that
+does two jobs.
 
-## 5. Run it
+**`AddOptions` speaks to a host, not to Go.** `EffectAdditive` says the tool
+loses nothing, and `ClosedWorld` says it touches nothing outside this
+application. An MCP host reads both when it decides whether to ask a person
+before an agent calls the tool. A tool that declares nothing is treated as
+destructive. See [Tools](/guides/mcp/tools/#options).
 
-Save everything. `pw dev` regenerates `queries/memos_pw_gen.go`, rebuilds, and
-restarts. Reload the page: `eggs` is already there, because the row you inserted
-from the console in section 3 is the same row this handler reads. Nothing about
-that was a simulation.
+## 6. The page
+
+Replace `pages/page.pw.html`:
+
+```html
+// pages/page.pw.html
+package pages
+
+import "memoapp/resources/memos"
+
+load list = memos.List()
+
+export component Page(): html {
+  <h1 class="text-3xl font-bold">Memos</h1>
+  <form server-action="memos.add" class="mt-6 space-y-2">
+    <textarea name="body" rows="3" required maxlength="200"
+      class="w-full rounded-lg border border-slate-300 p-3"></textarea>
+    <button type="submit"
+      class="rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white">Add</button>
+  </form>
+  <ul class="mt-8 space-y-2">
+  {for memo in list.Memos}
+    <li class="rounded-lg border border-slate-200 p-3">{memo.Body}</li>
+  {/for}
+  </ul>
+}
+```
+
+`load list = memos.List()` calls the Resource before the page writes a byte, and
+`list` is then a `MemoList`. Its fields are read with their Go names,
+`memo.Body`, because the type is the Resource's own Go struct.
+
+`server-action="memos.add"` names the Tool by its ID. Generation checks the
+form against `AddInput`: a field the tool does not take, or a missing `body`,
+fails `pw generate` at the form rather than at the first submit. The form posts
+to `/` itself, the route runs `Add` through the same binder MCP uses, and it
+answers `303` back to `/`. The browser then loads the list again, and a reload
+does not resubmit.
+
+## 7. Run it, from both sides
+
+Save everything. `pw dev` regenerates, rebuilds, and restarts. Open
+[http://localhost:8080/](http://localhost:8080/). `eggs` is already there, because the row you inserted
+from the console in section 4 is the row `memos.list` reads.
 
 Add a memo through the form. Then stop `pw dev` with `Ctrl-C` and start it
-again — the list is intact, which is the sentence chapter 2 could not write.
+again. The list is intact, which is what chapter 1 could not offer.
 
-Open the **data** pane and select `memos` to see the same rows from the other
-side:
+Now let an agent at it. Add the endpoint to the `[server]` section of
+`config.dev.toml`:
+
+```toml
+# config.dev.toml, in [server]
+mcp = "/mcp"
+mcp_origin = "http://localhost:8080"
+```
+
+`mcp_origin` must be the address you open in the browser. The endpoint refuses a
+browser `Origin` other than this one, and the next chapter's login depends on
+the two agreeing. The startup report now ends with a line to copy:
+
+```
+MCP endpoint http://localhost:8080/mcp
+  connect: claude mcp add --transport http memoapp http://localhost:8080/mcp
+```
+
+Run that command, start `claude`, and ask it to *add "buy milk" to my memos*.
+It calls `memos.add`. Reload the browser and the memo is at the top of the
+list. The agent reached the table through the same function your form does,
+with the same `check` rule in front of it.
+
+Open the **data** pane and select `memos` to see the same rows from the
+database's side:
 
 ![the pw dev data pane showing the memos table with its id and body columns and two persisted rows](../../../assets/screenshots/tutorial-database.png)
 
@@ -328,24 +443,24 @@ In `dev`, every generated statement is logged as it runs:
 ```
 
 A statement slower than the configured threshold brings its query plan and a
-paste-able rerun snippet with it, without a line of change in your code — see
+rerun snippet you can paste, with no change to your code. See
 [Slow Query Diagnostics](/productivity/query-diagnostics/).
 
 The database itself is the file `memoapp.db`, named by the DSN in
-`config.dev.toml`. Deleting it and letting `pw dev` re-apply the migrations is a
-perfectly good reset while the schema is still moving.
+`config.dev.toml`. Deleting it and letting `pw dev` apply the migrations again
+is a good reset while the schema is still changing.
 
 ## What you have now
 
 - A schema under version control, applied by the same loop that builds the code.
-- SQL that stays SQL, compiled into functions whose parameters and rows are
-  typed.
-- A page whose contents survive a restart.
+- SQL that stays SQL, compiled into functions with typed parameters and rows.
+- One Resource and one Tool over the table, which a page and an agent use alike.
 
-Every visitor still sees every memo. Chapter 4 gives the application a notion of
-who is asking.
+Anyone who opens the page, and any agent that connects, sees every memo.
+Chapter 3 gives the application a notion of who is asking, for the browser and
+for the agent.
 
-- [4. Signing in](/tutorial/login/) — the next chapter.
-- [Queries](/guides/storage/queries/) — conditional SQL, predicates, transactions.
-- [Relational databases](/guides/storage/rdb/) — engines, pool bounds, read replicas.
-- [Migrations](/productivity/migrations/) and [Seed data](/productivity/seed-data/) — the rest of the schema workflow.
+- [3. Signing in](/tutorial/login/), the next chapter.
+- [Resources](/guides/mcp/resources/) and [Tools](/guides/mcp/tools/), the rules of each tree.
+- [Queries](/guides/storage/queries/), for conditional SQL, predicates, and transactions.
+- [Migrations](/productivity/migrations/) and [Seed data](/productivity/seed-data/), the rest of the schema workflow.

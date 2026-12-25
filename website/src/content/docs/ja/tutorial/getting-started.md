@@ -1,387 +1,456 @@
 ---
 title: 1. はじめる
-description: プロジェクトを作成してページを書き換え、テンプレートの不整合をコンパイラで検出するまでを試します。
+description: 人はブラウザから、Claude Code は MCP から使う ToDo リストを、1 つの Resource と 2 つの Tool と 1 枚のページで作ります。
 sidebar:
   order: 1
 ---
 
-このチュートリアルは全5章で、`memoapp` というメモアプリケーションを育てていきます。
-最後にはフォームとテーブルがあり、ログインした人ごとにメモが分かれます。
-出発点は、挨拶を1行返すだけのページです。
+この章では `todoapp` という ToDo リストを作ります。使い手は 2 種類です。人は
+ブラウザで開き、項目を足して、済んだものに印を付けます。エージェント、ここでは
+Claude Code は、同じプロセスに MCP でつなぎ、同じことをします。どちらにも別の実装は
+ありません。両方が同じ 3 つの Go 関数を呼ぶので、エージェントが足した項目は、
+次にページを描画したときにそこに並んでいます。
 
-この章では、そのページを作り、動かし、書き換えます。所要時間はおよそ15分。
-その大半は最初のビルドを待つ時間です。
+所要時間はおよそ 20 分。大半は 5 つの短いファイルを書く時間です。
 
-:::note[はじめる前に]
-必要なのは Go 1.27 以降と `pw` コマンドだけです（[インストール](/ja/start/installation/)）。
-Devbox は任意で、どちらでも進められます。違いが出るところはその都度書きます。
-残りは `pw init` が用意します。
+:::note[始める前に]
+Go 1.27 以降と `pw` コマンドが必要です（[インストール](/ja/start/installation/)を参照）。
+7 節では [Claude Code](https://docs.anthropic.com/en/docs/claude-code) を使います。
+使っていなければ、同じ呼び出しを `curl` で試す方法も 7 節にあります。Devbox は任意で、
+以下はすべて `PATH` に Go があれば動きます。
 :::
 
 ## 1. プロジェクトを作る
 
 ```sh
-pw init memoapp
+pw init todoapp --yes --router=discovered --no-database --no-redis
+cd todoapp
 ```
 
-普段プロジェクトを置いているディレクトリで実行してください。`memoapp/` が作られます。
-すでにファイルがあるディレクトリへの書き込みは拒否されるので、既存の作業の上に
-雛形をばらまいてしまう事故は起きません。
+`--yes` を付けると、フラグで答えなかった質問はすべて既定値になり、ウィザードは
+開きません。外せば同じ質問が 1 画面ずつ出て、最後に全回答の確認画面を見てから
+書き込みます。
 
-名前を書いてもウィザードは出ます。名前は10個ある質問のうちの1つでしかなく、
-それを知っているからといって残りに答えたことにはならないからです。矢印か `jk` で移動、
-数字で直接ジャンプ、`Enter` で確定、`Esc` で1つ戻る、`Ctrl-C` で中止。最後に全部の回答が
-並ぶので、書き込みが始まる前に見直せます。
+フラグは、この章に必要なものだけを選んでいます。`--router=discovered` で `pages/` に
+ページツリーができ、`page.pw.html` を持つディレクトリがそのままルートになります。
+ToDo リストはメモリに置くので、`--no-database` と `--no-redis` で SQL エンジンと
+Valkey を外します。Tailwind とログインは既定で入りません。どれも後から
+[`pw add`](/ja/pw/project/add/) で足せます。
 
-このチュートリアルでは次のように答えてください。
+`pw init` はそのあと `go mod tidy` と `pw generate` まで実行するので、この時点で
+もうコンパイルが通ります。この章で関わるのは 3 つです。`pages/page.pw.html` は
+`/` のページ。`popcornweb.toml` は、生成の各段階がどのディレクトリを読むかを決めます。
+`config.dev.toml` は `APP_ENV=dev` の実行時設定です。
 
-| 質問 | 回答 | 理由 |
-|---|---|---|
-| Project name | `memoapp` | |
-| TinyGo support | No | 既定のまま。このチュートリアルでは使いません |
-| Router | Registered | 既定のまま |
-| Tailwind CSS | **No** | 2章で `pw add` で入れます |
-| Authentication | None | 4章で `pw add` で入れます |
-| Database | **No** | 3章で `pw add` で入れます |
-| DynamoDB | No | このチュートリアルでは使いません |
-| Devbox environment | Yes | 既定のまま |
-| Redis or Valkey | Yes | 既定のまま |
+`.claude/skills/popcornweb/` も書かれています。これはコーディングエージェントに
+このフレームワークの規則を教えるスキルです。Claude Code はこのディレクトリで作業する
+ときにこれを読むので、プロジェクトの編集を手伝うエージェントは、`pw generate` が
+何を拒むかを最初から知っています。
 
-Tailwind とデータベースを断るのは、後の章で足すためです。初期化で断った機能が
-[`pw add`](/ja/pw/project/add/) でそのまま入ることを、説明で読むのではなく手元の
-プロジェクトで一度やってみます。
+## 2. 2 つのツリーを登録する
 
-認証は先に聞かれます。ログインを入れるかどうかが、ストアが任意かどうかを決めるからです。
-ここで None を選ぶと、そのあとは「データベースを入れますか」という形で聞かれます。
-ログインを選んだ場合は「どのストアに置きますか」に変わり、断る選択肢はありません。
-セッションはどこかに置くしかないからです。
+読み取りは **Resource**、変更は **Tool** です。どちらも 1 ファイルに 1 つの Go 関数で、
+`resources/` か `tools/` のツリーに置きます。`pw generate` がツリーを読むのは、
+`popcornweb.toml` に書かれているときだけです。`[generate]` の空のエントリを 2 つ
+埋めてください。
 
-スクリプトから非対話で実行したいときは `--yes` を付けます。フラグと既定値だけで
-最後まで進みます。端末が無い環境（CI など）では最初からウィザードは出ません。
-
-ファイルを書いて終わりではありません。`pw init` は続けて `go mod tidy` と `pw generate` を
-実行します。成功を報告する時点で、生成されたプロジェクトはコンパイルできる状態です。
-
-```
-Created memoapp
-
-  .              .editorconfig  .gitignore  config.dev.toml  devbox.json  go.mod  popcornweb.toml  public.go
-  .vscode/       extensions.json  settings.json
-  cmd/memoapp/   main.go
-  handlers/      home.pw.html  home_handler.go  index.go
-  public/        .keep  app.css
-  templates/     400.pw.html  401.pw.html  ... document.pw.html  templates.go
-
-12 generated files, rebuilt any time by pw generate
-
-Not included: database, dynamo, auth, tailwind
-  pw add <capability> enables one later
-
-  cd memoapp
-  devbox shell
-  pw dev
+```toml
+# popcornweb.toml
+[generate]
+pages = ["pages"]
+resources = ["resources"]
+tools = ["tools"]
 ```
 
-名前が出ているのは手で書くファイルだけです。生成されるファイルは件数だけ。
-`*_pw_gen.go` はビルド入力で、同じ `pw init` が書いた `.gitignore` が除外していますし、
-消えても `pw generate` が作り直します。開いて編集するものではありません。
+同じセクションの他のキーは、`pw init` が書いたままにします。
 
-## 2. 動かす
+## 3. リストの置き場所
 
-```sh
-cd memoapp
-devbox shell
-pw dev
-```
+Resource と Tool は同じリストを使うので、リストは独立した普通のパッケージに置きます。
+`store/` にあるものは誰にも公開されません。Resource と Tool から呼ばれるだけの、
+ただの Go です。
 
-Devbox を使わない場合は `devbox shell` を飛ばして `pw dev` を直接実行します。
-必要なのは `PATH` の通った Go だけです。
+```go
+// store/todos.go
+package store
 
-開発ループはこの1コマンドに収まっています。[`pw dev`](/ja/pw/project/dev/) は
-`devbox.json` のサービスを起動し、コードを生成し、未適用のマイグレーションを適用し、
-そのうえでアプリケーションをビルドして実行します。監視対象のファイルが変わるたびに
-再起動し、`Ctrl-C` で全部まとめて止まります。
+import "sync"
 
-そのサービスの1つが Valkey です。このチュートリアルでは一度も接続しません。
-あとからキャッシュやレート制限が必要になったときにサーバーがすでに動いているように、
-`devbox.json` にピン留めされているだけです。使う予定がなければパッケージごと外せます。
+// Todo is one item of the list.
+type Todo struct {
+	ID    int
+	Title string
+	Done  bool
+}
 
-アプリケーションは起動内容を1回だけ報告し、最後に受け付けたアドレスを出します。
+var (
+	mu     sync.Mutex
+	todos  []Todo
+	nextID = 1
+)
 
-```
-   .-.   .-.
- .(   ) (   ).    Popcorn Web v0.1.0
-(   o     o   )   started at 2026-07-28 09:12:31 JST
-(    \___/    )   env dev · config.dev.toml
- '-.__.___.__-'
+// All returns a copy of every item, oldest first.
+func All() []Todo {
+	mu.Lock()
+	defer mu.Unlock()
+	return append([]Todo(nil), todos...)
+}
 
-configuration
-├─ observability
-│  ├─ minimum_level  debug       ← file
-│  └─ stdout_format  plaintext   ← file
-└─ server
-   └─ port  8080  ← file
+// Add appends an open item and returns it.
+func Add(title string) Todo {
+	mu.Lock()
+	defer mu.Unlock()
+	todo := Todo{ID: nextID, Title: title}
+	nextID++
+	todos = append(todos, todo)
+	return todo
+}
 
-listening on http://localhost:8080
-```
-
-実際の木はもっと長く、フレームワークとアプリケーション双方の解決済みキーがすべて並びます。
-既定値以外から来た値には印が付き、接続の DSN のような秘密は伏せられます（3章で
-データベースを足すと、その `rdb` の枝もここに出てきます）。この出力が
-何のためにあり、端末につながっていないときに何になるかは
-[何が効いたのかを見る](/ja/guides/architecture/configuration/#何が効いたのかを見る)にあります。
-
-<http://localhost:8080/> を開いてください。**Hello, World** と表示されます。
-雛形のハンドラはクエリパラメータも読むので、<http://localhost:8080/?name=Popcorn> なら
-名前入りの挨拶になります。
-
-![Popcorn への挨拶、導入済みの機能、次に行うことが表示された、生成直後の memoapp ランディングページ](../../../../assets/screenshots/tutorial-getting-started.png)
-
-### もう1つのアドレス
-
-アプリケーションが何か言うより前に、ループはもう1行出していました。
-
-```
-pw dev: console http://127.0.0.1:18081
-```
-
-[開発コンソール](/ja/productivity/dev-console/)です。このチュートリアルの残りは、
-書いたものをここで確かめながら進みます。各章で書くのはテンプレート、マイグレーション、
-SQL 文といったもので、そのそれぞれに、他のコードが揃う前に単体で動かせるペインが
-あります。ストーリーブックはテンプレート1つを、その型から作った引数で描画します。
-data ペインはアプリケーションが開いたテーブルをそのまま見せます。queries ペインは
-宣言した文を実行して、返ってきた行を出します。
-
-いま開いておく価値はあります。概要にはループが今どの段階にいるかが出ていて、
-ビルドが失敗したことも、すでにスクロールして消えた端末ではなくここでわかります。
-アプリケーションが返すどのページにも隅に小さなボタンがあり、同じコンソールを開くので、
-上のアドレスを覚えておく必要はありません。
-
-![プロジェクト名、環境、開発ループの現在の段階、reseed ボタン、ペイン一覧が並ぶコンソールの概要画面](../../../../assets/screenshots/dev-console-overview.png)
-
-コンソールはアプリケーションの一部ではありません。どのペインも `pwdev` ビルドタグの
-下でコンパイルされ、[`pw build`](/ja/pw/project/build/) はそのタグを立てません。
-リリースバイナリには、有効にできるものが最初から入っていません。
-
-## 実際に編集するファイル
-
-`pw init` は20数個のファイルを書きました。今日触るのは3つです。
-
-| ファイル | 中身 |
-| --- | --- |
-| `handlers/home.pw.html` | ページテンプレート。ブラウザに出るもの |
-| `handlers/home_handler.go` | ルートと、リクエストから読む入力 |
-| `templates/document.pw.html` | すべてのページが描画される外枠 |
-
-`popcornweb.toml` は名前だけ覚えておいてください。ツールチェイン、データベースエンジン、
-生成の各目的がどのディレクトリを読むかを記録しています。`config.dev.toml` は
-`APP_ENV=dev` のランタイム設定で、さきほどのポートとログ形式はここから来ています。
-
-データベースを断ったので、`queries/` も `migrations/` もまだありません。3章で
-`pw add database` が両方を持ってきます。ツリー全体は
-[`pw init`](/ja/pw/project/init/#書き出されるもの) にあります。
-
-全体に効くルールが1つあります。すべての `.pw.html` と `.pw.sql` は、**ソースの隣**の
-`_pw_gen.go` にコンパイルされます。これらはビルド生成物です。Git は無視し、
-VS Code は隠し、`pw generate` が作り直します。編集するのはソースであって、
-生成された Go ではありません。
-
-### ページ
-
-`pw init` が書いたのは挨拶1行ではなく、このプロジェクトに何が入っていて次に何が
-できるかを並べたトップページです。全文は手元のファイルで見てください。ここで見るのは
-先頭の2行です。
-
-```html
-// handlers/home.pw.html
-package handlers
-
-export component Home(name: string, project: string): html {
-  <div class="page">
-    <header>
-      <p class="eyebrow">Popcorn Web</p>
-      <h1 class="title">{project}</h1>
-      <p class="lead">Hello, {name}. This page is yours to delete; nothing in the framework reads it.</p>
-    </header>
-    <!-- 入っている機能、次にやること、ドキュメントへのリンクが続きます -->
-  </div>
+// Toggle flips one item and returns it, or reports false when there is none.
+func Toggle(id int) (Todo, bool) {
+	mu.Lock()
+	defer mu.Unlock()
+	for i := range todos {
+		if todos[i].ID == id {
+			todos[i].Done = !todos[i].Done
+			return todos[i], true
+		}
+	}
+	return Todo{}, false
 }
 ```
 
-消して構いません。フレームワークはこのページを読んでいません。3章で丸ごと
-書き換えます。
+プロセスを再起動するとリストは消えます。実際のアプリケーションならデータベースに
+置くところで、その方法は [2 章](/ja/tutorial/database/)で扱います。それでも
+以下の Resource と Tool は変わりません。呼んでいるのはこのパッケージだけだからです。
 
-これは Go ではありませんし、実行時テンプレートでもありません。`.pw.html` は小さな
-型付き言語で、`pw generate` がこのファイルから Go の関数 `Home` とパラメータ構造体
-`HomeParams` を生成します。型の誤りや危険な HTML の埋め込みは、リクエストが来たときではなく
-コンパイル時に落ちます。言語そのものは[テンプレート](/ja/guides/frontend/templates/)にあります。
-ここで効いてくるのはパラメータの並びです。
-
-Tailwind を断ったので、`class` の中身は `pw init` が書いた `public/app.css` が
-定義しているクラス名です。断って困るのはユーティリティが使えないことであって、
-ページが素っ気なくなることではありません。2章で `pw add tailwind` を入れると、
-同じ構造が Tailwind のユーティリティで書かれます（[スタイリング](/ja/guides/frontend/styling/)）。
-
-### ハンドラ
+## 4. Resource
 
 ```go
-// handlers/home_handler.go
-package handlers
+// resources/todos/list.go
+package todos
 
 import (
-	"net/http"
+	"context"
+
+	"todoapp/store"
 
 	"github.com/shibukawa/popcornweb/pw"
 )
 
-// homeInput is what this route reads from the request.
-type homeInput struct {
-	// Name is who the page greets. Anything the request does not carry falls
-	// back to the declared default.
-	Name string `query:"name" default:"World"`
+// ListInput takes nothing: List always returns the whole list.
+type ListInput struct{}
+
+// TodoList is every item, and how many are still open.
+type TodoList struct {
+	// Todos is every item, oldest first.
+	Todos []Todo `json:"todos"`
+	// Open is the number of items not yet done.
+	Open int `json:"open"`
 }
 
-func init() { mux.HandleFunc("GET /{$}", home) }
+// Todo is one item of the list.
+type Todo struct {
+	// ID identifies the item to todos.toggle.
+	ID int `json:"id"`
+	// Title is the text of the item.
+	Title string `json:"title"`
+	// Done is true once the item is completed.
+	Done bool `json:"done"`
+}
 
-// home renders the starter landing page.
-//
-// The greeting is whoever the request names, and the project the page was
-// scaffolded for otherwise.
-func home(w http.ResponseWriter, r *http.Request) {
-	input, err := pw.Parse[homeInput](r)
-	if err != nil {
-		pw.WriteProblem(w, r, pw.BadRequest(err))
-		return
+// ListURI is the Resource's address, which an MCP client reads as todos.
+const ListURI = "todos"
+
+// ListOptions names the Resource for a client's picker.
+var ListOptions = pw.ResourceOptions{Title: "Todo list"}
+
+// List returns every todo item, oldest first, with whether each is done.
+func List(ctx context.Context, in ListInput) (TodoList, error) {
+	list := TodoList{Todos: []Todo{}}
+	for _, t := range store.All() {
+		list.Todos = append(list.Todos, Todo{ID: t.ID, Title: t.Title, Done: t.Done})
+		if !t.Done {
+			list.Open++
+		}
 	}
-	pw.WriteHTML(w, r, Home(HomeParams{Name: input.Name, Project: "memoapp"}))
+	return list, nil
 }
 ```
 
-ふつうの `net/http` ハンドラに、フレームワークの呼び出しが2つ入っています。
-`pw.Parse` はリクエストから `homeInput` を埋めます。ここでは `?name=` から、
-無ければ宣言された既定値から。`pw.WriteHTML` は `Home` が返したフラグメントを描画します。
+ファイルが `resources/todos/list.go` で関数が `List` なので、操作の名前は
+`todos.list` です。名前を決めるのはパスです。だからこのツリーのファイルは、
+ファイル名どおりの関数をちょうど 1 つだけエクスポートします。2 つ目をエクスポート
+すると名前の無い操作がもう 1 つ増えることになり、`pw generate` はそれを拒みます。
 
-godoc は飾りではありません。`pw generate` はハンドラのコメントを OpenAPI 文書に
-書き写します。最初の1文が操作の要約、残りが説明になり、`homeInput` の型と
-フィールドのコメントはスキーマとパラメータの説明になります。2章の最後で、
-それがどこに出るかを見ます。
+ドキュメントコメントは飾りではありません。モデルが読むのはこれです。`List` の
+コメントは Resource の説明になり、型とフィールドのコメントは JSON Schema の説明に
+なります。`ListURI` と `ListOptions` は任意の付属物で、名前で見つけられます。
+それぞれ Resource のアドレスと、クライアントに表示されるタイトルを決めます。
 
-`mux` は `handlers/index.go` にあり、3行です。
+## 5. 2 つの Tool
+
+tools パッケージには、まず 2 つの Tool が共有するものを置く、何も公開しない
+ファイルを 1 つ作ります。
 
 ```go
-// handlers/index.go
-package handlers
+// tools/todos/todo.go
+package todos
 
-import "net/http"
+import "todoapp/store"
 
-var mux = http.NewServeMux()
+// Todo is one item as a tool reports it after the change.
+type Todo struct {
+	// ID identifies the item.
+	ID int `json:"id"`
+	// Title is the text of the item.
+	Title string `json:"title"`
+	// Done is true once the item is completed.
+	Done bool `json:"done"`
+}
 
-func Handlers() *http.ServeMux { return mux }
-```
-
-各ハンドラファイルが `init` で自分のルートを登録します。ルートを増やすことは
-ファイルを増やすことであって、機能を足すたびに全員が触る表を編集することではありません。
-
-標準ライブラリのルーターそのもので、このファイルにフレームワークの型は1つも
-出てきません。`pw init` で TinyGo を選んだプロジェクトはここが `pw.ServeMux` に
-なります。ホストの Go ではそれもこの `net/http.ServeMux` の型エイリアスで、
-包んでいるのではなくそのものです。TinyGo でビルドしたときだけ、同じパターン構文を
-実装した互換実装に入れ替わります。`import` を1つ書き換えずに両方のターゲットへ
-出せることがこの型の役目で、ホストだけを狙うプロジェクトが払う理由はありません。
-
-登録するパターンは Go 1.22 のもの、つまり `"GET /users/{id}"` のままで、
-`r.PathValue` も標準どおりに動きます。持っているのはルートとメソッドのマッチと
-パスパラメータだけです。ミドルウェアもルートのメタデータもここにはありません。
-
-ハンドラが言及して*いない*ものにも注意してください。`doctype`、`html`、`head`、`body` は
-`templates/document.pw.html` にあり、`pw.WriteHTML` がページのフラグメントをその外枠の中に
-描画します。ページテンプレートが持つのは葉の部分だけです。
-
-## 3. ページを書き換える
-
-`pw dev` は動かしたままにしてください。`handlers/home.pw.html` を編集します。
-
-```html
-// handlers/home.pw.html
-package handlers
-
-export component Home(name: string, project: string): html {
-  <h1 class="title">Hello, {name}</h1>
-  <p>Served by Popcorn Web.</p>
+func fromStore(t store.Todo) Todo {
+	return Todo{ID: t.ID, Title: t.Title, Done: t.Done}
 }
 ```
 
-保存すると、`pw dev` が `home_pw_gen.go` を再生成し、ビルドし直し、アプリケーションを
-再起動します。ブラウザをリロードすれば段落が増えています。
-
-## 4. わざと壊す
-
-マークアップを足すぶんには壊れようがありません。壊れうるのはコンポーネントの
-*インターフェース*を変えたときで、生成された境界が仕事をするのもそこです。
-やってみましょう。パラメータ名を変えます。
-
-```html
-// handlers/home.pw.html
-package handlers
-
-export component Home(visitor: string, project: string): html {
-  <h1 class="title">Hello, {visitor}</h1>
-}
-```
-
-`pw dev` は再生成し、ビルドしようとして、止まります。
-
-```
-handlers/home_pw_gen.go
-# memoapp/handlers
-handlers/home_handler.go:21:37: unknown field Name in struct literal of type HomeParams
-```
-
-パラメータ名を変えたことで `HomeParams` のフィールド名も変わり、ハンドラはまだ `Name` を
-埋めようとしています。テンプレートと呼び出し側が名前について食い違い、その食い違いが、
-直すべき行を名指ししたコンパイルエラーになりました。しばらく経ってからページの一部が
-空白になる、という形ではなく。（`pw dev` はこの下にもう1つエラーを出します。ビルドできなかった
-バイナリから設定を読もうとして失敗した、というものです。原因は1つ、メッセージは2つ。）
-
-開いたままのブラウザのタブを、何もせずに見てください。同じ失敗がページの上に
-かぶさっています。アプリケーションが返すページには小さなスクリプトが入っていて、
-コンソール側のループ状態を見ているからです。壊れたビルドは、後ろに隠れた端末ではなく、
-すでに見ている場所に出ます。
-
-ただしリロードはしないでください。`pw dev` はリビルドの前に動いていたアプリケーションを
-止めるので、ビルドが通るまで応答するものは何もありません。リロード無しで出てこなければ
-ならなかった理由がそれです。ビルドを直せば、ページは自分で戻ってきます。
-
-ハンドラを直します。
+型はエクスポートしていますが関数はエクスポートしていないので、これは操作には
+なりません。続いて、変更ごとに 1 ファイルです。
 
 ```go
-	pw.WriteHTML(w, r, Home(HomeParams{Visitor: input.Name}))
+// tools/todos/add.go
+package todos
+
+import (
+	"context"
+	"strconv"
+
+	"todoapp/store"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// AddInput is the item to add.
+type AddInput struct {
+	// The text of the new item.
+	Title string `input:"title" check:"required,maxlen=200"`
+}
+
+// AddOptions: adding loses nothing and touches nothing outside the app.
+var AddOptions = pw.ToolOptions{Title: "Add a todo", Effect: pw.EffectAdditive, ClosedWorld: true}
+
+// Add appends a new, open item to the todo list and returns it.
+func Add(ctx context.Context, in AddInput) (pw.ToolResult[Todo], error) {
+	todo := store.Add(in.Title)
+	return pw.ToolResult[Todo]{Structured: fromStore(todo), Text: "Added todo " + strconv.Itoa(todo.ID) + "."}, nil
+}
 ```
 
-保存すればビルドが通り、アプリケーションが再起動し、ページが戻ります。
+```go
+// tools/todos/toggle.go
+package todos
 
-そのうえで、両方の編集を元に戻してください。パラメータ名を `name` に戻し、
-`HomeParams{Name: input.Name}` に戻します。次の章は雛形のハンドラから始まります。
+import (
+	"context"
+	"strconv"
+
+	"todoapp/store"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// ToggleInput names the item to flip.
+type ToggleInput struct {
+	// The item's id, as todos.list reports it.
+	ID int `input:"id" check:"required,min=1"`
+}
+
+// ToggleOptions: a second toggle undoes the first, so nothing is destroyed.
+var ToggleOptions = pw.ToolOptions{Title: "Toggle a todo", Effect: pw.EffectAdditive, ClosedWorld: true}
+
+// Toggle flips one todo item between open and done, and returns it.
+func Toggle(ctx context.Context, in ToggleInput) (pw.ToolResult[Todo], error) {
+	todo, ok := store.Toggle(in.ID)
+	if !ok {
+		return pw.ToolResult[Todo]{}, pw.ToolFailure("there is no todo item " + strconv.Itoa(in.ID))
+	}
+	return pw.ToolResult[Todo]{Structured: fromStore(todo), Text: "Todo " + strconv.Itoa(todo.ID) + " toggled."}, nil
+}
+```
+
+これが `todos.add` と `todos.toggle` です。`input` タグは、フォームが送るフィールド名で
+あり、エージェントが渡す引数名でもあります。1 つの名前で両方に通じます。`check` タグは、
+関数が動く前に生成コードがどの入口でも検査します。だから `Add` は、どちらの側からも
+空のタイトルを受け取りません。
+
+Tool は 2 つのものを返します。`Structured` は変更後の項目で、プログラムが読みます。
+`Text` はモデル向けの 1 文です。`pw.ToolFailure` は、存在しない id のように呼び出し側が
+直せる間違いを伝えます。エージェントには通常のツールエラーとして届き、人にはページ上に
+表示されます。
+
+`Effect: pw.EffectAdditive` は、どちらの Tool も何も壊さないという宣言です。`Effect` を
+書かなければ、その Tool は破壊的なものとして扱われ、MCP のホストはエージェントに
+実行させる前に人へ確認を取ります。安全なのはその既定値のほうなので、効果を書くのは
+それが本当のときだけにします。
+
+## 6. ページ
+
+雛形の `pages/page.pw.html` を次の内容に置き換えます。
+
+```html
+// pages/page.pw.html
+package pages
+
+import "todoapp/resources/todos"
+
+load list = todos.List()
+
+export component Page(): html {
+  <h1>Todo</h1>
+  <form server-action="todos.add">
+    <input name="title" autocomplete="off" required>
+    <button type="submit">Add</button>
+  </form>
+  <ul>
+    {for todo in list.Todos}
+    <li class="{todo.Done ? 'done' : 'open'}">
+      {todo.Title}
+      <form server-action="todos.toggle">
+        <input type="hidden" name="id" value={todo.ID}>
+        <button type="submit">{todo.Done ? 'reopen' : 'done'}</button>
+      </form>
+    </li>
+    {/for}
+  </ul>
+  <p>{list.Open} open</p>
+}
+```
+
+`.pw.html` は型付きのテンプレート言語です。`pw generate` がこのファイルを Go に
+コンパイルするので、`list.Todos` や `todo.Done` は、何かが動く前に Resource の型と
+突き合わされます。言語そのものは[テンプレート](/ja/guides/frontend/templates/)で
+扱います。
+
+ページと操作をつないでいるのは 2 行です。`load list = todos.List()` は、ページの描画時に
+Resource をプロセス内で呼びます。ページがデータを得る方法はこれしかありません。
+ページは自前のハンドラもローダーも持たないのです。`server-action="todos.add"` は、
+Tool の名前を隠しフィールドに入れて、このページ自身の URL へフォームを送らせます。
+ページは Tool を実行して `/` へ `303` を返すので、次の描画でリストが読み直されます。
+JavaScript は関わらず、スクリプトを切ってもフォームは動きます。
+
+## 7. 動かして、エージェントをつなぐ
+
+MCP エンドポイントは、設定で名前を付けるまで閉じています。`config.dev.toml` の
+`[server]` にキーを 2 つ足します。
+
+```toml
+# config.dev.toml
+[server]
+port = 8080
+mcp = "/mcp"
+mcp_origin = "http://127.0.0.1:8080"
+```
+
+`[server]` の他のキーはそのままです。`mcp` はパスです。`mcp_origin` は、クライアントが
+このデプロイに到達するアドレスです。Resource の URI はここから組み立てられ、
+エンドポイントが受け入れるブラウザのオリジンもこれだけです。DNS リバインディングへの
+防御がこれです。素の `http` が許されるのは、この例のようなループバックアドレスだけです。
+
+ループを起動します。
+
+```sh
+pw dev
+```
+
+[`pw dev`](/ja/pw/project/dev/) はコードを生成し、ビルドしてアプリケーションを動かし、
+監視しているファイルが変わるたびに再起動します。起動時の報告は、必要な 2 つの
+アドレスで終わります。
+
+```
+listening on http://localhost:8080
+MCP endpoint http://127.0.0.1:8080/mcp
+  connect: claude mcp add --transport http todoapp http://127.0.0.1:8080/mcp
+```
+
+<http://localhost:8080/> を開き、項目を 2 つ足して、1 つに印を付けてください。それから
+`todoapp` ディレクトリで別のターミナルを開き、報告に出たコマンドを実行します。
+Claude Code はサーバーをそのディレクトリ用に記録します。
+
+```sh
+claude mcp add --transport http todoapp http://127.0.0.1:8080/mcp
+```
+
+同じディレクトリで `claude` を起動して、*ToDo リストに「リリースノートを書く」を足して*と頼みます。
+Claude Code は `todoapp` の Tool を呼び、`Add` が返した 1 文で答えます。ブラウザの
+タブを再読み込みすれば、その項目がリストにあります。
+
+エージェントに見えた Tool は 3 つではなく 2 つです。`todos.list` は Resource で、
+Resource を読まないクライアントのために読み取り専用の Tool としても提供されます。
+`todos.write` は、どちらも追加的な `add` と `toggle` を束ねたもので、`action` 引数で
+どちらかを選びます。束ねるのはツールの一覧を短く保つためです。クライアントは、
+つないだサーバー全体で 1 つのツール枠を分け合います。破壊的な Tool が安全なものと
+束ねられることはないので、ホストは実行前に人へ確認を取れます。この挙動を決める設定は
+[MCP エンドポイント](/ja/guides/mcp/endpoint/)で扱います。
+
+Claude Code が無くても、同じ入口が素の HTTP に答えます。Resource は、`/_r/` の後ろに
+その URI を付けたところにある JSON です。
+
+```sh
+curl http://127.0.0.1:8080/_r/todos
+```
+
+```
+{"todos":[{"id":1,"title":"Buy milk","done":true},{"id":2,"title":"Water the plants","done":false},{"id":3,"title":"write the release notes","done":false}],"open":2}
+```
+
+ページが描画に使ったデータと同じものです。ページも同じ `List` を呼んだのですから。
+
+ここではページと同じく、エンドポイントも匿名です。このプロジェクトには誰かを
+サインインさせる仕組みが無いからです。アプリケーションにログインが付けば、同じ
+`[auth]` の設定がページとエンドポイントの両方を守り、MCP クライアントは MCP の認可仕様の
+とおりに OAuth でサインインします。手順は[認可](/ja/guides/mcp/authorization/)にあります。
+
+## 8. わざと壊す
+
+ページのフォームと Tool の入力は、食い違ってはいけない 2 つのファイルです。
+`pages/page.pw.html` のテキストフィールドの名前を変えてみます。
+
+```html
+    <input name="text" autocomplete="off" required>
+```
+
+保存します。`pw dev` は生成をやり直そうとして、何もビルドせずに止まります。
+
+```
+pw dev: pages: page /, component Page, line 10: the form sends "text", which todos.add does not take
+page /, component Page, line 10: todos.add requires "title", which the form does not always send
+```
+
+フォームと Tool が名前について食い違い、その食い違いはプログラムが動く前に、
+直すべき行で表に出ました。この検査が無ければ、人は送信のたびに「title は必須です」と
+言われ、エージェントの呼び出しだけが通り続けたはずです。`name="title"` に戻せば、
+`pw dev` はいつもどおり生成し、ビルドし、再起動します。
 
 ## 起動しないとき
 
-| 出ているもの | 対処 |
+| 見えるもの | すること |
 | --- | --- |
-| `listen tcp :8080: bind: address already in use` | 別のプロセスがポートを握っています。前の `pw dev` である可能性が高い。止めるか、`config.dev.toml` の `server.port` を変える |
-| `devbox: command not found` | [Devbox](https://www.jetify.com/devbox/) を入れるか、`devbox shell` を飛ばして `PATH` の Go で `pw dev` を実行する |
-| `go mod tidy` がダウンロードで失敗する | モジュールキャッシュが空でネットワークに拒否されています。再試行するか、到達できる `GOPROXY` を設定してください。雛形はもう書かれているので `pw init` をやり直す必要はありません |
-| 行と桁が付いた `.pw.html` のエラー | 生成がテンプレートを拒否しました。メッセージが位置と規則を名指しします（[テンプレート](/ja/guides/frontend/templates/#エラー)） |
+| `listen tcp :8080: bind: address already in use` | 別のプロセス、たとえば前に起動した `pw dev` がポートを使っている。止めるか、`server.port` と `server.mcp_origin` をそろえて変える |
+| 起動時の報告に `MCP endpoint` の行が無い | 環境が読むファイルに `server.mcp` が無い。`APP_ENV=dev` が読むのは `config.dev.toml` |
+| `resources/` か `tools/` のファイルを `pw generate` が拒む | ファイル名と違う名前の関数か、2 つ以上の関数をエクスポートしている。補助関数は非公開にするか、関数をエクスポートしないファイルへ移す |
+| Claude Code に `todoapp` の Tool が 1 つも出ない | クライアントが接続したとき、アプリケーションが動いていなかった。先に `pw dev` を起動し、`claude` を再起動する |
 
-## ここまでで手元にあるもの
+## ここまでで手に入ったもの
 
-- 動いて、保存のたびにリロードし、`/` のほかに `/healthz`、`/readyz`、`/openapi.json`、
-  `/docs` にも応答するプロジェクト。
-- 型付きの Go 関数にコンパイルされたページテンプレートと、それを呼ぶハンドラ。
-- 両者が食い違ったときに失敗するビルド。
+`todoapp` は、リストが 1 つ、Resource が 1 つ、Tool が 2 つの、1 本の Go プログラムです。
+ページは Resource を読んで Tool へ送信し、エージェントは同じ関数を MCP で読み、呼びます。
+ページと Tool が食い違えばビルドが失敗します。
 
-2章では、このページを送信する価値のあるものにします。フォームと POST ハンドラ、そして
-人に向かって自分を説明しなければならないバリデーションです。
+続く 4 章では、新しく `pw init memoapp` から 2 つ目のプロジェクト `memoapp` を作ります。
+この章で飛ばしたもの、つまり型付き SQL で扱うデータベース、エージェントも認可を受ける
+ログイン、自分で更新するページ、人に見せるフォームの検証を扱います。2 章は雛形から始まるので、`todoapp` から引き継ぐものは
+ありません。
 
-- [2. フォームとバリデーション](/ja/tutorial/forms/) — 次の章。
-- [プロジェクト構成と設計原則](/ja/guides/architecture/project-structure/) — いま動かしたツール、パッケージ、ハンドラのモデル。
-- [pw コマンド](/ja/pw/overview/) — サブコマンドの全体。
+- [2. メモを保存する](/ja/tutorial/database/) — 次の章。
+- [1 つのアプリ、2 種類の利用者](/ja/guides/mcp/overview/) — いま作ったものの背後にある設計。
+- [Resource](/ja/guides/mcp/resources/) と [Tool](/ja/guides/mcp/tools/) — それぞれのツリーの規則の全体。
