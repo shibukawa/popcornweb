@@ -97,9 +97,13 @@ func NewEndpoint(settings EndpointSettings) (*Endpoint, error) {
 	}
 	server := NewServer(info)
 	auth := newAuthorization(origin, settings.Path, settings.AuthorizationServers, capabilities, info)
-	options := MountOptions{ResourceBase: origin + ResourcePath, Bundle: bundle}
+	// Every endpoint checks scopes, by the one rule every entry shares: an
+	// operation with a scope needs a caller that holds it, and an anonymous
+	// caller holds none. Only a protected endpoint can tell a client how to
+	// get one, so only it answers a refusal with step-up.
+	options := MountOptions{ResourceBase: origin + ResourcePath, Bundle: bundle, Authorize: authorize}
 	if auth != nil {
-		options.Authorize, options.StepUp = authorize, true
+		options.StepUp = true
 	}
 	Mount(server, capabilities, options)
 	return &Endpoint{path: settings.Path, origin: origin, server: server, auth: auth, set: capabilities}, nil

@@ -101,8 +101,10 @@ func CallFormOperation(ctx context.Context, operations []string, operation strin
 	if !ok {
 		return NotFound(Problem{Code: "unknown_operation", Message: "the operation " + operation + " is not registered"})
 	}
-	authentication := RequestAuthentication(ctx)
-	if tool.Scope != "" && authentication.Method == "bearer" && !slices.Contains(authentication.Scope, tool.Scope) {
+	if !HoldsScope(ctx, tool.Scope) {
+		if !RequestAuthentication(ctx).Authenticated {
+			return Unauthorized()
+		}
 		return Forbidden(Problem{Code: "insufficient_scope", Message: "the token lacks the scope " + tool.Scope})
 	}
 	arguments, err := FormArguments(tool.InputSchema, values)

@@ -124,15 +124,11 @@ func (a *authorization) wrongAudience() Response {
 		WWWAuthenticate: `Bearer error="invalid_token", resource_metadata="` + a.metadataURL + `"`}
 }
 
-// authorize is MountOptions.Authorize for a protected endpoint: the caller
-// holds a scope when its recorded authentication lists it.
+// authorize is MountOptions.Authorize for a protected endpoint, by the rule
+// every entry shares: a token holds what it was granted, a person's own
+// session holds every scope.
 func authorize(ctx context.Context, scope string) bool {
-	for _, granted := range pwruntime.RequestAuthentication(ctx).Scope {
-		if granted == scope {
-			return true
-		}
-	}
-	return false
+	return pwruntime.HoldsScope(ctx, scope)
 }
 
 // insufficientScope is the error for an operation the caller may not use. It

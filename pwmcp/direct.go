@@ -89,20 +89,10 @@ func (e *Endpoint) admit(ctx context.Context, public bool) (Response, bool) {
 	return Response{}, true
 }
 
-// holds reports whether the caller may use an operation of this scope. A
-// person acting through their own session holds every scope, because scopes
-// limit what a token delegated to a client may do; a bearer token is held to
-// what it was granted. An endpoint with no authorization server checks none,
-// as tools/call does not.
+// holds reports whether the caller may use an operation of this scope, by
+// the rule every entry shares (pwruntime.HoldsScope).
 func (e *Endpoint) holds(ctx context.Context, scope string) bool {
-	if scope == "" || e.auth == nil {
-		return true
-	}
-	authentication := pwruntime.RequestAuthentication(ctx)
-	if authentication.Method != "bearer" {
-		return authentication.Authenticated
-	}
-	return authorize(ctx, scope)
+	return pwruntime.HoldsScope(ctx, scope)
 }
 
 func (e *Endpoint) readDirect(ctx context.Context, request DirectRequest) Response {
@@ -118,7 +108,7 @@ func (e *Endpoint) readDirect(ctx context.Context, request DirectRequest) Respon
 		return refused
 	}
 	if !e.holds(ctx, resource.Scope) {
-		return e.scopeRefusal(resource.Scope)
+		return e.scopeRefusal(ctx, resource.Scope)
 	}
 	data, err := resource.Read(ctx, arguments)
 	if err != nil {
@@ -147,7 +137,7 @@ func (e *Endpoint) callDirect(ctx context.Context, request DirectRequest) Respon
 		return refused
 	}
 	if !e.holds(ctx, tool.Scope) {
-		return e.scopeRefusal(tool.Scope)
+		return e.scopeRefusal(ctx, tool.Scope)
 	}
 	arguments, err := directArguments(tool, request)
 	if err != nil {
@@ -196,7 +186,13 @@ func directArguments(tool pwruntime.Tool, request DirectRequest) ([]byte, error)
 		Code: "unsupported_media_type", Message: "send application/json or a form"}
 }
 
-func (e *Endpoint) scopeRefusal(scope string) Response {
+func (e *Endpoint) scopeRefusal(ctx context.Context, scope string) Response {
+	if !pwruntime.RequestAuthentication(ctx).Authenticated {
+		// Only an endpoint with no authorization server gets here anonymous,
+		// since a protected one challenged first: sign in, rather than "your
+		// token lacks" a scope there is no token for.
+		return problemResponse(pwruntime.Unauthorized())
+	}
 	response := problemResponse(pwruntime.Forbidden(pwruntime.Problem{Code: "insufficient_scope", Message: "the token lacks the scope " + scope}))
 	if e.auth != nil {
 		response.WWWAuthenticate = insufficientScope(scope).WWWAuthenticate
