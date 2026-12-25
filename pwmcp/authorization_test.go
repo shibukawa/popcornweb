@@ -219,3 +219,19 @@ func TestLoopbackHTTPIssuerOnlyInDevelopment(t *testing.T) {
 		t.Error("an http issuer was accepted outside development")
 	}
 }
+
+// The browser's own session calls the protected endpoint holding every scope,
+// as it does on every other entry: nobody delegated anything to it. A token is
+// held to what it was granted.
+func TestProtectedEndpointGivesASessionEveryScope(t *testing.T) {
+	endpoint := protectedEndpoint(t)
+	session := pwruntime.WithAuthentication(context.Background(), pwruntime.Authentication{Authenticated: true, Subject: "u1", Method: "session"})
+	if response, _ := serveAs(t, endpoint, session, MethodResourcesRead, "https://app.example.com/_r/invoices/1",
+		`"uri":"https://app.example.com/_r/invoices/1"`); response.Status != 200 || strings.Contains(string(response.Body), `"error"`) {
+		t.Errorf("a session reading a scoped resource: %d %s", response.Status, response.Body)
+	}
+	if response, _ := serveAs(t, endpoint, signedIn(), MethodResourcesRead, "https://app.example.com/_r/invoices/1",
+		`"uri":"https://app.example.com/_r/invoices/1"`); !strings.Contains(string(response.Body), "billing:read") && response.Status != 403 {
+		t.Errorf("a token without the scope was not refused: %d %s", response.Status, response.Body)
+	}
+}

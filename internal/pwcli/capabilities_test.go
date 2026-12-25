@@ -103,9 +103,13 @@ func serve(t *testing.T, request *http.Request) *httptest.ResponseRecorder {
 	return recorder
 }
 
+// post submits a form as a signed-in person, whose session holds the scope
+// users.retire declares.
 func post(t *testing.T, path string, values url.Values) *httptest.ResponseRecorder {
 	request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(values.Encode()))
 	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	request = request.WithContext(pwruntime.WithAuthentication(request.Context(),
+		pwruntime.Authentication{Authenticated: true, Subject: "ann", Method: "session"}))
 	return serve(t, request)
 }
 
@@ -167,7 +171,11 @@ func TestPagesLoadAndPostOnFastHTTP(t *testing.T) {
 		t.Errorf("page: %d\n%s", page.Status, page.Text())
 	}
 	form := url.Values{"_action": {"users.retire"}, "id": {"3"}, "reason": {"moved"}}.Encode()
-	retired := fasttestutil.Exchange(t, handler, pwtest.Request{Method: "POST", Target: "/users/3",
+	signedIn := func(r *fasthttp.RequestCtx) {
+		pwruntime.StoreAuthentication(r, pwruntime.Authentication{Authenticated: true, Subject: "ann", Method: "session"})
+		handler(r)
+	}
+	retired := fasttestutil.Exchange(t, signedIn, pwtest.Request{Method: "POST", Target: "/users/3",
 		Header: map[string][]string{"Content-Type": {"application/x-www-form-urlencoded"}}, Body: []byte(form)})
 	if retired.Status != 303 || retired.Get("Location") != "/users/3" {
 		t.Errorf("retire: %d %v\n%s", retired.Status, retired.Header, retired.Text())

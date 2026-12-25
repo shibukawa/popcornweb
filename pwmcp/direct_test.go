@@ -113,11 +113,14 @@ func TestDirectToolCall(t *testing.T) {
 		{"another media type", "/_tool/users.retire", "text/plain", "x", 415, "unsupported_media_type"},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			response := endpoint.ServeDirect(context.Background(), direct("POST", testCase.path, "", testCase.contentType, testCase.body))
+			response := endpoint.ServeDirect(as("someone"), direct("POST", testCase.path, "", testCase.contentType, testCase.body))
 			if response.Status != testCase.wantStatus || !strings.Contains(string(response.Body), testCase.want) {
 				t.Errorf("%d %s", response.Status, response.Body)
 			}
 		})
+	}
+	if response := endpoint.ServeDirect(context.Background(), direct("POST", "/_tool/users.retire", "", "application/json", `{"id":3}`)); response.Status != 401 {
+		t.Errorf("an anonymous call of a scoped tool: %d %s", response.Status, response.Body)
 	}
 	if response := endpoint.ServeDirect(context.Background(), direct("GET", "/_tool/notes.ping", "", "", "")); response.Status != 405 {
 		t.Errorf("GET of a tool: %d", response.Status)

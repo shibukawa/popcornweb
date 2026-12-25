@@ -58,3 +58,35 @@ func StoreAuthentication(store ValueStore, authentication Authentication) {
 	current.Authentication = authentication
 	StoreResources(store, current)
 }
+
+// HoldsScope reports whether the request's caller may use an operation of
+// this OAuth scope. It is the one rule every entry applies: MCP tools/call
+// and resources/read, GET /_r/, POST /_tool/, and a page's form.
+//
+// A token delegated to a client holds exactly the scopes it was granted;
+// scopes are how a person limits what an agent acting for them may do. A
+// person acting through their own session holds every scope, because
+// nobody delegated anything. An anonymous caller holds none. An operation
+// with no scope is not limited by this.
+func HoldsScope(ctx context.Context, scope string) bool {
+	if scope == "" {
+		return true
+	}
+	authentication := RequestAuthentication(ctx)
+	if !authentication.Authenticated {
+		return false
+	}
+	if authentication.Method != MethodBearer {
+		return true
+	}
+	for _, granted := range authentication.Scope {
+		if granted == scope {
+			return true
+		}
+	}
+	return false
+}
+
+// MethodBearer is the Authentication.Method of a caller authenticated by a
+// bearer token.
+const MethodBearer = "bearer"

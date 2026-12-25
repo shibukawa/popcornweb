@@ -37,12 +37,12 @@ M2 の完了条件の一つは、この文書の人によるレビューであ�
 | --- | --- | --- | --- | --- |
 | R1 | トークンなしで操作を呼ぶ | `server.mcp_authorization_servers` を設定すると、`Authentication` が未認証のリクエストには、操作の前に 401 を返す。401 には仕様どおり `resource_metadata` とスコープを付ける | `pwmcp/endpoint.go` `Serve` | この PR |
 | R2 | 別のサービス宛てのトークンを使い回す (トークンの横流し、confused deputy) | 二重に守る。認証 middleware は `auth.jwt.audience` で `aud` を検証する。それとは別に、エンドポイント自身が、記録された `Authentication.Audience` に自分の URI (`https://<origin>/mcp`) があるかを照合する。こうすると、`auth.jwt.audience` の設定を誤っても、他のサービス宛てのトークンは `invalid_token` の 401 で拒否される | `plugin/auth/jwtmiddleware.go` `tokenAudience`、`pwmcp/authorization.go` `admitsAudience` | この PR |
-| R3 | 持っていないスコープの操作を呼ぶ | 操作ごとに、宣言されたスコープを `Authentication.Scope` と照合する。一覧からは隠す。名前で呼ばれたら 403 `insufficient_scope` を返し、必要なスコープを名指す (仕様の step-up) | `pwmcp/capabilities.go` `allowed` / `refuseScope` | この PR |
+| R3 | 持っていないスコープの操作を呼ぶ | 操作ごとに、宣言されたスコープを照合する。規則はすべての入口で一つ (`pwruntime.HoldsScope`): トークンは付与されたスコープだけを持ち、本人のセッションはすべてのスコープを持ち、匿名の呼び出し元は何も持たない。認可サーバーのないエンドポイントでも同じで、スコープのある操作は匿名では使えない。スコープは、人がエージェントに委ねる範囲を絞るためのもので、本人が自分で操作するときには何も委ねていないからである。一覧からは隠す。名前で呼ばれたら 403 `insufficient_scope` を返し、必要なスコープを名指す (仕様の step-up) | `pwruntime/authentication.go` `HoldsScope`、`pwmcp/capabilities.go` `allowed` / `refuseScope` | この PR、セッションの扱いは #37 でそろえた |
 | R4 | 束ねたツールの `action` を使って、権限のない操作を呼ぶ | 束ねる前の操作の単位でスコープを判定する。束ねたツールを呼べても、権限のない `action` は 403 になる | `pwmcp/capabilities.go` `runBundled` | この PR |
 | R5 | 拒否の理由の違いから、何を信頼しているかを探る | 不正なトークンには、理由を問わず同じ 401 を返す (既存の `refuseBearer`)。認証済みの呼び出し元にだけ、必要なスコープの名前を見せる | `plugin/auth/jwtmiddleware.go` | 既存 |
 | R6 | 未認証の呼び出し元に、アプリの能力の一覧を見せる | 保護されたエンドポイントは、未認証なら `tools/list` も 401 で答える。メタデータに出るのは、スコープの名前と認可サーバーだけである | `pwmcp/endpoint.go` | この PR |
 | R7 | DNS リバインディング (他サイトのページが、利用者のブラウザ経由でローカルのサーバーを呼ぶ) | 自分のオリジン以外の `Origin` には 403 を返す | `pwmcp/endpoint.go` `Serve` | 済 (#17) |
-| R8 | Cookie を使った CSRF (他サイトのページから、ログイン中のブラウザで POST させる) | 他サイトの `Origin` は R7 で拒否される。ブラウザは、別オリジンへの POST に必ず `Origin` を付ける。そのため、MCP エンドポイントは synchronizer token の CSRF の対象から外している | `pwruntime/csrfconfig.go` | 済 (#17)。BFF (M2 の後半) で見直す |
+| R8 | Cookie を使った CSRF (他サイトのページから、ログイン中のブラウザで POST させる) | 他サイトの `Origin` は R7 で拒否される。ブラウザは、別オリジンへの POST に必ず `Origin` を付ける。そのため、MCP エンドポイントは synchronizer token の CSRF の対象から外している | `pwruntime/csrfconfig.go` | 済 (#17)。セッションがすべてのスコープを持つので、この Origin の検査が、Cookie で呼ばれたエンドポイントの守りの要になる。BFF (M2 の後半) で見直す |
 | R9 | 保護されたエンドポイントのメタデータを、guard が隠してしまう (クライアントがサインインできない) | メタデータは、guard と認証より上の運用 frame で返す | `pw/middleware_runtime.go`、`pwfast/lifecycle.go` | この PR |
 | R10 | トークンがログやトレースに漏れる | ツールの引数と結果は、トレースに記録しない。`Authentication` にはトークンの本体を入れない (既存の方針) | `pwmcp/trace.go` | 済 (#21) |
 | R11 | 401・403 の応答がキャッシュされ、別の利用者に返る | `WWW-Authenticate` を付ける応答には、`Cache-Control: no-store` を付ける。一覧と読み取りの結果は `cacheScope: "private"` にする | `pwmcp/nethttp.go`、`pwfast/mcp.go` | この PR |
@@ -102,4 +102,5 @@ M2 の完了条件の一つは、この文書の人によるレビューであ�
 - `pw/mcp_test.go`、`pwfast/mcp_test.go`: 両方のトランスポートでの R1、R9、R11。
 - `plugin/auth/tokenscopes_test.go`: `scope` / `scp` (文字列と配列) と `aud` (文字列と配列) の読み取り。
 - `plugin/auth/authserver_test.go`: A1〜A6、A9〜A14 (A14 は `authserver_revoke_test.go`、A7 は `authserver_rotation_test.go`、A8 は `authserver_limit_test.go`、A15 は `authserver_idjag_test.go`、A13 は `authserver_dev_pwdev_test.go`、`authserver_dev_test.go`、`strict_test.go`)。PKCE、クライアントの解決 (SSRF の拒否)、リダイレクト URI の規則、同意の決定の検査、コードの交換、発行したトークンでの認証 (改ざんと停止を含む)、リフレッシュの回転と再利用の検知、取り消し、設定の検査。
-- 未着手: ログインからトークンの取得、MCP エンドポイントの呼び出しまでを、実際のブラウザのセッションで通す結合テスト。
+- `plugin/auth/mcpe2e`: ログインからトークンの取得、MCP エンドポイントの呼び出しまでを、実際のブラウザのセッションで通す結合テスト (#29)。
+- `pwruntime/holdsscope_test.go`、`pwmcp/authorization_test.go` `TestProtectedEndpointGivesASessionEveryScope`: R3 の規則が入口によらず同じであること。
