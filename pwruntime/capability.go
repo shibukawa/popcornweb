@@ -68,7 +68,9 @@ type Tool struct {
 	// Authorize, when set, decides whether the caller may use the tool, on
 	// every entry: tools/call, a page's form, POST /_tool/. A refusal is the
 	// error it returns. It runs before the arguments are bound.
-	Authorize  func(ctx context.Context) error
+	Authorize func(ctx context.Context) error
+	// Page is the page-tree path pattern an MCP App shows for the result.
+	Page       string
 	Visibility Visibility
 	// Call runs the tool on a JSON arguments object. The returned error is
 	// one of these:
@@ -114,6 +116,9 @@ type Resource struct {
 	// on every entry: resources/read, its twin tool, GET /_r/, and a page's
 	// load, through LoadHook.
 	Authorize func(ctx context.Context) error
+	// Page is the page-tree path pattern an MCP App shows for the twin
+	// tool's result.
+	Page string
 	// Callee is the Go function behind the resource, qualified by its import
 	// path ("example.com/app/resources/users.Get"), which is how a page's
 	// load names it.
@@ -420,12 +425,28 @@ func (s *CapabilitySet) ResourceByCallee(callee string) (Resource, bool) {
 
 // AuthorizeLoad is the template load hook every render installs: a page's
 // load calls a resource's Go function directly rather than through this
-// table, so the resource's Authorize is run here before it. A load of a
-// function that is not a registered resource, or of one with no Authorize,
-// is not checked.
+// table, so the resource's scope and Authorize are checked here before it, by
+// the rule every entry shares (HoldsScope). A person's session holds every
+// scope, so a browser render is held only to Authorize; a page drawn for an
+// MCP App under a bearer token is held to the token's scopes too. A load of a
+// function that is not a registered resource is not checked.
 func AuthorizeLoad(ctx context.Context, callee string) error {
-	resource, ok := DefaultCapabilities.ResourceByCallee(callee)
-	if !ok || resource.Authorize == nil {
+	return DefaultCapabilities.AuthorizeLoad(ctx, callee)
+}
+
+// AuthorizeLoad is the package function's work, against this set.
+func (s *CapabilitySet) AuthorizeLoad(ctx context.Context, callee string) error {
+	resource, ok := s.ResourceByCallee(callee)
+	if !ok {
+		return nil
+	}
+	if !HoldsScope(ctx, resource.Scope) {
+		if !RequestAuthentication(ctx).Authenticated {
+			return Unauthorized()
+		}
+		return &AuthorizationError{Err: Forbidden(Problem{Code: "insufficient_scope", Message: "the token lacks the scope " + resource.Scope})}
+	}
+	if resource.Authorize == nil {
 		return nil
 	}
 	if err := resource.Authorize(ctx); err != nil {

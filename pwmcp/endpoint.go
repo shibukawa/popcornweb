@@ -101,7 +101,7 @@ func NewEndpoint(settings EndpointSettings) (*Endpoint, error) {
 	// operation with a scope needs a caller that holds it, and an anonymous
 	// caller holds none. Only a protected endpoint can tell a client how to
 	// get one, so only it answers a refusal with step-up.
-	options := MountOptions{ResourceBase: origin + ResourcePath, Bundle: bundle, Authorize: authorize}
+	options := MountOptions{ResourceBase: origin + ResourcePath, Bundle: bundle, Authorize: authorize, Pages: pwruntime.RegisteredPages()}
 	if auth != nil {
 		options.StepUp = true
 	}

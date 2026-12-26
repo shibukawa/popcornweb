@@ -55,6 +55,12 @@ type ToolOptions struct {
 	// A check that depends on the record, such as "only the room's creator",
 	// still belongs in the function, which has the record.
 	Authorize func(ctx context.Context) error
+	// Page is the page an MCP App shows for the tool's result, as a path
+	// pattern of this site's page tree, such as "/rooms/{id}". Each {name} is
+	// filled from the argument, or else the structured result field, of the
+	// same name; a result's Next, when set, is shown instead. A host that
+	// supports MCP Apps then renders that page in its iframe.
+	Page string
 }
 
 // Effect is what a Tool does to the state it changes.
@@ -83,6 +89,9 @@ type ResourceOptions struct {
 	// entry that reads it: resources/read, its twin tool, GET /_r/, and a
 	// page's load. See ToolOptions.Authorize.
 	Authorize func(ctx context.Context) error
+	// Page is the page an MCP App shows for the resource's twin tool. See
+	// ToolOptions.Page.
+	Page string
 }
 
 // ToolResult is a Tool's result when the author wants to write the model's

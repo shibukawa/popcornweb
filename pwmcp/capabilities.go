@@ -41,6 +41,10 @@ type MountOptions struct {
 	// authenticated and the spec's step-up flow needs the scope's name. An
 	// unprotected endpoint leaves it off and reveals nothing.
 	StepUp bool
+	// Pages is the site's page tree, drawn for MCP Apps (pwruntime.Pages).
+	// With it, a tool whose options name a Page shows that page in a host,
+	// and the shell and the page tools are served. Nil shows no pages.
+	Pages *pwruntime.Pages
 }
 
 // Mount routes tools/list, tools/call, resources/list,
@@ -80,6 +84,7 @@ func Mount(server *Server, set *pwruntime.CapabilitySet, options MountOptions) {
 		refs = append(refs, pwruntime.ToolRef(tool))
 	}
 	m.exposed = pwruntime.ExposeTools(refs, options.Bundle)
+	m.mountPages(server.info)
 	m.exposedByName = make(map[string]pwruntime.ExposedTool, len(m.exposed))
 	for _, exposed := range m.exposed {
 		m.exposedByName[exposed.Name] = exposed
@@ -106,6 +111,11 @@ type mounted struct {
 	operations    map[string]*operation
 	exposed       []pwruntime.ExposedTool
 	exposedByName map[string]pwruntime.ExposedTool
+
+	// pages, shellURI and origin are set when the site's pages are served.
+	pages    *pwruntime.Pages
+	shellURI string
+	origin   string
 }
 
 // operation is one Tool or one Resource's twin, as a tool caller reaches it.
@@ -121,6 +131,10 @@ type operation struct {
 	// authorize is the operation's own Authorize, or nil.
 	authorize func(ctx context.Context) error
 	appOnly   bool
+	// page is the operation's Page pattern, or empty.
+	page string
+	// showsPage is set on the page tools, whose result is always a page.
+	showsPage bool
 	run       func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error)
 	// def is the input schema as a bundle embeds it: with an $id, so that its
 	// own #/$defs references keep resolving inside the bundle's schema.
@@ -133,6 +147,7 @@ func toolOperation(tool pwruntime.Tool) *operation {
 		inputSchema: tool.InputSchema, outputSchema: tool.OutputSchema,
 		annotations: tool.Annotations, scope: tool.Scope, authorize: tool.Authorize,
 		appOnly: tool.Visibility == pwruntime.VisibleToAppOnly,
+		page:    tool.Page,
 		run:     tool.Call,
 	})
 }
@@ -150,6 +165,7 @@ func twinOperation(resource pwruntime.Resource) *operation {
 		annotations: pwruntime.Annotations{ReadOnly: true, Idempotent: true},
 		scope:       resource.Scope,
 		authorize:   resource.Authorize,
+		page:        resource.Page,
 		run: func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error) {
 			data, err := resource.Read(ctx, arguments)
 			if errors.Is(err, pwruntime.ErrResourceNotFound) {
@@ -241,10 +257,7 @@ type wireTool struct {
 	Meta         json.RawMessage `json:"_meta,omitempty"`
 }
 
-// appOnlyMeta is the MCP Apps marker for a tool the model must not see.
-var appOnlyMeta = json.RawMessage(`{"ui":{"visibility":["app"]}}`)
-
-func (op *operation) wire(appOnly bool) wireTool {
+func (op *operation) wire(meta json.RawMessage) wireTool {
 	entry := wireTool{
 		Name: op.name, Title: op.title, Description: op.description,
 		InputSchema: json.RawMessage(op.inputSchema), Annotations: annotationsOf(op.annotations),
@@ -252,9 +265,7 @@ func (op *operation) wire(appOnly bool) wireTool {
 	if op.outputSchema != "" {
 		entry.OutputSchema = json.RawMessage(op.outputSchema)
 	}
-	if appOnly {
-		entry.Meta = appOnlyMeta
-	}
+	entry.Meta = meta
 	return entry
 }
 
@@ -314,6 +325,7 @@ func (m *mounted) listTools(ctx context.Context, call *Call) (json.RawMessage, e
 	}
 	tools := []wireTool{}
 	listed := map[string]bool{}
+	host := isHost(call)
 	for _, exposed := range m.exposed {
 		members := m.members(ctx, exposed)
 		if len(members) == 0 {
@@ -322,7 +334,7 @@ func (m *mounted) listTools(ctx context.Context, call *Call) (json.RawMessage, e
 		if exposed.Bundled() {
 			tools = append(tools, bundleWire(exposed, members))
 		} else {
-			tools = append(tools, members[0].wire(false))
+			tools = append(tools, members[0].wire(m.toolMeta(members[0], host, false)))
 		}
 		if !exposed.Bundled() {
 			listed[exposed.Name] = true
@@ -332,13 +344,13 @@ func (m *mounted) listTools(ctx context.Context, call *Call) (json.RawMessage, e
 	// call by name: those marked AppOnly, and each member of a bundle. A view
 	// calls an operation directly, with its own schema, and these cost the
 	// model nothing, because the host keeps them out of its tool list.
-	if isHost(call) {
+	if host {
 		for _, name := range sortedOperationNames(m.operations) {
 			op := m.operations[name]
 			if listed[name] || !m.permitted(ctx, op) {
 				continue
 			}
-			tools = append(tools, op.wire(true))
+			tools = append(tools, op.wire(m.toolMeta(op, host, true)))
 		}
 	}
 	return json.Marshal(struct {
@@ -368,6 +380,9 @@ type callToolResult struct {
 	IsError           bool            `json:"isError,omitempty"`
 	TTLMs             int64           `json:"ttlMs"`
 	CacheScope        CacheScope      `json:"cacheScope"`
+	// Meta carries the page an MCP App shows (MetaPagePath, MetaPageHTML),
+	// which a host passes to its view and keeps from the model.
+	Meta json.RawMessage `json:"_meta,omitempty"`
 }
 
 // toolFailedMessage is what a caller is told about a failure the tool did not
@@ -382,6 +397,7 @@ func (m *mounted) callTool(ctx context.Context, call *Call) (json.RawMessage, er
 	if err := call.DecodeParams(&params); err != nil {
 		return nil, err
 	}
+	ctx = withHost(ctx, isHost(call))
 	arguments := params.Arguments
 	if len(arguments) == 0 || string(arguments) == "null" {
 		arguments = json.RawMessage("{}")
@@ -490,7 +506,10 @@ func (m *mounted) runOperation(ctx context.Context, op *operation, arguments jso
 	outcome, err := op.run(ctx, arguments)
 	if err != nil {
 		var argumentErr *pwruntime.ArgumentError
+		var form *formProblem
 		switch {
+		case errors.As(err, &form):
+			return m.formProblemResult(ctx, op, form)
 		case errors.As(err, new(*pwruntime.AuthorizationError)):
 			// Refused by the operation's Authorize, which the listing hid it
 			// for; a caller that named it anyway is told only that it may not.
@@ -518,11 +537,22 @@ func (m *mounted) runOperation(ctx context.Context, op *operation, arguments jso
 	if text == "" {
 		text = string(outcome.Structured)
 	}
+	var meta json.RawMessage
+	if m.pages != nil && hostFrom(ctx) {
+		if path := pagePath(op, outcome, arguments); path != "" {
+			var failure json.RawMessage
+			meta, failure, err = m.pageMeta(ctx, op, path)
+			if failure != nil || err != nil {
+				return failure, err
+			}
+		}
+	}
 	return json.Marshal(callToolResult{
 		Content:           []textContent{{"text", text}},
 		StructuredContent: outcome.Structured,
 		TTLMs:             0,
 		CacheScope:        CachePrivate,
+		Meta:              meta,
 	})
 }
 
@@ -558,6 +588,12 @@ func (m *mounted) listResources(ctx context.Context, call *Call) (json.RawMessag
 		return nil, err
 	}
 	resources := []wireResource{}
+	if m.shellURI != "" && isHost(call) {
+		resources = append(resources, wireResource{
+			URI: m.shellURI, Name: "popcornweb.shell", Title: "Pages",
+			Description: "The view that shows this site's pages.", MimeType: AppMIMEType,
+		})
+	}
 	for _, resource := range m.set.Resources() {
 		uri, concrete := resource.ConcreteURI()
 		if !concrete || !m.allowed(ctx, resource.Scope) || !pwruntime.Permits(ctx, resource.Authorize) {
@@ -597,9 +633,10 @@ func (m *mounted) listResourceTemplates(ctx context.Context, call *Call) (json.R
 }
 
 type resourceContents struct {
-	URI      string `json:"uri"`
-	MimeType string `json:"mimeType,omitempty"`
-	Text     string `json:"text"`
+	URI      string          `json:"uri"`
+	MimeType string          `json:"mimeType,omitempty"`
+	Text     string          `json:"text"`
+	Meta     json.RawMessage `json:"_meta,omitempty"`
 }
 
 func (m *mounted) readResource(ctx context.Context, call *Call) (json.RawMessage, error) {
@@ -611,6 +648,9 @@ func (m *mounted) readResource(ctx context.Context, call *Call) (json.RawMessage
 	}
 	if strings.HasPrefix(params.URI, pwruntime.SkillScheme) {
 		return m.readSkillFile(params.URI)
+	}
+	if m.shellURI != "" && params.URI == m.shellURI {
+		return m.shellResource()
 	}
 	relative, ok := strings.CutPrefix(params.URI, m.options.ResourceBase)
 	if !ok {
@@ -653,7 +693,7 @@ func (m *mounted) readResource(ctx context.Context, call *Call) (json.RawMessage
 		Contents   []resourceContents `json:"contents"`
 		TTLMs      int64              `json:"ttlMs"`
 		CacheScope CacheScope         `json:"cacheScope"`
-	}{[]resourceContents{{params.URI, resource.MimeType, string(data)}}, 0, scope})
+	}{[]resourceContents{{URI: params.URI, MimeType: resource.MimeType, Text: string(data)}}, 0, scope})
 }
 
 // refuseScope is the answer to a capability the caller may not use: 403
