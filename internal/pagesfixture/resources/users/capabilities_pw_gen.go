@@ -20,6 +20,7 @@ func init() {
 		InputSchema:  GetInputSchema,
 		OutputSchema: UserSchema,
 		Scope:        "",
+		Page:         "",
 		Public:       false,
 		Read: func(ctx context.Context, arguments []byte) ([]byte, error) {
 			in, err := BindObjectGetInput(arguments)

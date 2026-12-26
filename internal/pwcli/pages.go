@@ -117,6 +117,34 @@ func planPageTreeFiles(root string, config projectConfig, messages messagePlan) 
 				planned[directory] = append(planned[directory], registration)
 			}
 		}
+		// The tree's pages, for MCP Apps. Its registry's package is the tree
+		// root's.
+		for _, file := range result.Files {
+			if filepath.Base(file.Path) != pwgen.PageRegistryOutput {
+				continue
+			}
+			registry, err := pageArtifact(file)
+			if err != nil {
+				return nil, nil, err
+			}
+			views, ok, err := pwgen.PageViews(filepath.Dir(file.Path), registry.PackageName, result.Routes)
+			if err != nil || !ok {
+				if err != nil {
+					return nil, nil, err
+				}
+				break
+			}
+			artifact, err := pageArtifact(views)
+			if err != nil {
+				return nil, nil, err
+			}
+			directory, err := filepath.Abs(filepath.Dir(views.Path))
+			if err != nil {
+				return nil, nil, err
+			}
+			planned[directory] = append(planned[directory], artifact)
+			break
+		}
 	}
 	return planned, actions, nil
 }

@@ -66,6 +66,9 @@ type Tool struct {
 	OpenWorld    bool
 	// AppOnly is set when the tool is meant for views, not the model.
 	AppOnly bool
+	// View is the ui:// resource a host shows the tool's result in, which a
+	// tool whose options name a Page has.
+	View string
 }
 
 // ToolResult is what a tools/call returned.
@@ -75,6 +78,11 @@ type ToolResult struct {
 	Text       string
 	Structured json.RawMessage
 	IsError    bool
+	// Page is the path of the page an MCP Apps host is given to show, and
+	// PageHTML that page as an HTML fragment. Both are empty for a client
+	// that is no host, or a tool that shows no page.
+	Page     string
+	PageHTML string
 }
 
 // ResourceContents is what a resources/read returned for one URI.
@@ -112,7 +120,8 @@ func (a *Agent) Tools() []Tool {
 			} `json:"annotations"`
 			Meta struct {
 				UI struct {
-					Visibility []string `json:"visibility"`
+					Visibility  []string `json:"visibility"`
+					ResourceURI string   `json:"resourceUri"`
 				} `json:"ui"`
 			} `json:"_meta"`
 		} `json:"tools"`
@@ -127,6 +136,7 @@ func (a *Agent) Tools() []Tool {
 			ReadOnly: entry.Annotations.ReadOnly, Destructive: entry.Annotations.Destructive,
 			Idempotent: entry.Annotations.Idempotent, OpenWorld: entry.Annotations.OpenWorld,
 			AppOnly: len(visibility) == 1 && visibility[0] == "app",
+			View:    entry.Meta.UI.ResourceURI,
 		})
 	}
 	return tools
@@ -165,11 +175,15 @@ func (a *Agent) CallRaw(name, arguments string) (ToolResult, *ProtocolError) {
 		} `json:"content"`
 		StructuredContent json.RawMessage `json:"structuredContent"`
 		IsError           bool            `json:"isError"`
+		Meta              struct {
+			Page     string `json:"popcornweb/path"`
+			PageHTML string `json:"popcornweb/html"`
+		} `json:"_meta"`
 	}
 	if failure := a.request("tools/call", name, params, &result); failure != nil {
 		return ToolResult{}, failure
 	}
-	out := ToolResult{Structured: result.StructuredContent, IsError: result.IsError}
+	out := ToolResult{Structured: result.StructuredContent, IsError: result.IsError, Page: result.Meta.Page, PageHTML: result.Meta.PageHTML}
 	if len(result.Content) > 0 {
 		out.Text = result.Content[0].Text
 	}

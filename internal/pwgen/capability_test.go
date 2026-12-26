@@ -39,7 +39,7 @@ import (
 // Their records are kept.
 func Retire(ctx context.Context, in RetireInput) (pw.ToolResult[UserDetail], error) { return pw.ToolResult[UserDetail]{}, nil }
 
-var RetireOptions = pw.ToolOptions{Title: "Retire", Scope: "users:write", Effect: pw.EffectAdditive, Idempotent: true, ClosedWorld: true, AppOnly: true}
+var RetireOptions = pw.ToolOptions{Title: "Retire", Scope: "users:write", Effect: pw.EffectAdditive, Idempotent: true, ClosedWorld: true, AppOnly: true, Page: "/users/{id}"}
 
 func helper() {}
 `,
@@ -58,6 +58,7 @@ func helper() {}
 		Description: "Retire marks a user as retired.\nTheir records are kept.",
 		Input:       "RetireInput", Output: "UserDetail", Summary: true,
 		Title: "Retire", Scope: "users:write", Destructive: false, Idempotent: true, OpenWorld: false, AppOnly: true,
+		Page: "/users/{id}",
 	}
 	if c != want {
 		t.Errorf("got  %+v\nwant %+v", c, want)
@@ -163,6 +164,10 @@ func TestScanCapabilitiesRefusesWhatBreaksTheTreeRules(t *testing.T) {
 			"types.go":  toolTypes,
 			"retire.go": signature("func Retire(ctx context.Context, in RetireInput) (UserDetail, error) { return UserDetail{}, nil }\nvar RetireOptions = pw.ResourceOptions{}"),
 		}, "must be a pw.ToolOptions{...} literal"},
+		{"a page that is no path of the site", KindTool, map[string]string{
+			"types.go":  toolTypes,
+			"retire.go": signature("func Retire(ctx context.Context, in RetireInput) (UserDetail, error) { return UserDetail{}, nil }\nvar RetireOptions = pw.ToolOptions{Page: \"users/{id}\"}"),
+		}, "RetireOptions.Page must be a path of this site's page tree"},
 		{"a resource option on a tool", KindTool, map[string]string{
 			"types.go":  toolTypes,
 			"retire.go": signature("func Retire(ctx context.Context, in RetireInput) (UserDetail, error) { return UserDetail{}, nil }\nvar RetireOptions = pw.ToolOptions{Public: true}"),

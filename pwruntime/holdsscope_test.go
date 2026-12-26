@@ -2,6 +2,7 @@ package pwruntime
 
 import (
 	"context"
+	"errors"
 	"testing"
 )
 
@@ -86,5 +87,36 @@ func TestAFormOperationGoesWhereTheToolSays(t *testing.T) {
 		if status != want || (err == nil && got != location) {
 			t.Errorf("Next %q: %q, status %d", location, got, status)
 		}
+	}
+}
+
+// A page's load is held to the same rule, so a page drawn for an MCP App under
+// a token shows only what the token may read.
+func TestAuthorizeLoadChecksTheResourcesScope(t *testing.T) {
+	set := &CapabilitySet{}
+	set.RegisterResource(Resource{
+		Name: "notes.list", URITemplate: "notes", InputSchema: `{"type":"object"}`,
+		Scope: "notes:read", Callee: "example.com/app/resources/notes.List",
+		Read: func(context.Context, []byte) ([]byte, error) { return []byte(`[]`), nil },
+	})
+	as := func(authentication Authentication) context.Context {
+		return WithAuthentication(context.Background(), authentication)
+	}
+	const callee = "example.com/app/resources/notes.List"
+	if err := set.AuthorizeLoad(as(Authentication{Authenticated: true, Method: "session"}), callee); err != nil {
+		t.Errorf("a session: %v", err)
+	}
+	if err := set.AuthorizeLoad(as(Authentication{Authenticated: true, Method: MethodBearer, Scope: []string{"notes:read"}}), callee); err != nil {
+		t.Errorf("a token with the scope: %v", err)
+	}
+	var authorization *AuthorizationError
+	if err := set.AuthorizeLoad(as(Authentication{Authenticated: true, Method: MethodBearer}), callee); !errors.As(err, &authorization) {
+		t.Errorf("a token without it: %v", err)
+	}
+	if err := set.AuthorizeLoad(context.Background(), callee); MapProblem(err).Status != 401 {
+		t.Errorf("anonymous: %v", err)
+	}
+	if err := set.AuthorizeLoad(context.Background(), "example.com/app/other.Func"); err != nil {
+		t.Errorf("a function that is no resource: %v", err)
 	}
 }

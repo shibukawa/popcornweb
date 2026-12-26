@@ -67,6 +67,13 @@ func TestTheFastPageEmitterWritesTheSecondTransportsTree(t *testing.T) {
 		"pwfastpage.Router",
 		"*fasthttp.RequestCtx",
 		"github.com/shibukawa/popcornweb/pwfastpage",
+		// The request value carries no other context, so the render is told
+		// it: without it a page's loads run under none, and cannot tell who is
+		// asking.
+		"pwfastpage.Render(r, wrappers, id_.Page(params), append(options[:len(options):len(options)], pwfastpage.WithContext(r))...)",
+		// A page alone, for an MCP App, built from the transport's request.
+		"fasthttpbind.FragmentRequest(ctx, path, fragmentPaths)",
+		"pwfastpage.RenderFragment(renderCtx, w, id_.Page(params), options...)",
 	} {
 		if !strings.Contains(registry, want) {
 			t.Errorf("the registry does not name %q:\n%s", want, registry)

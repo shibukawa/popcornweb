@@ -77,7 +77,7 @@ const GetURI = "rooms/{id}"
 
 // GetOptions: what a room shows depends on who asks, so only a signed-in
 // caller reads it.
-var GetOptions = pw.ResourceOptions{Title: "Auction room", Authorize: viewer.SignedIn}
+var GetOptions = pw.ResourceOptions{Title: "Auction room", Authorize: viewer.SignedIn, Page: "/rooms/{id}"}
 
 // Get returns one auction room, open or closed: the item, the current bid,
 // the winner once closed, whether the caller hosts or joined it, and every bid

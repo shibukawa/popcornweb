@@ -2,7 +2,7 @@
 title: Authorization
 description: Decide who may call what on every entry with one scope rule and Authorize, make the MCP endpoint an OAuth protected resource, and run the built-in authorization server.
 sidebar:
-  order: 5
+  order: 6
 ---
 
 An agent acting for a person needs two answers before it touches anything: who

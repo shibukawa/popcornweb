@@ -2,7 +2,7 @@
 title: エージェントのテスト
 description: pwtest.Agent で、人に見えるものを確かめるテストの横で、エージェントに見えるものを確かめます。OAuth の流れは plugin/auth/mcpe2e と同じ形で通しで試します。
 sidebar:
-  order: 7
+  order: 8
 ---
 
 利用者が二種類いるアプリケーションには、両側からのテストが要ります。ブラウザの
@@ -112,7 +112,8 @@ func TestAgentReadsTheList(t *testing.T) {
 
 他の種類のクライアントは、二つの変形で表します。`AsHost()` は、Claude や ChatGPT と
 同じく MCP Apps 拡張を宣言するエージェントを返します。これには app 専用の操作と、
-束ねた操作のそれぞれが自分の名前でも見えます。`agent.Origin` を設定すると `Origin`
+束ねた操作のそれぞれが自分の名前でも見えます。そのツールはホストが開く `View` を、結果は
+ホストが見せる `Page` と `PageHTML` を報告します（[MCP App でページを見せる](/ja/guides/mcp/apps/#テスト)）。`agent.Origin` を設定すると `Origin`
 ヘッダを送り、よそのページが拒否されることをテストで示せます。
 
 ## 通しのテストの形

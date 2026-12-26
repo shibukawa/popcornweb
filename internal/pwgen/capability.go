@@ -76,6 +76,8 @@ type Capability struct {
 	OpenWorld   bool
 	AppOnly     bool
 	Public      bool
+	// Page is <Func>Options.Page, a page-tree path pattern.
+	Page string
 	// Authorize is set when <Func>Options names an Authorize function, which
 	// the registration references at run time rather than reading it here.
 	Authorize bool
@@ -384,6 +386,11 @@ func readOptions(path, name string, expr ast.Expr, kind CapabilityKind, c *Capab
 			err = setBool(&c.AppOnly)
 		case kind == KindResource && key.Name == "Public":
 			err = setBool(&c.Public)
+		case key.Name == "Page":
+			err = setString(&c.Page)
+			if err == nil && !strings.HasPrefix(c.Page, "/") {
+				err = fmt.Errorf("%s: %s.Page must be a path of this site's page tree, such as \"/rooms/{id}\"", path, name)
+			}
 		case key.Name == "Authorize":
 			// A function, so it is not read here: the registration refers to
 			// it, and the compiler checks its type.
@@ -431,6 +438,7 @@ func CapabilityRegistration(packageName, importPath string, capabilities []Capab
 		OutputSchema: %s,
 		Annotations:  pwruntime.Annotations{Destructive: %t, Idempotent: %t, OpenWorld: %t},
 		Scope:        %q,%s
+		Page:         %q,
 		Visibility:   %s,
 		Call: func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error) {
 			in, err := %s(arguments)
@@ -449,7 +457,7 @@ func CapabilityRegistration(packageName, importPath string, capabilities []Capab
 		},
 	})
 `, c.ID, c.Title, c.Description, inputSchema, outputSchema, c.Destructive, c.Idempotent, c.OpenWorld,
-				c.Scope, authorizeField(c), visibility, input, c.Func, c.Output, c.Output, structured, text, next)
+				c.Scope, authorizeField(c), c.Page, visibility, input, c.Func, c.Output, c.Output, structured, text, next)
 		case KindResource:
 			fmt.Fprintf(&b, `	pwruntime.RegisterResource(pwruntime.Resource{
 		Name:         %q,
@@ -460,6 +468,7 @@ func CapabilityRegistration(packageName, importPath string, capabilities []Capab
 		InputSchema:  %s,
 		OutputSchema: %s,
 		Scope:        %q,%s
+		Page:         %q,
 		Public:       %t,
 		Read: func(ctx context.Context, arguments []byte) ([]byte, error) {
 			in, err := %s(arguments)
@@ -477,7 +486,7 @@ func CapabilityRegistration(packageName, importPath string, capabilities []Capab
 			return encode(nil, out), nil
 		},
 	})
-`, c.ID, c.Title, c.Description, c.URI, importPath+"."+c.Func, inputSchema, outputSchema, c.Scope, authorizeField(c), c.Public,
+`, c.ID, c.Title, c.Description, c.URI, importPath+"."+c.Func, inputSchema, outputSchema, c.Scope, authorizeField(c), c.Page, c.Public,
 				input, c.Func, c.Output, c.Output)
 		}
 	}

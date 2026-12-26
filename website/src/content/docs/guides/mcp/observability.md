@@ -2,7 +2,7 @@
 title: Observing agents
 description: Read the spans the MCP endpoint records under the OpenTelemetry MCP conventions, follow an agent's own trace through a tool call, and find the calls a model got wrong.
 sidebar:
-  order: 8
+  order: 9
 ---
 
 When a person reports a problem, you open the trace of their page request. When

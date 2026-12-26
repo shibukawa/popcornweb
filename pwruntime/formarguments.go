@@ -96,10 +96,15 @@ func toolProblem(err error) (Problem, bool) {
 // bearer caller is held to the tool's. The returned error is a Problem, or one
 // MapProblem maps.
 func CallFormOperation(ctx context.Context, operations []string, operation string, values map[string][]string) (string, error) {
+	return DefaultCapabilities.CallFormOperation(ctx, operations, operation, values)
+}
+
+// CallFormOperation is the package function's work, against this set.
+func (s *CapabilitySet) CallFormOperation(ctx context.Context, operations []string, operation string, values map[string][]string) (string, error) {
 	if !slices.Contains(operations, operation) {
 		return "", BadRequest(Problem{Code: "unknown_action", Message: "no operation on this page matches the submitted selector"})
 	}
-	tool, ok := DefaultCapabilities.Tool(operation)
+	tool, ok := s.Tool(operation)
 	if !ok {
 		return "", NotFound(Problem{Code: "unknown_operation", Message: "the operation " + operation + " is not registered"})
 	}

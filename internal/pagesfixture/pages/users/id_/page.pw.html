@@ -17,6 +17,7 @@ export component Page(id: string, page: int?): html {
   <section>
     <h1 on-click="highlight">{user.Name}</h1>
     <p>page {page}</p>
+    <p class="directory">{context.Title}</p>
     <form server-action="users.retire">
       <input type="hidden" name="id" value={id}/>
       <input type="text" name="reason" required/>

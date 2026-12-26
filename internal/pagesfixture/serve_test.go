@@ -8,6 +8,8 @@
 package pagesfixture_test
 
 import (
+	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -77,6 +79,8 @@ func TestPagesServeDiscoveredRoutes(t *testing.T) {
 		{"/", []string{"<h1>home</h1>"}},
 		{"/users/42?page=3", []string{
 			"<p>page 3</p>",
+			// The directory context of /users ran, and the page read it.
+			`<p class="directory">Staff</p>`,
 			// The heading is the load: users.Get ran with the route's id. A
 			// client handler is lowered away and named on the element, so the
 			// runtime finds every bound element with one indexed query.
@@ -332,5 +336,45 @@ func TestPagesRouteTable(t *testing.T) {
 		if route.Dir != directory {
 			t.Errorf("%s: directory %q, want %q", route.Pattern, route.Dir, directory)
 		}
+	}
+}
+
+// The tree registers itself for MCP Apps: a page drawn alone, with its
+// directory context and its load but no layout and no document, and the
+// operations its forms name.
+func TestPagesDrawAPageForAnMCPApp(t *testing.T) {
+	views := pwruntime.RegisteredPages()
+	if views == nil {
+		t.Fatal("the tree registered no pages")
+	}
+	html, err := views.Render(context.Background(), "/users/42?page=3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"<h1", "user 42", "<p>page 3</p>", `<p class="directory">Staff</p>`,
+		`<input type="hidden" name="_action" value="users.retire" />`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %q:\n%s", want, html)
+		}
+	}
+	if strings.Contains(html, `<main class="app">`) || strings.Contains(html, "<html") {
+		t.Errorf("a layout or the document was drawn:\n%s", html)
+	}
+	// A view's form is sent as a tool call, so it is drawn with no token.
+	if !strings.Contains(html, `name="_csrf" value=""`) {
+		t.Errorf("a view's form carries a token:\n%s", html)
+	}
+
+	if _, err := views.Render(context.Background(), "/nowhere"); !errors.Is(err, pwruntime.ErrPageNotFound) {
+		t.Errorf("an unknown path: %v", err)
+	}
+	if _, err := views.Render(context.Background(), "/users/missing"); pwruntime.MapProblem(err).Status != http.StatusNotFound {
+		t.Errorf("a load that found nothing: %v", err)
+	}
+	if got := views.Operations("/users/42"); !slices.Equal(got, []string{"users.retire"}) {
+		t.Errorf("operations %v", got)
+	}
+	if got := views.Operations("/"); got != nil {
+		t.Errorf("the home page names no operation: %v", got)
 	}
 }

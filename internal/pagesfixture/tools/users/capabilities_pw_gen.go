@@ -19,6 +19,7 @@ func init() {
 		OutputSchema: RetiredSchema,
 		Annotations:  pwruntime.Annotations{Destructive: true, Idempotent: false, OpenWorld: true},
 		Scope:        "",
+		Page:         "",
 		Visibility:   pwruntime.VisibleToModelAndApp,
 		Call: func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error) {
 			in, err := BindObjectRetireInput(arguments)

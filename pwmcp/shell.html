@@ -1,0 +1,154 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  body { margin: 0; font-family: system-ui, sans-serif; }
+  #pw-error { margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border-left: 3px solid #b42318; background: #fef3f2; color: #7a271a; }
+  #pw-error[hidden] { display: none; }
+  .pw-field-error { display: block; color: #b42318; font-size: 0.875em; }
+</style>
+</head>
+<body>
+<div id="pw-error" role="alert" hidden></div>
+<main id="pw-page"></main>
+<script>
+// The shell of a Popcorn Web site's MCP App. It shows the page a tool result
+// carries in _meta, drawn on the server, and turns the page's links and forms
+// into calls of the site's page tools, through the host.
+(() => {
+  "use strict";
+  const ORIGIN = "__POPCORNWEB_ORIGIN__";
+  const RENDER = "popcornweb.page.render";
+  const SUBMIT = "popcornweb.page.submit";
+  const PATH = "popcornweb/path";
+  const HTML = "popcornweb/html";
+  const SELECTOR = "_action";
+  const base = ORIGIN || "https://popcornweb.invalid";
+  const page = document.getElementById("pw-page");
+  const alert = document.getElementById("pw-error");
+  const pending = new Map();
+  let nextId = 1;
+  let path = "/";
+
+  const post = (message) => window.parent.postMessage(Object.assign({ jsonrpc: "2.0" }, message), "*");
+  const notify = (method, params) => post({ method, params });
+  const request = (method, params) => new Promise((resolve, reject) => {
+    const id = nextId++;
+    pending.set(id, { resolve, reject });
+    post({ id, method, params });
+  });
+
+  const textOf = (result) => (result.content || [])
+    .filter((block) => block.type === "text").map((block) => block.text).join("\n");
+
+  function fail(message, fields) {
+    alert.textContent = message;
+    alert.hidden = false;
+    for (const field of fields || []) {
+      const input = page.querySelector(`[name="${CSS.escape(field.field)}"]`);
+      if (!input) continue;
+      const note = document.createElement("span");
+      note.className = "pw-field-error";
+      note.textContent = field.message;
+      input.insertAdjacentElement("afterend", note);
+    }
+  }
+
+  function clearErrors() {
+    alert.hidden = true;
+    for (const note of page.querySelectorAll(".pw-field-error")) note.remove();
+  }
+
+  function show(result) {
+    if (!result) return;
+    clearErrors();
+    if (result.isError) {
+      fail(textOf(result), result.structuredContent && result.structuredContent.fields);
+      return;
+    }
+    const meta = result._meta || {};
+    if (typeof meta[HTML] !== "string") return;
+    if (typeof meta[PATH] === "string") path = meta[PATH];
+    page.innerHTML = meta[HTML];
+  }
+
+  async function call(name, args) {
+    try {
+      show(await request("tools/call", { name, arguments: args }));
+    } catch (error) {
+      fail(error && error.message ? error.message : String(error));
+    }
+  }
+
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent) return;
+    const message = event.data;
+    if (!message || message.jsonrpc !== "2.0") return;
+    if (message.method === undefined) {
+      const waiting = pending.get(message.id);
+      if (!waiting) return;
+      pending.delete(message.id);
+      if (message.error) waiting.reject(new Error(message.error.message));
+      else waiting.resolve(message.result);
+      return;
+    }
+    if (message.method === "ui/notifications/tool-result") {
+      show(message.params);
+    } else if (message.id !== undefined) {
+      if (message.method === "ui/resource-teardown") post({ id: message.id, result: {} });
+      else post({ id: message.id, error: { code: -32601, message: "method not found" } });
+    }
+  });
+
+  // A link to this site is drawn here. Any other is the host's to open.
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    if (!link) return;
+    const href = link.getAttribute("href");
+    if (href.startsWith("#")) return;
+    event.preventDefault();
+    const url = new URL(href, base + path);
+    if (url.origin === base) call(RENDER, { path: url.pathname + url.search });
+    else request("ui/open-link", { url: url.href }).catch((error) => fail(error.message));
+  });
+
+  // A form that names an operation runs it, as its browser POST would.
+  document.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    event.preventDefault();
+    const data = new FormData(form, event.submitter);
+    const operation = data.get(SELECTOR);
+    if (typeof operation !== "string" || operation === "") {
+      fail("This form cannot be sent from here.");
+      return;
+    }
+    const fields = {};
+    for (const [name, value] of data) {
+      if (name === SELECTOR || typeof value !== "string") continue;
+      fields[name] = name in fields ? [].concat(fields[name], value) : value;
+    }
+    call(SUBMIT, { path, operation, fields });
+  });
+
+  let lastHeight = 0;
+  new ResizeObserver(() => {
+    const height = Math.ceil(document.documentElement.getBoundingClientRect().height);
+    if (height === lastHeight) return;
+    lastHeight = height;
+    notify("ui/notifications/size-changed", { width: Math.ceil(document.documentElement.scrollWidth), height });
+  }).observe(document.documentElement);
+
+  request("ui/initialize", {
+    appInfo: { name: "popcornweb", version: "1" },
+    appCapabilities: {},
+    protocolVersion: "2026-01-26",
+  }).then(() => notify("ui/notifications/initialized", {}))
+    .catch((error) => fail(error.message));
+})();
+</script>
+</body>
+</html>

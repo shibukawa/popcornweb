@@ -18,7 +18,7 @@ type JoinInput struct {
 }
 
 // JoinOptions: joining again changes nothing, and joining loses nothing.
-var JoinOptions = pw.ToolOptions{Title: "Join an auction room", Effect: pw.EffectAdditive, Idempotent: true, ClosedWorld: true, Authorize: viewer.SignedIn}
+var JoinOptions = pw.ToolOptions{Title: "Join an auction room", Effect: pw.EffectAdditive, Idempotent: true, ClosedWorld: true, Authorize: viewer.SignedIn, Page: "/rooms/{roomId}"}
 
 // Join adds the caller to an open room's bidders, which rooms.bid requires.
 // The host of a room cannot join it.
