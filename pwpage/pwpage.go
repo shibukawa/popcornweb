@@ -11,9 +11,13 @@
 package pwpage
 
 import (
+	"context"
+	"io"
 	"net/http"
 
 	"github.com/shibukawa/popcornweb/pw"
+	"github.com/shibukawa/popcornweb/pwruntime"
+	"github.com/shibukawa/tinybind-go/htmlbind"
 )
 
 // Router is what the generated Register installs on. Registration needs one
@@ -47,4 +51,11 @@ type Option = pw.HTMLOption
 func Render(w http.ResponseWriter, r *http.Request, wrappers []Wrapper, leaf Fragment, options ...Option) error {
 	pw.WriteHTMLPage(w, r, wrappers, leaf, options...)
 	return nil
+}
+
+// RenderFragment renders a page alone, with no layout and no document shell,
+// for the page tree's generated RenderFragment. ctx is what the route's
+// directory contexts returned, and the page's loads run under it.
+func RenderFragment(ctx context.Context, w io.Writer, leaf Fragment, options ...Option) error {
+	return htmlbind.Render(w, leaf, append(pwruntime.FragmentOptions(ctx), options...)...)
 }

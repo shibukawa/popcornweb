@@ -452,6 +452,34 @@ func TestAgentOverMCP(t *testing.T) {
 	}
 }
 
+// An MCP Apps host is shown the room page itself: the tool names it as its
+// view, and the result carries the page drawn for alice, with no layout.
+func TestAHostShowsTheRoomPage(t *testing.T) {
+	server := app(t)
+	alice := signIn(t, server, "alice")
+	host := pwtest.NewAgent(t, signedInAgent{alice}, "/mcp").AsHost()
+	tools := map[string]pwtest.Tool{}
+	for _, tool := range host.Tools() {
+		tools[tool.Name] = tool
+	}
+	// The model calls the bundle rooms.write, as TestAgentOverMCP lists it.
+	if view := tools["rooms.write"].View; !strings.HasPrefix(view, "ui://") || !strings.HasSuffix(view, "/shell") {
+		t.Fatalf("rooms.write names no view: %+v", tools["rooms.write"])
+	}
+	created := host.Call("rooms.write", `{"action":"create","args":{"title":"Shown to a host","subject":"Lamp","starting_amount":"5"}}`)
+	if created.IsError || created.Page != "/rooms/1" || !strings.Contains(created.PageHTML, "Shown to a host") {
+		t.Fatalf("rooms.create: %+v", created)
+	}
+	if strings.Contains(created.PageHTML, "<html") {
+		t.Errorf("the document was drawn:\n%s", created.PageHTML)
+	}
+	// A link inside the view draws the page it names.
+	lobby := host.Call("popcornweb.page.render", `{"path":"/"}`)
+	if lobby.IsError || !strings.Contains(lobby.PageHTML, "Shown to a host") {
+		t.Errorf("popcornweb.page.render: %+v", lobby)
+	}
+}
+
 // callOperation calls an operation by its ID however the endpoint exposes it:
 // as a tool of its own, or as an action of the tool its risk tier shares
 // (server.mcp_bundle = "tier", the default).

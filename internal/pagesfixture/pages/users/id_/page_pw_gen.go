@@ -5,10 +5,13 @@ package id_
 import (
 	"context"
 
+	users2 "github.com/shibukawa/popcornweb/internal/pagesfixture/pages/users"
 	users "github.com/shibukawa/popcornweb/internal/pagesfixture/resources/users"
 	"github.com/shibukawa/tinybind-go/htmlbind"
 	"github.com/shibukawa/tinybind-go/htmlbind/delta"
 )
+
+var _ *users2.Directory
 
 type PageParams struct {
 	Id   string
@@ -78,6 +81,10 @@ var planPagePlan = &htmlbind.Plan[PageParams]{
 						return ""
 					}
 					return htmlbind.FormatInt(*(p.Outer.Page))
+				}),
+				planPageOpsLoadsOps.Static("</p> <p class=\"directory\">"),
+				planPageOpsLoadsOps.TextCtx(func(ctx context.Context, p planPageOpsLoads) string {
+					return htmlbind.BindingValue[users2.Directory](ctx, "users").Title
 				}),
 				planPageOpsLoadsOps.Static("</p> <form data-tb-action=\"/_tool/users.retire\" method=\"post\"><input type=\"hidden\" name=\"_action\" value=\"users.retire\" />"),
 				planPageOpsLoadsOps.CSRFField("_csrf"),

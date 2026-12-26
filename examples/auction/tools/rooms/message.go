@@ -21,7 +21,7 @@ type MessageInput struct {
 }
 
 // MessageOptions: a comment adds to the room's history and loses nothing.
-var MessageOptions = pw.ToolOptions{Title: "Comment in an auction room", Effect: pw.EffectAdditive, ClosedWorld: true, Authorize: viewer.SignedIn}
+var MessageOptions = pw.ToolOptions{Title: "Comment in an auction room", Effect: pw.EffectAdditive, ClosedWorld: true, Authorize: viewer.SignedIn, Page: "/rooms/{roomId}"}
 
 // Message posts the host's comment to everyone in an open room. Only the
 // room's host may comment.

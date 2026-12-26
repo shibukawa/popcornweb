@@ -2,7 +2,7 @@
 title: Testing agents
 description: Assert what an agent sees with pwtest.Agent, next to the tests of what a person sees, and run the OAuth flow end to end the way plugin/auth/mcpe2e does.
 sidebar:
-  order: 7
+  order: 8
 ---
 
 An application with two audiences needs tests from both sides. A browser test
@@ -114,7 +114,10 @@ When the protocol error is what you expect, use `CallRaw`, which returns it as a
 
 Two variations cover the other kinds of client. `AsHost()` returns an agent that
 declares the MCP Apps extension, as Claude or ChatGPT do, so it is also shown
-the app-only operations and every bundled operation under its own name. Setting
+the app-only operations and every bundled operation under its own name. Its
+tools report the `View` a host would open, and its results the `Page` and
+`PageHTML` it would show, as [Pages in an MCP App](/guides/mcp/apps/#testing)
+describes. Setting
 `agent.Origin` sends an `Origin` header, which is how a test proves a foreign
 page is refused.
 

@@ -127,6 +127,12 @@ charges a card is open-world, and the default already says so.
 form or the browser calls it, and it costs nothing from the model's tool budget.
 Use it for fine-grained UI operations such as reordering or saving a draft.
 
+`Page` names the page of the site that shows the tool's result, such as
+`"/rooms/{roomId}"`. A host that supports MCP Apps then shows that page beside
+the answer, drawn on the server for the caller.
+[Pages in an MCP App](/guides/mcp/apps/) covers how the pattern is filled and
+which tools should have one.
+
 `Title` is the short name a client shows. `Scope` and `Authorize` decide who may
 call the tool, as [Authorization](/guides/mcp/authorization/) explains. As with
 Resources, `Authorize` is for a rule about the caller ("signed in", "an

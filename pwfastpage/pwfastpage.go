@@ -10,7 +10,12 @@
 package pwfastpage
 
 import (
+	"context"
+	"io"
+
 	"github.com/shibukawa/popcornweb/pwfast"
+	"github.com/shibukawa/popcornweb/pwruntime"
+	"github.com/shibukawa/tinybind-go/htmlbind"
 	"github.com/shibukawa/tinygodriver/fasthttp"
 )
 
@@ -41,4 +46,19 @@ type Option = pwfast.HTMLOption
 func Render(r *fasthttp.RequestCtx, wrappers []Wrapper, leaf Fragment, options ...Option) error {
 	pwfast.WriteHTMLPage(r, wrappers, leaf, options...)
 	return nil
+}
+
+// RenderFragment renders a page alone, with no layout and no document shell,
+// for the page tree's generated RenderFragment. ctx is what the route's
+// directory contexts returned, and the page's loads run under it.
+func RenderFragment(ctx context.Context, w io.Writer, leaf Fragment, options ...Option) error {
+	return htmlbind.Render(w, leaf, append(pwruntime.FragmentOptions(ctx), options...)...)
+}
+
+// WithContext is the context a page's render runs under: the request value
+// itself, or the context the route's directory contexts returned. The
+// generated handler passes it, because the request value cannot carry another
+// context, and without it the page's loads would run under none.
+func WithContext(ctx context.Context) Option {
+	return htmlbind.WithContext(ctx)
 }

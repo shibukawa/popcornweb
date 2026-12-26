@@ -2,7 +2,7 @@
 title: The MCP endpoint
 description: Turn on the MCP endpoint with server.mcp and server.mcp_origin, understand the Origin check it enforces, and connect Claude Code, ChatGPT or VS Code to it.
 sidebar:
-  order: 4
+  order: 5
 ---
 
 The `resources/` and `tools/` trees are compiled into every build, and a page

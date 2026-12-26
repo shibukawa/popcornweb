@@ -327,6 +327,65 @@ from outside, exactly as it wraps a classic handler's page. So a layout holds
 site chrome, a page holds page content, and neither repeats the shell. A
 `document.pw.html` placed inside the tree is not applied.
 
+## Directory contexts
+
+A layout draws chrome, and only a browser draws layouts. An
+[MCP Apps host](/guides/mcp/apps/) shows the page alone, without them. So state
+that every page below a directory needs, such as the organization a URL names,
+does not belong in a layout. It belongs in a `context.go`, which runs for the
+browser and for a host alike:
+
+```go
+// pages/orgs/org_/context.go
+package org_
+
+import (
+	"context"
+
+	"example.com/app/internal/store"
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// Org is what every page below /orgs/{org} reads as context.
+type Org struct {
+	Slug string
+	Name string
+}
+
+func Context(ctx context.Context, route RouteParams) (Org, error) {
+	org, err := store.Org(ctx, route.Org)
+	if err != nil {
+		return Org{}, pw.ErrNotFound
+	}
+	return Org{Slug: org.Slug, Name: org.Name}, nil
+}
+```
+
+A template below the directory reads the value as `context`, and a load's
+arguments may read it, which is how a context feeds the page's data:
+
+```html
+load projects = projects.List(org: context.Slug)
+
+export component Page(): html {
+<h1>{context.Name}</h1>
+<ul>{for p in projects.Items}<li>{p.Title}</li>{/for}</ul>
+}
+```
+
+`RouteParams` is the directory's own route parameters, so a context reads only
+the segments at or above it, like a layout. A directory with no page of its own
+still has one, because generation writes its `route_pw_gen.go`. Contexts run
+outermost first, before any load and before anything renders, and an error
+stops the page the way a load's error does. `pw.ErrNotFound` is a `404`.
+
+Keep a context small. Two pages reading one organization should not each load
+it, but a context is not where a page's own data goes. That is still a `load`,
+which an agent can read as a Resource. Two rules come from Go's packages. Declare
+the context's type in its own directory or outside the tree, never in the tree
+root's package, because route packages cannot import the root. And a route served
+by its own `func Load` runs no context.
+
 ## What is generated
 
 ```
@@ -336,12 +395,15 @@ pages/
 ├── page.pw.html
 ├── page_pw_gen.go       compiled page component
 ├── route_pw_gen.go      the route's parameters and decoder
-├── routes_pw_gen.go     Register, Routes, and Actions
-└── users/id_/
-    ├── page.pw.html
-    ├── page.go          optional pure helpers
-    ├── page_pw_gen.go
-    └── route_pw_gen.go
+├── routes_pw_gen.go     Register, RenderFragment, Routes, and Actions
+├── views_pw_gen.go      the tree's pages, registered for MCP Apps
+└── users/
+    ├── context.go       optional state every page below shares
+    └── id_/
+        ├── page.pw.html
+        ├── page.go      optional pure helpers
+        ├── page_pw_gen.go
+        └── route_pw_gen.go
 ```
 
 The registry lives in the tree root and nowhere else. The natural design puts a

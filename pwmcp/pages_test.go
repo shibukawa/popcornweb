@@ -295,6 +295,35 @@ func TestTheShellIsAnMCPAppView(t *testing.T) {
 	}
 }
 
+func TestABundleShowsAPageWhenEveryMemberDoes(t *testing.T) {
+	set := &pwruntime.CapabilitySet{}
+	for _, name := range []string{"rooms.join", "rooms.bid", "notes.add", "notes.pin"} {
+		page := "/rooms/{roomId}"
+		if name == "notes.pin" {
+			page = ""
+		}
+		set.RegisterTool(pwruntime.Tool{
+			Name: name, InputSchema: `{"type":"object"}`, Annotations: pwruntime.Annotations{Idempotent: true}, Page: page,
+			Call: func(context.Context, []byte) (pwruntime.ToolOutcome, error) {
+				return pwruntime.ToolOutcome{Structured: []byte(`{"roomId":4}`)}, nil
+			},
+		})
+	}
+	s := NewServer(Implementation{Name: "app", Version: "1"}, WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))))
+	Mount(s, set, MountOptions{ResourceBase: resourceBase, Bundle: true, Pages: fakePages})
+	metas := toolMetas(t, s, true)
+	if got := metas["rooms.write"]; got != `{"ui":{"resourceUri":"ui://app/shell"}}` {
+		t.Errorf("rooms.write: %q", got)
+	}
+	if got := metas["notes.write"]; got != "" {
+		t.Errorf("notes.write has a member with no page: %q", got)
+	}
+	r := callResult(t, s, `"name":"rooms.write","arguments":{"action":"bid","args":{}}`, true)
+	if r.IsError || r.Meta[MetaPagePath] != "/rooms/4" {
+		t.Errorf("a call through the bundle: %+v", r)
+	}
+}
+
 func TestASiteWithoutPagesShowsNone(t *testing.T) {
 	s := pagesServer(t, nil)
 	if got := toolMetas(t, s, true)["rooms.create"]; got != "" {

@@ -332,7 +332,9 @@ func (m *mounted) listTools(ctx context.Context, call *Call) (json.RawMessage, e
 			continue
 		}
 		if exposed.Bundled() {
-			tools = append(tools, bundleWire(exposed, members))
+			entry := bundleWire(exposed, members)
+			entry.Meta = m.bundleMeta(members, host)
+			tools = append(tools, entry)
 		} else {
 			tools = append(tools, members[0].wire(m.toolMeta(members[0], host, false)))
 		}

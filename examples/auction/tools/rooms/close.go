@@ -19,7 +19,7 @@ type CloseInput struct {
 
 // CloseOptions leaves Effect at its destructive default: closing ends the
 // auction for good, so a host asks a person before an agent does it.
-var CloseOptions = pw.ToolOptions{Title: "Close an auction room", ClosedWorld: true, Authorize: viewer.SignedIn}
+var CloseOptions = pw.ToolOptions{Title: "Close an auction room", ClosedWorld: true, Authorize: viewer.SignedIn, Page: "/rooms/{roomId}"}
 
 // Close ends the auction in an open room: no further bids or comments are
 // accepted, and the highest bid wins. Only the room's host may close it.

@@ -287,7 +287,8 @@ func (m *mounted) pageMeta(ctx context.Context, op *operation, path string) (jso
 			result, err := m.pageFailure(ctx, path, err)
 			return nil, result, err
 		}
-		if !errors.Is(err, pwruntime.ErrPageNotFound) && !errors.As(err, new(*pwruntime.AuthorizationError)) {
+		if !errors.Is(err, pwruntime.ErrPageNotFound) && !errors.As(err, new(*pwruntime.AuthorizationError)) &&
+			pwruntime.MapProblem(err).Status >= http.StatusInternalServerError {
 			m.logger.logger.ErrorContext(ctx, "mcp page render failed", "tool", op.name, "path", path, "error", err)
 		}
 		return nil, nil, nil
@@ -336,6 +337,23 @@ func (m *mounted) toolMeta(op *operation, host bool, appOnly bool) json.RawMessa
 		return nil
 	}
 	meta, _ := json.Marshal(map[string]any{"ui": ui})
+	return meta
+}
+
+// bundleMeta is a bundle's _meta for a host: the shell as its view when every
+// member shows a page. A call through the bundle runs one member, and its
+// result carries that member's page. A bundle with a member that shows none
+// names no view, so a host never opens an empty one.
+func (m *mounted) bundleMeta(members []*operation, host bool) json.RawMessage {
+	if !host || m.shellURI == "" {
+		return nil
+	}
+	for _, op := range members {
+		if op.page == "" {
+			return nil
+		}
+	}
+	meta, _ := json.Marshal(map[string]any{"ui": map[string]any{"resourceUri": m.shellURI}})
 	return meta
 }
 

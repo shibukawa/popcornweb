@@ -313,6 +313,65 @@ export component Layout(children: html): html {
 まったく同じようにその内側で描画されます。だからページテンプレートはページの内容だけ
 を持ちます。ツリーの中に置かれた `document.pw.html` は適用されません。
 
+## ディレクトリコンテキスト
+
+レイアウトが描くのは枠で、レイアウトを描くのはブラウザだけです。
+[MCP Apps のホスト](/ja/guides/mcp/apps/)はページだけを、レイアウトなしで表示します。
+ですから、URL が指す組織のように、あるディレクトリより下の全ページが必要とする状態は
+レイアウトに置きません。`context.go` に置きます。こちらはブラウザでもホストでも
+同じように動きます。
+
+```go
+// pages/orgs/org_/context.go
+package org_
+
+import (
+	"context"
+
+	"example.com/app/internal/store"
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+// Org は /orgs/{org} より下の全ページが context として読む値です。
+type Org struct {
+	Slug string
+	Name string
+}
+
+func Context(ctx context.Context, route RouteParams) (Org, error) {
+	org, err := store.Org(ctx, route.Org)
+	if err != nil {
+		return Org{}, pw.ErrNotFound
+	}
+	return Org{Slug: org.Slug, Name: org.Name}, nil
+}
+```
+
+ディレクトリより下のテンプレートは、この値を `context` という名前で読みます。
+load の引数からも読めるので、コンテキストからページのデータへ値を渡せます。
+
+```html
+load projects = projects.List(org: context.Slug)
+
+export component Page(): html {
+<h1>{context.Name}</h1>
+<ul>{for p in projects.Items}<li>{p.Title}</li>{/for}</ul>
+}
+```
+
+`RouteParams` はそのディレクトリ自身のルート引数です。ですからコンテキストが読めるのは、
+レイアウトと同じく自分以上のセグメントだけです。自分のページを持たないディレクトリにも
+`RouteParams` はあります。生成がそのディレクトリの `route_pw_gen.go` を書くからです。
+コンテキストは外側から順に、どの load よりも先に、描画が始まる前に動きます。エラーは
+load のエラーと同じくページを止め、`pw.ErrNotFound` なら `404` です。
+
+コンテキストは小さく保ちます。1つの組織を読む2つのページがそれぞれ組織を load する
+必要はありませんが、ページ固有のデータを置く場所ではありません。それは引き続き `load`
+で読み、エージェントもリソースとして読めるようにしておきます。Go のパッケージの性質から
+規則が2つあります。コンテキストの型は、そのディレクトリかツリーの外で宣言し、ツリー
+最上位のパッケージには置きません。各ページのパッケージは、最上位のパッケージを import
+できないからです。また、独自の `func Load` で応えるルートではコンテキストは動きません。
+
 ## 生成されるもの
 
 ```
@@ -322,12 +381,15 @@ pages/
 ├── page.pw.html
 ├── page_pw_gen.go       コンパイル済みページコンポーネント
 ├── route_pw_gen.go      そのルートの引数とデコーダ
-├── routes_pw_gen.go     Register、Routes、Actions
-└── users/id_/
-    ├── page.pw.html
-    ├── page.go          任意の純粋な補助関数
-    ├── page_pw_gen.go
-    └── route_pw_gen.go
+├── routes_pw_gen.go     Register、RenderFragment、Routes、Actions
+├── views_pw_gen.go      MCP Apps 向けに登録したツリーのページ
+└── users/
+    ├── context.go       任意。下の全ページが共有する状態
+    └── id_/
+        ├── page.pw.html
+        ├── page.go      任意の純粋な補助関数
+        ├── page_pw_gen.go
+        └── route_pw_gen.go
 ```
 
 レジストリはツリーのルートに置かれ、他のどこにも置かれません。自然な設計は各ページの

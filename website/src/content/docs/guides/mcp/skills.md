@@ -2,7 +2,7 @@
 title: Skills
 description: Ship instructions for the agents that use your application in a skills/ tree, served through the MCP Skills extension and costing a model nothing until a host activates one.
 sidebar:
-  order: 6
+  order: 7
 ---
 
 A tool's description tells a model what one operation does. It is a poor place

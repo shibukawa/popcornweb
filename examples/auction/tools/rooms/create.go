@@ -25,7 +25,7 @@ type CreateInput struct {
 
 // CreateOptions: opening a room loses nothing and touches nothing outside
 // the application.
-var CreateOptions = pw.ToolOptions{Title: "Open an auction room", Effect: pw.EffectAdditive, ClosedWorld: true, Authorize: viewer.SignedIn}
+var CreateOptions = pw.ToolOptions{Title: "Open an auction room", Effect: pw.EffectAdditive, ClosedWorld: true, Authorize: viewer.SignedIn, Page: "/rooms/{roomId}"}
 
 // Create opens a new auction room hosted by the caller, and returns its id.
 // Bidding opens at once: others join with rooms.join and bid with rooms.bid.

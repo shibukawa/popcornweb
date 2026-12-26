@@ -2,7 +2,7 @@
 title: MCP エンドポイント
 description: server.mcp と server.mcp_origin で MCP エンドポイントを有効にし、それが行う Origin の検査を理解して、Claude Code、ChatGPT、VS Code からつなぎます。
 sidebar:
-  order: 4
+  order: 5
 ---
 
 `resources/` と `tools/` のツリーはどのビルドにも入っていて、エージェントがつながって
