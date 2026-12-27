@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="558" viewBox="0 0 840 558"
+     style="background: transparent; color-scheme: light dark;" role="img">
+  <style>
+    .d { --line: light-dark(#8a94a6, #676f7f); --ink: light-dark(#4a5263, #a4acbb); }
+    .d rect { fill: none; stroke: var(--line); stroke-width: 1.5; }
+    .d rect.future { stroke-dasharray: 5 4; }
+    .d path, .d line { stroke: var(--line); stroke-width: 1.5; fill: none; }
+    .d line.life { stroke-dasharray: 3 4; }
+    .d path.arrow, .d line.arrow { marker-end: url(#head); }
+    .d text { fill: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .title { font-size: 15px; font-weight: 600; }
+    .body { font-size: 13px; }
+    .edge { font-size: 12px; }
+    .note { font-size: 12px; font-style: italic; }
+  </style>
+  <defs><marker id="head" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" style="fill: light-dark(#8a94a6, #676f7f); stroke: none"/></marker></defs>
+  <g class="d">
+    <rect x="40" y="14" width="220" height="50" rx="8"/>
+    <text class="title" x="150" y="36" text-anchor="middle">AI chat host</text>
+    <text class="edge" x="150" y="54" text-anchor="middle">Claude, ChatGPT, …</text>
+    <line class="life" x1="150" y1="64" x2="150" y2="540"/>
+    <rect x="310" y="14" width="220" height="50" rx="8"/>
+    <text class="title" x="420" y="36" text-anchor="middle">View</text>
+    <text class="edge" x="420" y="54" text-anchor="middle">an iframe in the chat</text>
+    <line class="life" x1="420" y1="64" x2="420" y2="540"/>
+    <rect x="580" y="14" width="220" height="50" rx="8"/>
+    <text class="title" x="690" y="36" text-anchor="middle">Popcorn Web</text>
+    <text class="edge" x="690" y="54" text-anchor="middle">/mcp</text>
+    <line class="life" x1="690" y1="64" x2="690" y2="540"/>
+    <line class="arrow" x1="150" y1="96" x2="684" y2="96"/>
+    <text class="body" x="420.0" y="88" text-anchor="middle">resources/read ui://…/page</text>
+    <text class="edge" x="420.0" y="112" text-anchor="middle">to open a view: the HTML it starts from</text>
+    <line class="arrow" x1="690" y1="152" x2="156" y2="152"/>
+    <text class="body" x="420.0" y="144" text-anchor="middle">the view's HTML</text>
+    <line class="arrow" x1="150" y1="194" x2="684" y2="194"/>
+    <text class="body" x="420.0" y="186" text-anchor="middle">tools/call rooms.create</text>
+    <text class="edge" x="420.0" y="210" text-anchor="middle">the model chose the tool and its arguments</text>
+    <line class="arrow" x1="690" y1="250" x2="156" y2="250"/>
+    <text class="body" x="420.0" y="242" text-anchor="middle">structuredContent, and the page in _meta</text>
+    <text class="edge" x="420.0" y="266" text-anchor="middle">the model reads the first; only the view gets the second</text>
+    <line class="arrow" x1="150" y1="306" x2="414" y2="306"/>
+    <text class="body" x="285.0" y="298" text-anchor="middle">ui/notifications/tool-result</text>
+    <text class="note" x="432" y="330" text-anchor="start">draws the page; keeps its path, since it has no URL</text>
+    <line class="arrow" x1="420" y1="366" x2="156" y2="366"/>
+    <text class="body" x="285.0" y="358" text-anchor="middle">tools/call popcornweb.page.render</text>
+    <text class="edge" x="285.0" y="382" text-anchor="middle">a link was followed inside the view</text>
+    <line class="arrow" x1="150" y1="422" x2="684" y2="422"/>
+    <text class="body" x="420.0" y="414" text-anchor="middle">the same call, with the host's token</text>
+    <line class="arrow" x1="690" y1="464" x2="156" y2="464"/>
+    <text class="body" x="420.0" y="456" text-anchor="middle">the next page</text>
+    <line class="arrow" x1="150" y1="506" x2="414" y2="506"/>
+    <text class="body" x="285.0" y="498" text-anchor="middle">the result</text>
+  </g>
+</svg>
