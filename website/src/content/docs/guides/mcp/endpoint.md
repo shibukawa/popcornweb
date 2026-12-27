@@ -49,6 +49,16 @@ which answers the server's name and version and what it offers: tools,
 resources, and, when the application has a `skills/` tree, the
 [Skills extension](/guides/mcp/skills/).
 
+Clients of the 2025 revisions (2025-11-25, 2025-06-18 and 2025-03-26), which most
+hosts in use still speak, are answered on the same endpoint. They open with an
+`initialize` handshake and declare their capabilities once, there, instead of on
+every request. The endpoint stays stateless all the same: it writes what the
+client declared, such as support for [MCP Apps](/guides/mcp/apps/), into the
+`Mcp-Session-Id` it returns, and reads it back from each later request, so any
+instance of the application answers that client alike. The session ID grants
+nothing. It is the client's own declaration, and a client that alters it only
+changes what it is shown. Nothing needs configuring for either kind of client.
+
 From there the endpoint answers `tools/list` and `tools/call`,
 `resources/list`, `resources/templates/list` and `resources/read`. Every listing
 is filtered by who is asking, so it is marked private to that caller with a TTL

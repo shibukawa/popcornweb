@@ -130,7 +130,10 @@ type Response struct {
 	AllowAnyOrigin bool
 	// CacheControl, when set, is written as Cache-Control.
 	CacheControl string
-	Body         []byte
+	// SessionID, when set, is written as Mcp-Session-Id: the session a 2025
+	// initialize opened.
+	SessionID string
+	Body      []byte
 }
 
 // Serve answers one POST to the MCP endpoint.
@@ -189,6 +192,9 @@ func (s *Server) Serve(ctx context.Context, request Request) Response {
 	}
 	if !isStringOrNumber(envelope.ID) {
 		return errorResponse(nil, invalidRequest("id must be a string or a number"))
+	}
+	if isLegacy(envelope.Method, envelope.Params, header) {
+		return s.serveLegacy(ctx, header, envelope.ID, envelope.Method, envelope.Params)
 	}
 
 	meta, metaErr := readRequestMeta(envelope.Params)

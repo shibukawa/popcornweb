@@ -17,6 +17,10 @@
 // params._meta, and nothing is carried from one request to the next. A server
 // built on this package therefore needs no session store and runs unchanged
 // behind a load balancer or on a serverless platform.
+//
+// Clients of the 2025 revisions are answered too (legacy.go): initialize, ping,
+// and the same methods without the per-request _meta. That path stays
+// stateless as well, by carrying what the client declared in the session ID.
 package pwmcp
 
 // ProtocolVersion is the revision this package implements.
@@ -24,9 +28,8 @@ package pwmcp
 const ProtocolVersion = "2026-07-28"
 
 // supportedVersions is what server/discover advertises, and what an
-// UnsupportedProtocolVersion error lists. The 2025-11-25 handshake is a
-// separate path, still to be built. Until it exists, that version is not
-// claimed here.
+// UnsupportedProtocolVersion error lists: the revisions without a handshake.
+// The 2025 revisions, answered through initialize, are legacyVersions.
 var supportedVersions = []string{ProtocolVersion}
 
 // The keys of the request and result _meta objects. The spec reserves the
