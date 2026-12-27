@@ -71,9 +71,6 @@ func TestTheFastPageEmitterWritesTheSecondTransportsTree(t *testing.T) {
 		// it: without it a page's loads run under none, and cannot tell who is
 		// asking.
 		"pwfastpage.Render(r, wrappers, id_.Page(params), append(options[:len(options):len(options)], pwfastpage.WithContext(r))...)",
-		// A page alone, for an MCP App, built from the transport's request.
-		"fasthttpbind.FragmentRequest(ctx, path, fragmentPaths)",
-		"pwfastpage.RenderFragment(renderCtx, w, id_.Page(params), options...)",
 	} {
 		if !strings.Contains(registry, want) {
 			t.Errorf("the registry does not name %q:\n%s", want, registry)
@@ -82,6 +79,11 @@ func TestTheFastPageEmitterWritesTheSecondTransportsTree(t *testing.T) {
 	// net/http must not be imported: this is the tree the second build
 	// compiles, and the first transport appearing there is the thing the split
 	// exists to avoid.
+	// An MCP App is shown the whole document through the routes, so no page
+	// is rendered alone.
+	if strings.Contains(registry, "RenderFragment") {
+		t.Errorf("the registry emits RenderFragment:\n%s", registry)
+	}
 	if strings.Contains(registry, `"net/http"`) {
 		t.Errorf("the registry imported net/http:\n%s", registry)
 	}

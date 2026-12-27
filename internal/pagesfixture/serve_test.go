@@ -8,8 +8,6 @@
 package pagesfixture_test
 
 import (
-	"context"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -339,42 +337,19 @@ func TestPagesRouteTable(t *testing.T) {
 	}
 }
 
-// The tree registers itself for MCP Apps: a page drawn alone, with its
-// directory context and its load but no layout and no document, and the
-// operations its forms name.
-func TestPagesDrawAPageForAnMCPApp(t *testing.T) {
-	views := pwruntime.RegisteredPages()
-	if views == nil {
-		t.Fatal("the tree registered no pages")
+// The tree registers its routes for MCP Apps: the query inputs each page
+// reads, by which a tool's arguments fill its address, and the operations its
+// forms name, which are all a view's form may reach.
+func TestPagesRegisterTheirRoutesForMCPApps(t *testing.T) {
+	route, ok := pwruntime.MatchPageRoute("/users/42?page=3")
+	if !ok || route.Path != "/users/{id}" || !slices.Equal(route.Query, []string{"page"}) ||
+		!slices.Equal(route.Operations, []string{"users.retire"}) {
+		t.Errorf("%+v %v", route, ok)
 	}
-	html, err := views.Render(context.Background(), "/users/42?page=3")
-	if err != nil {
-		t.Fatal(err)
+	if route, ok := pwruntime.MatchPageRoute("/"); !ok || route.Operations != nil {
+		t.Errorf("the home page: %+v %v", route, ok)
 	}
-	for _, want := range []string{"<h1", "user 42", "<p>page 3</p>", `<p class="directory">Staff</p>`,
-		`<input type="hidden" name="_action" value="users.retire" />`} {
-		if !strings.Contains(html, want) {
-			t.Errorf("missing %q:\n%s", want, html)
-		}
-	}
-	if strings.Contains(html, `<main class="app">`) || strings.Contains(html, "<html") {
-		t.Errorf("a layout or the document was drawn:\n%s", html)
-	}
-	// A view's form is sent as a tool call, so it is drawn with no token.
-	if !strings.Contains(html, `name="_csrf" value=""`) {
-		t.Errorf("a view's form carries a token:\n%s", html)
-	}
-
-	if _, err := views.Render(context.Background(), "/nowhere"); !errors.Is(err, pwruntime.ErrPageNotFound) {
-		t.Errorf("an unknown path: %v", err)
-	}
-	if _, err := views.Render(context.Background(), "/users/missing"); pwruntime.MapProblem(err).Status != http.StatusNotFound {
-		t.Errorf("a load that found nothing: %v", err)
-	}
-	if got := views.Operations("/users/42"); !slices.Equal(got, []string{"users.retire"}) {
-		t.Errorf("operations %v", got)
-	}
-	if got := views.Operations("/"); got != nil {
-		t.Errorf("the home page names no operation: %v", got)
+	if _, ok := pwruntime.MatchPageRoute("/nowhere"); ok {
+		t.Errorf("an unknown path matched")
 	}
 }

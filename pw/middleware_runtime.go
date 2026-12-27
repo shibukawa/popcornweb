@@ -228,6 +228,9 @@ func documentationEndpoints(next http.Handler, config ServerConfig, catalog pwru
 	if mcp != nil {
 		mcpHandler = mcp.HTTPHandler()
 		directHandler = mcp.DirectHTTPHandler()
+		// A page shown in an MCP App is drawn by the routes beneath the
+		// endpoint, the ones a browser's request reaches from here.
+		mcp.SetPageRenderer(pageRenderer(next, mcp.Origin()))
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {

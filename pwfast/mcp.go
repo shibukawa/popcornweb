@@ -10,6 +10,8 @@ import (
 // answer identically. The body is already bounded by the server's
 // MaxRequestBodySize, the deployment's server.max_request_body.
 func serveMCP(r *fasthttp.RequestCtx, endpoint *pwmcp.Endpoint) {
+	// A page drawn for this call starts from this request's values.
+	r.SetUserValue(mcpRequestKey{}, r)
 	header := func(name string) string { return string(r.Request.Header.Peek(name)) }
 	response := endpoint.Serve(r, pwmcp.Request{
 		Method: string(r.Method()),

@@ -3,133 +3,163 @@ package pwruntime
 import (
 	"context"
 	"errors"
-	"io"
+	"net/url"
 	"strings"
 	"sync"
 
-	"github.com/shibukawa/tinybind-go/htmlbind"
 	tinybind "github.com/shibukawa/tinybind-go/httpbind"
 )
 
-// Pages is how an MCP App reaches the site's page tree. The page tree is the
-// view: the page a person opens in a browser is the same page a host shows in
-// its iframe, drawn on the server and handed over as HTML.
+// An MCP App shows the site's own pages. A host draws a view in an iframe and
+// reaches the application only through tool calls, so each page is drawn on
+// the server, as the whole document a browser would get for its path, and
+// handed to the view in a tool result. The page tree is the view; nothing is
+// written twice.
 //
-// Generated code registers it. A page drawn for a view has no layouts and no
-// document shell, because layouts are a browser's chrome. It does have the
-// shared state of its directories' contexts, which both surfaces need.
-type Pages struct {
-	// Render draws the page at path, which is a local path such as
-	// "/rooms/42", as an HTML fragment. It returns ErrPageNotFound when no
-	// page answers the path. The page's loads are authorized as a browser
-	// render's are, so a caller sees only what it may read.
-	Render func(ctx context.Context, path string) (string, error)
-	// Operations returns the operation IDs the forms of the page at path name.
-	// They are the only operations a view may submit from that page, as they
-	// are the only ones its browser POST route dispatches.
-	Operations func(path string) []string
-}
+// Two things here make that work. The page routes say, per path pattern,
+// which query inputs the page reads and which operations its forms name, so a
+// tool's arguments and result can be turned into a page address, and a view's
+// form can reach only what the page's own POST route would. And the renderer,
+// which a transport supplies, draws one path through the application's own
+// handler, under the caller's context.
 
-// ErrPageNotFound is what Pages.Render returns for a path no page answers.
-var ErrPageNotFound = errors.New("pwruntime: no page answers this path")
-
-var (
-	pagesMu         sync.Mutex
-	registeredTrees []Pages
-	registeredPages *Pages
-)
-
-// RegisterPages installs a page tree for MCP Apps. Generated code calls it
-// once per tree, at init. A site with several trees is drawn from the first
-// that answers a path, in the order they registered.
-func RegisterPages(pages Pages) {
-	pagesMu.Lock()
-	defer pagesMu.Unlock()
-	registeredTrees = append(registeredTrees, pages)
-	trees := append([]Pages(nil), registeredTrees...)
-	if len(trees) == 1 {
-		registeredPages = &trees[0]
-		return
-	}
-	registeredPages = &Pages{
-		Render: func(ctx context.Context, path string) (string, error) {
-			for _, tree := range trees[:len(trees)-1] {
-				if html, err := tree.Render(ctx, path); !errors.Is(err, ErrPageNotFound) {
-					return html, err
-				}
-			}
-			return trees[len(trees)-1].Render(ctx, path)
-		},
-		Operations: func(path string) []string {
-			for _, tree := range trees {
-				if operations := tree.Operations(path); operations != nil {
-					return operations
-				}
-			}
-			return nil
-		},
-	}
-}
-
-// RegisteredPages returns what RegisterPages installed, or nil when the site
-// registered none. Without pages, no tool shows a view.
-func RegisteredPages() *Pages {
-	pagesMu.Lock()
-	defer pagesMu.Unlock()
-	return registeredPages
-}
-
-// PageRoute is one route of a page tree, as FragmentPages matches it: its path
-// pattern in net/http spelling, and the operations its forms name.
+// PageRoute is one route of a page tree: its path pattern in net/http
+// spelling, the query inputs its page reads, and the operations its forms
+// name. Generated code registers them.
 type PageRoute struct {
 	Path       string
+	Query      []string
 	Operations []string
 }
 
-// FragmentPages builds a tree's Pages from its generated RenderFragment and its
-// routes. A path no route matches is ErrPageNotFound, so the next tree is
-// tried; a route that matched and then failed, such as a load that found
-// nothing, keeps its own error.
-func FragmentPages(render func(ctx context.Context, w io.Writer, path string, options ...htmlbind.Option) error, routes []PageRoute) Pages {
+var (
+	pageRoutesMu sync.Mutex
+	pageRoutes   []PageRoute
+)
+
+// RegisterPageRoutes adds a page tree's routes. Generated code calls it once
+// per tree, at init. A site with several trees matches a path against them in
+// the order they registered.
+func RegisterPageRoutes(routes []PageRoute) {
+	pageRoutesMu.Lock()
+	defer pageRoutesMu.Unlock()
+	pageRoutes = append(pageRoutes, routes...)
+}
+
+// PageRoutesRegistered reports whether any page tree registered its routes.
+// Without them, no tool shows a page.
+func PageRoutesRegistered() bool {
+	pageRoutesMu.Lock()
+	defer pageRoutesMu.Unlock()
+	return len(pageRoutes) > 0
+}
+
+// MatchPageRoute returns the route a path, with an optional query, belongs
+// to, matched as the router matches a GET of it.
+func MatchPageRoute(path string) (PageRoute, bool) {
+	pageRoutesMu.Lock()
+	routes := pageRoutes
+	pageRoutesMu.Unlock()
+	if len(routes) == 0 {
+		return PageRoute{}, false
+	}
 	paths := make([]string, len(routes))
 	for i, route := range routes {
 		paths[i] = route.Path
 	}
-	match := func(path string) int {
-		_, index, err := tinybind.FragmentRequest(context.Background(), path, paths)
-		if err != nil {
-			return -1
-		}
-		return index
+	_, index, err := tinybind.FragmentRequest(context.Background(), path, paths)
+	if err != nil || index < 0 {
+		return PageRoute{}, false
 	}
-	return Pages{
-		Render: func(ctx context.Context, path string) (string, error) {
-			if match(path) < 0 {
-				return "", ErrPageNotFound
-			}
-			var out strings.Builder
-			if err := render(ctx, &out, path); err != nil {
-				if errors.Is(err, tinybind.ErrNoFragment) {
-					return "", errors.Join(ErrPageNotFound, err)
-				}
-				return "", err
-			}
-			return out.String(), nil
-		},
-		Operations: func(path string) []string {
-			if index := match(path); index >= 0 {
-				return routes[index].Operations
-			}
-			return nil
-		},
-	}
+	return routes[index], true
 }
 
-// FragmentOptions are the render options of a page drawn for an MCP App: the
-// caller's context, which its contexts and loads already ran under, and the
-// load hook every render carries. Its forms carry no CSRF token, because they
-// are not posted: the view sends them as tool calls, under the host's
-// authorization.
-func FragmentOptions(ctx context.Context) []htmlbind.Option {
-	return AppendCSRFOption([]htmlbind.Option{htmlbind.WithContext(ctx)}, "", true)
+// PageDocument is one page drawn for an MCP App: the whole HTML document, the
+// path it was drawn for after any redirect the application answered, and the
+// status the application answered it with. A status other than 200 is still a
+// document, such as the site's own 404 page.
+type PageDocument struct {
+	HTML   string
+	Path   string
+	Status int
+}
+
+// PageRenderer draws a local path, with an optional query, as the document a
+// browser would get for it, under ctx: the caller's identity, configuration
+// and everything else the request carried. A transport builds one around the
+// handler beneath its MCP endpoint, so the page goes through the same routes,
+// layouts and error pages a browser's request does.
+type PageRenderer func(ctx context.Context, path string) (PageDocument, error)
+
+// ErrPageNotFound is what a PageRenderer returns for a response that is not a
+// page, such as one with no HTML.
+var ErrPageNotFound = errors.New("pwruntime: no page answers this path")
+
+// Surface is where a page is shown.
+type Surface string
+
+const (
+	// SurfaceBrowser is a browser tab, the default.
+	SurfaceBrowser Surface = "browser"
+	// SurfaceApp is an MCP Apps view inside an AI chat host.
+	SurfaceApp Surface = "app"
+)
+
+type surfaceKey struct{}
+
+// WithSurface marks a request as drawn for a surface. The page renderer marks
+// the requests it makes for an MCP App, so a render knows that its forms are
+// sent as tool calls, not posted, and carry no CSRF token.
+func WithSurface(ctx context.Context, surface Surface) context.Context {
+	return context.WithValue(ctx, surfaceKey{}, surface)
+}
+
+// StoreSurface is WithSurface for a transport that cannot derive.
+func StoreSurface(store ValueStore, surface Surface) {
+	store.SetUserValue(surfaceKey{}, surface)
+}
+
+// SurfaceOf returns the surface a request is drawn for: SurfaceBrowser unless
+// it was marked.
+func SurfaceOf(ctx context.Context) Surface {
+	if ctx == nil {
+		return SurfaceBrowser
+	}
+	if surface, ok := ctx.Value(surfaceKey{}).(Surface); ok {
+		return surface
+	}
+	return SurfaceBrowser
+}
+
+// PagePath builds a page address: the path, with each name of the route's
+// query inputs that values holds added as a query parameter, unless the path
+// already carries it. values are looked up in order, so an earlier source
+// wins. It is how a tool's arguments and result become the page a person
+// would reach by the same names in a browser.
+func PagePath(path string, route PageRoute, values ...func(name string) (string, bool)) string {
+	if len(route.Query) == 0 {
+		return path
+	}
+	base, rawQuery, _ := strings.Cut(path, "?")
+	query, err := url.ParseQuery(rawQuery)
+	if err != nil {
+		return path
+	}
+	added := false
+	for _, name := range route.Query {
+		if query.Has(name) {
+			continue
+		}
+		for _, lookup := range values {
+			if value, ok := lookup(name); ok {
+				query.Set(name, value)
+				added = true
+				break
+			}
+		}
+	}
+	if !added {
+		return path
+	}
+	return base + "?" + query.Encode()
 }

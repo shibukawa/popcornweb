@@ -52,11 +52,29 @@ const ResourcePath = "/_r/"
 // the one check that belongs to the HTTP surface and not to the protocol: the
 // Origin header.
 type Endpoint struct {
-	path   string
-	origin string
-	server *Server
-	auth   *authorization
-	set    *pwruntime.CapabilitySet
+	path    string
+	origin  string
+	server  *Server
+	auth    *authorization
+	set     *pwruntime.CapabilitySet
+	mounted *mounted
+}
+
+// Origin is the absolute origin the deployment is reached at, without a
+// trailing slash: server.mcp_origin.
+func (e *Endpoint) Origin() string { return e.origin }
+
+// SetPageRenderer lets the endpoint show the site's pages in MCP Apps hosts.
+// A transport calls it once, when it composes its middleware chain, with a
+// renderer that draws a path through the handler beneath the endpoint, so a
+// page reaches the host through the same routes, layouts and error pages a
+// browser's request does. It does nothing when no page tree registered its
+// routes.
+func (e *Endpoint) SetPageRenderer(render pwruntime.PageRenderer) {
+	if e == nil || !pwruntime.PageRoutesRegistered() {
+		return
+	}
+	e.mounted.setRenderer(render)
 }
 
 // NewEndpoint builds the endpoint, or returns nil when Path is empty. The
@@ -101,12 +119,12 @@ func NewEndpoint(settings EndpointSettings) (*Endpoint, error) {
 	// operation with a scope needs a caller that holds it, and an anonymous
 	// caller holds none. Only a protected endpoint can tell a client how to
 	// get one, so only it answers a refusal with step-up.
-	options := MountOptions{ResourceBase: origin + ResourcePath, Bundle: bundle, Authorize: authorize, Pages: pwruntime.RegisteredPages()}
+	options := MountOptions{ResourceBase: origin + ResourcePath, Bundle: bundle, Authorize: authorize}
 	if auth != nil {
 		options.StepUp = true
 	}
-	Mount(server, capabilities, options)
-	return &Endpoint{path: settings.Path, origin: origin, server: server, auth: auth, set: capabilities}, nil
+	mounted := mount(server, capabilities, options)
+	return &Endpoint{path: settings.Path, origin: origin, server: server, auth: auth, set: capabilities, mounted: mounted}, nil
 }
 
 func bundleMode(value string) (bool, error) {

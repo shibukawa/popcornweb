@@ -1,0 +1,377 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Popcorn Web</title>
+<script>
+// The view of a Popcorn Web site in an MCP Apps host. Each tool result carries
+// the whole document a browser would get for a page; this swaps it in, and
+// keeps the page working inside the host's sandbox:
+//
+// - links and forms become calls of the site's page tools, through the host;
+// - the browser history belongs to the host's tab, so history.pushState and
+//   its kin are answered from a history kept here, which is saved as the
+//   view's state so that a reload comes back to the same page;
+// - when the host drops _meta from a replayed result, the page is derived
+//   again from the tool's name, arguments and result.
+//
+// Every listener hangs on window, which outlives each swap of the document.
+(() => {
+  "use strict";
+  const RENDER = "popcornweb.page.render";
+  const SUBMIT = "popcornweb.page.submit";
+  const META_PATH = "popcornweb/path";
+  const META_HTML = "popcornweb/html";
+  const SELECTOR = "_action";
+  const CSRF = "_csrf";
+  const STATE_VERSION = 1;
+
+  // ---- talking to the host ------------------------------------------------
+  const pending = new Map();
+  let nextId = 1;
+  const post = (message) => window.parent.postMessage(Object.assign({ jsonrpc: "2.0" }, message), "*");
+  const notify = (method, params) => post({ method, params });
+  const request = (method, params) => new Promise((resolve, reject) => {
+    const id = nextId++;
+    pending.set(id, { resolve, reject });
+    post({ id, method, params });
+  });
+
+  let hostCapabilities = {};
+  let hostContext = {};
+  let toolArguments;
+
+  // ---- the history ---------------------------------------------------------
+  // An entry is one place in the view: a page path, the state a script gave
+  // pushState, and the document it belongs to. Entries of one document are
+  // what pushState made; moving between them fires popstate, as in a browser.
+  // Moving to an entry of another document draws its page again.
+  const native = window.history;
+  let entries = [];
+  let index = -1;
+  let documentId = 0;
+  let currentDocument = 0;
+
+  const current = () => entries[index];
+  const sitePath = (url) => url.pathname + url.search;
+
+  function origin() {
+    try { return new URL(document.baseURI).origin; } catch { return ""; }
+  }
+  function resolve(url) {
+    const base = current() ? origin() + current().path : document.baseURI;
+    const resolved = new URL(String(url), base);
+    return resolved.origin === origin() ? resolved : null;
+  }
+  function clone(state) {
+    if (state === undefined || state === null) return null;
+    try { return JSON.parse(JSON.stringify(state)); } catch { return null; }
+  }
+  function pushEntry(entry) {
+    entries.splice(index + 1);
+    entries.push(entry);
+    index = entries.length - 1;
+    save();
+  }
+
+  function traverse(target) {
+    if (target < 0 || target >= entries.length || target === index) return;
+    const to = entries[target];
+    index = target;
+    save();
+    if (to.doc === currentDocument) {
+      window.dispatchEvent(new PopStateEvent("popstate", { state: to.state }));
+      return;
+    }
+    show(callTool(RENDER, { path: to.path }), { traverse: target });
+  }
+
+  const shim = {
+    pushState(state, _unused, url) {
+      const resolved = url == null ? null : resolve(url);
+      if (url != null && !resolved) throw new DOMException("the URL is not on this site", "SecurityError");
+      pushEntry({ path: resolved ? sitePath(resolved) : current().path, state: clone(state), doc: currentDocument });
+    },
+    replaceState(state, _unused, url) {
+      const resolved = url == null ? null : resolve(url);
+      if (url != null && !resolved) throw new DOMException("the URL is not on this site", "SecurityError");
+      entries[index] = { path: resolved ? sitePath(resolved) : current().path, state: clone(state), doc: currentDocument };
+      save();
+    },
+    back() { traverse(index - 1); },
+    forward() { traverse(index + 1); },
+    go(delta) { traverse(index + (Number(delta) || 0)); },
+  };
+  for (const [name, fn] of Object.entries(shim)) {
+    Object.defineProperty(native, name, { value: fn, configurable: true, writable: true });
+  }
+  Object.defineProperty(native, "length", { get: () => entries.length, configurable: true });
+  Object.defineProperty(native, "state", { get: () => (current() ? current().state : null), configurable: true });
+
+  // ---- the view's state ----------------------------------------------------
+  let saveTimer = 0;
+  function canSave() {
+    const viewState = hostCapabilities.viewState;
+    return !!viewState && !viewState.readOnly;
+  }
+  function snapshot(withStates) {
+    return { version: STATE_VERSION, index, entries: entries.map((e) => (withStates ? { path: e.path, state: e.state } : { path: e.path })) };
+  }
+  function save() {
+    if (!canSave()) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flush, 200);
+  }
+  function flush() {
+    clearTimeout(saveTimer);
+    if (!canSave() || index < 0) return Promise.resolve();
+    const limit = hostCapabilities.viewState.maxBytes || 65536;
+    const size = (value) => new TextEncoder().encode(JSON.stringify(value)).length;
+    let state = snapshot(true);
+    if (size(state) > limit) state = snapshot(false);
+    while (size(state) > limit && state.entries.length > 1) {
+      state.entries.shift();
+      state.index = Math.max(0, state.index - 1);
+    }
+    return request("ui/set-view-state", { state }).catch(() => {});
+  }
+  function restore(saved) {
+    if (!saved || saved.version !== STATE_VERSION || !Array.isArray(saved.entries) || !saved.entries.length) return false;
+    entries = saved.entries
+      .filter((e) => e && typeof e.path === "string" && e.path.startsWith("/"))
+      .map((e) => ({ path: e.path, state: e.state === undefined ? null : e.state, doc: -1 }));
+    if (!entries.length) return false;
+    index = Math.min(Math.max(0, saved.index | 0), entries.length - 1);
+    return true;
+  }
+
+  // ---- drawing -------------------------------------------------------------
+  // swap puts a whole document in place of the one shown. The root element is
+  // kept and its contents replaced, so the base element is never absent: the
+  // host's CSP admits only the site as a base, and a moment without one would
+  // fall back to the sandbox's own address.
+  function swap(html) {
+    const parsed = new DOMParser().parseFromString(html, "text/html");
+    const root = document.documentElement;
+    for (const attribute of [...root.attributes]) root.removeAttribute(attribute.name);
+    for (const attribute of parsed.documentElement.attributes) root.setAttribute(attribute.name, attribute.value);
+
+    let head = document.head;
+    if (!head) {
+      head = document.createElement("head");
+      root.prepend(head);
+    }
+    let base = head.querySelector("base");
+    const nextBase = parsed.head.querySelector("base");
+    if (nextBase) {
+      if (!base) {
+        base = document.createElement("base");
+        head.prepend(base);
+      }
+      base.setAttribute("href", nextBase.getAttribute("href"));
+    }
+    for (const node of [...head.childNodes]) if (node !== base) node.remove();
+    for (const node of parsed.head.childNodes) if (node !== nextBase) head.appendChild(runnable(document.importNode(node, true)));
+    const body = runnable(document.importNode(parsed.body, true));
+    if (document.body) document.body.replaceWith(body);
+    else root.appendChild(body);
+    currentDocument = ++documentId;
+    window.scrollTo(0, 0);
+  }
+
+  // runnable makes the scripts of an imported node run: a parsed script is
+  // inert, and one made here runs, as it would on a load.
+  function runnable(node) {
+    const scripts = node.nodeName === "SCRIPT" ? [node] : node.querySelectorAll ? [...node.querySelectorAll("script")] : [];
+    for (const old of scripts) {
+      const fresh = document.createElement("script");
+      for (const attribute of old.attributes) fresh.setAttribute(attribute.name, attribute.value);
+      fresh.textContent = old.textContent;
+      if (old === node) return fresh;
+      old.replaceWith(fresh);
+    }
+    return node;
+  }
+
+  function textOf(result) {
+    return ((result && result.content) || []).filter((b) => b.type === "text").map((b) => b.text).join("\n");
+  }
+
+  function notice(message, fields) {
+    let box = document.getElementById("popcornweb-notice");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "popcornweb-notice";
+      box.setAttribute("role", "alert");
+      box.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483647;padding:8px 12px;" +
+        "border-radius:6px;background:#fef3f2;color:#7a271a;border:1px solid #fda29b;font:14px system-ui,sans-serif";
+      (document.body || document.documentElement).appendChild(box);
+    }
+    box.textContent = message;
+    for (const note of document.querySelectorAll("[data-popcornweb-field-error]")) note.remove();
+    for (const field of fields || []) {
+      const input = document.querySelector(`[name="${CSS.escape(field.field)}"]`);
+      if (!input) continue;
+      const note = document.createElement("span");
+      note.dataset.popcornwebFieldError = "";
+      note.style.cssText = "display:block;color:#b42318;font-size:0.875em";
+      note.textContent = field.message;
+      input.insertAdjacentElement("afterend", note);
+    }
+  }
+
+  // show puts a page tool's result on screen. A result that carries a page
+  // swaps it in, error pages included; a refusal with none is a notice on the
+  // page already shown.
+  async function show(pendingResult, how = {}) {
+    let result;
+    try { result = await pendingResult; } catch (error) { notice(error.message || String(error)); return; }
+    const meta = (result && result._meta) || {};
+    if (typeof meta[META_HTML] !== "string") {
+      if (result && result.isError) {
+        notice(textOf(result), result.structuredContent && result.structuredContent.fields);
+      }
+      return;
+    }
+    swap(meta[META_HTML]);
+    const path = typeof meta[META_PATH] === "string" ? meta[META_PATH] : null;
+    if (how.traverse !== undefined) {
+      entries[how.traverse].doc = currentDocument;
+      if (path) entries[how.traverse].path = path;
+      save();
+    } else if (path) {
+      pushEntry({ path, state: null, doc: currentDocument });
+    }
+    if (result.isError) notice(textOf(result));
+  }
+
+  const callTool = (name, args) => request("tools/call", { name, arguments: args });
+
+  // ---- the first page ------------------------------------------------------
+  function start(result) {
+    if (restore(hostContext.viewState)) {
+      // The person had moved on; the saved history says where to.
+      show(callTool(RENDER, { path: current().path }), { traverse: index });
+      return;
+    }
+    const meta = (result && result._meta) || {};
+    if (typeof meta[META_HTML] === "string") {
+      show(Promise.resolve(result));
+      return;
+    }
+    // The host's toolInfo names the tool; a host that sends none still gave
+    // this view the tool's own resource, which names it too.
+    const named = document.querySelector('meta[name="popcornweb-tool"]');
+    const tool = (hostContext.toolInfo && hostContext.toolInfo.tool && hostContext.toolInfo.tool.name) ||
+      (named && named.getAttribute("content"));
+    if (tool && result && !result.isError) {
+      show(callTool(RENDER, { tool, arguments: toolArguments || {}, result: result.structuredContent || {} }));
+      return;
+    }
+    if (result && result.isError) notice(textOf(result));
+  }
+
+  // ---- links and forms -----------------------------------------------------
+  window.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    if (!link || link.hasAttribute("download")) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const href = link.getAttribute("href");
+    if (href.startsWith("#")) {
+      const target = document.getElementById(decodeURIComponent(href.slice(1)));
+      if (target) target.scrollIntoView();
+      return;
+    }
+    const url = resolve(href);
+    if (url) show(callTool(RENDER, { path: sitePath(url) }));
+    else request("ui/open-link", { url: new URL(href, document.baseURI).href }).catch((e) => notice(e.message));
+  }, true);
+
+  window.addEventListener("submit", (event) => {
+    const form = event.target;
+    if (!(form instanceof HTMLFormElement)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const data = new FormData(form, event.submitter);
+    if ((form.getAttribute("method") || "get").toLowerCase() === "get") {
+      const url = resolve(form.getAttribute("action") || current().path);
+      if (!url) return;
+      url.search = new URLSearchParams([...data].filter(([, v]) => typeof v === "string")).toString();
+      show(callTool(RENDER, { path: sitePath(url) }));
+      return;
+    }
+    const operation = data.get(SELECTOR);
+    if (typeof operation !== "string" || operation === "") {
+      notice("This form cannot be sent from here.");
+      return;
+    }
+    const fields = {};
+    for (const [name, value] of data) {
+      if (name === SELECTOR || name === CSRF || typeof value !== "string") continue;
+      fields[name] = name in fields ? [].concat(fields[name], value) : value;
+    }
+    show(callTool(SUBMIT, { path: current().path, operation, fields }));
+  }, true);
+
+  // ---- size ----------------------------------------------------------------
+  let lastHeight = 0;
+  const resizer = new ResizeObserver(() => {
+    const root = document.documentElement;
+    const height = Math.ceil(root.getBoundingClientRect().height);
+    if (height === lastHeight) return;
+    lastHeight = height;
+    notify("ui/notifications/size-changed", { width: Math.ceil(root.scrollWidth), height });
+  });
+  function observeSize() {
+    resizer.disconnect();
+    resizer.observe(document.documentElement);
+  }
+
+  // ---- messages from the host ----------------------------------------------
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent) return;
+    const message = event.data;
+    if (!message || message.jsonrpc !== "2.0") return;
+    if (message.method === undefined) {
+      const waiting = pending.get(message.id);
+      if (!waiting) return;
+      pending.delete(message.id);
+      if (message.error) waiting.reject(new Error(message.error.message));
+      else waiting.resolve(message.result);
+      return;
+    }
+    switch (message.method) {
+      case "ui/notifications/tool-input":
+        toolArguments = message.params && message.params.arguments;
+        return;
+      case "ui/notifications/tool-result":
+        start(message.params);
+        return;
+      case "ui/notifications/host-context-changed":
+        Object.assign(hostContext, message.params || {});
+        return;
+      case "ui/resource-teardown":
+        flush().then(() => post({ id: message.id, result: {} }));
+        return;
+    }
+    if (message.id !== undefined) post({ id: message.id, error: { code: -32601, message: "method not found" } });
+  });
+
+  observeSize();
+  request("ui/initialize", {
+    appInfo: { name: "popcornweb", version: "1" },
+    appCapabilities: {},
+    protocolVersion: "2026-01-26",
+  }).then((result) => {
+    hostCapabilities = (result && result.hostCapabilities) || {};
+    hostContext = (result && result.hostContext) || {};
+    notify("ui/notifications/initialized", {});
+  }).catch((error) => notice(error.message));
+})();
+</script>
+</head>
+<body></body>
+</html>

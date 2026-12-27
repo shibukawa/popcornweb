@@ -412,8 +412,8 @@ pages/
 ├── page.pw.html
 ├── page_pw_gen.go       compiled page component
 ├── route_pw_gen.go      the route's parameters and decoder
-├── routes_pw_gen.go     Register, RenderFragment, Routes, and Actions
-├── views_pw_gen.go      the tree's pages, registered for MCP Apps
+├── routes_pw_gen.go     Register, Routes, and Actions
+├── views_pw_gen.go      the routes an MCP App reaches pages by
 └── users/
     ├── context.go       optional state every page below shares
     └── id_/

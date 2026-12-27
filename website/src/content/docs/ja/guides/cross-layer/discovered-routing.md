@@ -397,8 +397,8 @@ pages/
 ├── page.pw.html
 ├── page_pw_gen.go       コンパイル済みページコンポーネント
 ├── route_pw_gen.go      そのルートの引数とデコーダ
-├── routes_pw_gen.go     Register、RenderFragment、Routes、Actions
-├── views_pw_gen.go      MCP Apps 向けに登録したツリーのページ
+├── routes_pw_gen.go     Register、Routes、Actions
+├── views_pw_gen.go      MCP App がページに届くためのルート表
 └── users/
     ├── context.go       任意。下の全ページが共有する状態
     └── id_/

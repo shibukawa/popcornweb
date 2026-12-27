@@ -463,15 +463,33 @@ func TestAHostShowsTheRoomPage(t *testing.T) {
 		tools[tool.Name] = tool
 	}
 	// The model calls the bundle rooms.write, as TestAgentOverMCP lists it.
-	if view := tools["rooms.write"].View; !strings.HasPrefix(view, "ui://") || !strings.HasSuffix(view, "/shell") {
+	if view := tools["rooms.write"].View; !strings.HasPrefix(view, "ui://") || !strings.HasSuffix(view, "/view/rooms.write") {
 		t.Fatalf("rooms.write names no view: %+v", tools["rooms.write"])
 	}
 	created := host.Call("rooms.write", `{"action":"create","args":{"title":"Shown to a host","subject":"Lamp","starting_amount":"5"}}`)
 	if created.IsError || created.Page != "/rooms/1" || !strings.Contains(created.PageHTML, "Shown to a host") {
 		t.Fatalf("rooms.create: %+v", created)
 	}
-	if strings.Contains(created.PageHTML, "<html") {
-		t.Errorf("the document was drawn:\n%s", created.PageHTML)
+	// The whole document a browser gets for the room, drawn for alice, marked
+	// for an app and based on the room's own address. Its forms carry no CSRF
+	// token: the view sends them as tool calls.
+	for _, want := range []string{`<html data-surface="app"`, `/rooms/1">`, "Alice", `name="_action" value="rooms.message"`} {
+		if !strings.Contains(created.PageHTML, want) {
+			t.Errorf("the page lacks %q:\n%s", want, created.PageHTML)
+		}
+	}
+	if regexp.MustCompile(`name="_csrf" value="[^"]+"`).MatchString(created.PageHTML) {
+		t.Errorf("a form carries a CSRF token:\n%s", created.PageHTML)
+	}
+	// A form in the view runs its operation, as the page's POST would, and the
+	// page is drawn again with what it did.
+	sent := host.Call("popcornweb.page.submit", `{"path":"/rooms/1","operation":"rooms.message","fields":{"room_id":"1","message":"Bidding is open"}}`)
+	if sent.IsError || sent.Page != "/rooms/1" || !strings.Contains(sent.PageHTML, "Bidding is open") {
+		t.Errorf("popcornweb.page.submit: %+v", sent)
+	}
+	// Only the operations the page's own forms name are reachable from it.
+	if refused := host.Call("popcornweb.page.submit", `{"path":"/","operation":"rooms.close","fields":{"room_id":"1"}}`); !refused.IsError {
+		t.Errorf("an operation the lobby's forms do not name: %+v", refused)
 	}
 	// A link inside the view draws the page it names.
 	lobby := host.Call("popcornweb.page.render", `{"path":"/"}`)
