@@ -138,6 +138,9 @@ type operation struct {
 	appOnly   bool
 	// page is the operation's Page pattern, or empty.
 	page string
+	// callee is a Resource twin's Go function, qualified by import path, by
+	// which the page that loads it is found when it names no Page.
+	callee string
 	// showsPage is set on the page tools, whose result is always a page.
 	showsPage bool
 	run       func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error)
@@ -171,6 +174,7 @@ func twinOperation(resource pwruntime.Resource) *operation {
 		scope:       resource.Scope,
 		authorize:   resource.Authorize,
 		page:        resource.Page,
+		callee:      resource.Callee,
 		run: func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error) {
 			data, err := resource.Read(ctx, arguments)
 			if errors.Is(err, pwruntime.ErrResourceNotFound) {

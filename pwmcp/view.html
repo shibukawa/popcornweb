@@ -236,6 +236,7 @@
     }
     swap(meta[META_HTML]);
     const path = typeof meta[META_PATH] === "string" ? meta[META_PATH] : null;
+    if (path) shareContext(path);
     if (how.traverse !== undefined) {
       entries[how.traverse].doc = currentDocument;
       if (path) entries[how.traverse].path = path;
@@ -247,6 +248,21 @@
   }
 
   const callTool = (name, args) => request("tools/call", { name, arguments: args });
+
+  // shareContext tells the model which page the person is looking at, so a
+  // request such as "bid in this room" names the room the person moved to,
+  // not only the one the tool showed first. Each update replaces the last.
+  let sharedPath = "";
+  function shareContext(path) {
+    if (!hostCapabilities.updateModelContext || path === sharedPath) return;
+    sharedPath = path;
+    const url = origin() + path;
+    const title = document.title || path;
+    request("ui/update-model-context", {
+      content: [{ type: "text", text: `The person is viewing "${title}", the page ${path} of this application (${url}).` }],
+      structuredContent: { path, url, title },
+    }).catch(() => {});
+  }
 
   // ---- the first page ------------------------------------------------------
   function start(result) {
@@ -285,7 +301,10 @@
       if (target) target.scrollIntoView();
       return;
     }
-    const url = resolve(href);
+    // A link that a browser would open in a new tab is opened outside the
+    // chat, even on this site: that is how a page offers "open in the
+    // browser". Every other link to this site is followed inside the view.
+    const url = link.target === "_blank" ? null : resolve(href);
     if (url) show(callTool(RENDER, { path: sitePath(url) }));
     else request("ui/open-link", { url: new URL(href, document.baseURI).href }).catch((e) => notice(e.message));
   }, true);

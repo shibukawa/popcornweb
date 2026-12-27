@@ -42,8 +42,15 @@ structured result's field of that name. `rooms.create` returns
 `Changed{RoomID}`, whose JSON field is `roomId`, so a call that opened room 1
 shows `/rooms/1`. When the result sets [`Next`](/guides/mcp/tools/#forms-and-post-_tool),
 the page it names is shown instead, so a tool that already says where a person
-goes after its form needs nothing more. A Resource takes the same option, and its
-twin tool then shows the page: `rooms.get` names `Page: "/rooms/{id}"`.
+goes after its form needs nothing more.
+
+A Resource usually needs no `Page` at all. Its twin tool shows the page that reads
+it: the one page whose template `load`s the Resource, as long as the page's path
+parameters are all among the Resource's inputs. In the auction,
+`pages/rooms/id_/page.pw.html` loads `rooms.Get`, whose input is `id`, so
+`rooms.get` shows `/rooms/{id}` without being told. A Resource that two pages load,
+or one whose page needs a value its inputs do not have, shows none until its
+options name a `Page`, because a guess there would show the wrong page.
 
 The page's own query inputs are filled the same way. If `pages/rooms/id_/page.pw.html`
 takes `tab: string?`, a call with an argument or result field named `tab` shows
@@ -134,6 +141,17 @@ and the rest from it. Moving between entries of one page fires `popstate`, as in
 browser; moving back to another page draws that page again. The history is saved
 as the view's state where the host supports it, so a reload of the chat comes
 back to the page the person had reached.
+
+The view also tells the model which page the person is on, each time it changes,
+through the host's model context: the page's title, its path, and its URL on the
+site. A person who moved from the room the tool showed to another one and asks the
+agent to bid "here" is understood. A link with `target="_blank"` is opened outside
+the chat, in the browser, as it would open in a new tab, so a page offers "open in
+the browser" with an ordinary link:
+
+```html
+<a href="{room.path}" target="_blank" class="hidden app:inline">Open in the browser</a>
+```
 
 Both tools are app-only and are listed only to hosts, so they cost the model
 nothing.

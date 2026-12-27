@@ -443,3 +443,58 @@ func TestPrepareDocument(t *testing.T) {
 		}
 	}
 }
+
+// A Resource twin that names no Page shows the one page that loads it and can
+// be addressed from its arguments.
+func TestAResourcesPageIsTheOneThatLoadsIt(t *testing.T) {
+	pwruntime.RegisterPageRoutes([]pwruntime.PageRoute{
+		{Path: "/articles/{slug}", Loads: []string{"example.com/app/resources/articles.Get"}},
+		{Path: "/archive/new", Loads: []string{"example.com/app/resources/articles.List"}},
+		{Path: "/archive/old", Loads: []string{"example.com/app/resources/articles.List"}},
+		{Path: "/tags/{tag}", Loads: []string{"example.com/app/resources/tags.Get"}},
+		{Path: "/authors/{id}", Loads: []string{"example.com/app/resources/authors.Get"}},
+	})
+	set := &pwruntime.CapabilitySet{}
+	resource := func(name, uri, callee, schema, page string) {
+		set.RegisterResource(pwruntime.Resource{
+			Name: name, URITemplate: uri, Callee: callee, InputSchema: schema, Page: page,
+			Read: func(context.Context, []byte) ([]byte, error) { return []byte(`{}`), nil },
+		})
+	}
+	resource("articles.get", "articles/{slug}", "example.com/app/resources/articles.Get", `{"type":"object","properties":{"slug":{"type":"string"}}}`, "")
+	resource("articles.list", "articles", "example.com/app/resources/articles.List", `{"type":"object"}`, "")
+	resource("tags.get", "tags/{name}", "example.com/app/resources/tags.Get", `{"type":"object","properties":{"name":{"type":"string"}}}`, "")
+	resource("authors.get", "authors/{id}", "example.com/app/resources/authors.Get", `{"type":"object","properties":{"id":{"type":"integer"}}}`, "/people/{id}")
+	anyPage := func(_ context.Context, path string) (pwruntime.PageDocument, error) {
+		return pwruntime.PageDocument{Path: path, Status: http.StatusOK, HTML: "<html><head></head><body>" + path + "</body></html>"}, nil
+	}
+	s := NewServer(Implementation{Name: "blog", Version: "1"}, WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))))
+	Mount(s, set, MountOptions{ResourceBase: resourceBase, Pages: anyPage})
+
+	m := map[string]string{}
+	var tools []struct {
+		Name string          `json:"name"`
+		Meta json.RawMessage `json:"_meta"`
+	}
+	_ = json.Unmarshal(request(t, s, MethodToolsList, "", true).Result["tools"], &tools)
+	for _, tool := range tools {
+		m[tool.Name] = string(tool.Meta)
+	}
+	if got := m["articles.get"]; !strings.Contains(got, "view/articles.get") {
+		t.Errorf("articles.get, loaded by /articles/{slug}: %s", got)
+	}
+	if got := m["articles.list"]; strings.Contains(got, "resourceUri") {
+		t.Errorf("articles.list is loaded by two pages and names neither: %s", got)
+	}
+	if got := m["tags.get"]; strings.Contains(got, "resourceUri") {
+		t.Errorf("tags.get cannot fill {tag} from its inputs: %s", got)
+	}
+	r := callResult(t, s, `"name":"articles.get","arguments":{"slug":"hello"}`, true)
+	if r.Meta[MetaPagePath] != "/articles/hello" {
+		t.Errorf("articles.get's page: %+v", r.Meta)
+	}
+	r = callResult(t, s, `"name":"authors.get","arguments":{"id":4}`, true)
+	if r.Meta[MetaPagePath] != "/people/4" {
+		t.Errorf("a declared Page wins: %+v", r.Meta)
+	}
+}
