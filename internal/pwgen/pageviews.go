@@ -46,6 +46,16 @@ func PageViews(treeRoot, packageName string, routes []routetree.Route, decoders 
 				query = append(query, name)
 			}
 		}
+		// Only the page's own loads: a layout's load, such as the signed-in
+		// account, is shared by every route below it and says nothing about
+		// which page a Resource belongs to.
+		var loads []string
+		for _, load := range route.Capabilities.Loads {
+			callee := load.ImportPath + "." + load.Function
+			if filepath.Clean(load.Template) == filepath.Clean(route.PageFile) && !slices.Contains(loads, callee) {
+				loads = append(loads, callee)
+			}
+		}
 		var operations []string
 		for _, form := range route.Capabilities.Forms {
 			if form.Operation && !slices.Contains(operations, form.Handler) {
@@ -58,6 +68,9 @@ func PageViews(treeRoot, packageName string, routes []routetree.Route, decoders 
 		}
 		if len(operations) > 0 {
 			fmt.Fprintf(&b, ", Operations: %#v", operations)
+		}
+		if len(loads) > 0 {
+			fmt.Fprintf(&b, ", Loads: %#v", loads)
 		}
 		b.WriteString("},\n")
 	}

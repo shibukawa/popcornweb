@@ -8,6 +8,6 @@ import "github.com/shibukawa/popcornweb/pwruntime"
 func init() {
 	pwruntime.RegisterPageRoutes([]pwruntime.PageRoute{
 		{Path: "/"},
-		{Path: "/users/{id}", Query: []string{"page"}, Operations: []string{"users.retire"}},
+		{Path: "/users/{id}", Query: []string{"page"}, Operations: []string{"users.retire"}, Loads: []string{"github.com/shibukawa/popcornweb/internal/pagesfixture/resources/users.Get"}},
 	})
 }

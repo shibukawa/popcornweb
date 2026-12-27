@@ -491,6 +491,11 @@ func TestAHostShowsTheRoomPage(t *testing.T) {
 	if refused := host.Call("popcornweb.page.submit", `{"path":"/","operation":"rooms.close","fields":{"room_id":"1"}}`); !refused.IsError {
 		t.Errorf("an operation the lobby's forms do not name: %+v", refused)
 	}
+	// rooms.get names no Page: it shows the room page, the one page that
+	// loads rooms.Get, addressed by its id.
+	if got := host.Call("rooms.get", `{"id":1}`); got.IsError || got.Page != "/rooms/1" {
+		t.Errorf("rooms.get: %+v", got)
+	}
 	// A link inside the view draws the page it names.
 	lobby := host.Call("popcornweb.page.render", `{"path":"/"}`)
 	if lobby.IsError || !strings.Contains(lobby.PageHTML, "Shown to a host") {

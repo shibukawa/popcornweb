@@ -24,12 +24,21 @@ import (
 // handler, under the caller's context.
 
 // PageRoute is one route of a page tree: its path pattern in net/http
-// spelling, the query inputs its page reads, and the operations its forms
-// name. Generated code registers them.
+// spelling, the query inputs its page reads, the operations its forms name,
+// and the Resources its page template loads, each as its Go function
+// qualified by import path (Resource.Callee). Generated code registers them.
 type PageRoute struct {
 	Path       string
 	Query      []string
 	Operations []string
+	Loads      []string
+}
+
+// PageRoutes returns every registered page route, in registration order.
+func PageRoutes() []PageRoute {
+	pageRoutesMu.Lock()
+	defer pageRoutesMu.Unlock()
+	return append([]PageRoute(nil), pageRoutes...)
 }
 
 var (

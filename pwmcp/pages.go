@@ -8,6 +8,7 @@ import (
 	"html"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -112,7 +113,77 @@ func (m *mounted) mountPages(info Implementation) {
 		}
 		m.operations[op.name] = op
 	}
+	m.inferPages()
 	m.setRenderer(m.options.Pages)
+}
+
+// inferPages gives a Resource's twin that names no Page the page that reads
+// it: the one route whose page template loads the Resource and whose path
+// parameters are all among the Resource's inputs, so the twin's arguments
+// fill the address. pages/rooms/id_/page.pw.html loading rooms.Get with an
+// input named id makes rooms.get show /rooms/{id}. A Resource that several
+// pages load, or that no page can be addressed from, keeps none: a guess there
+// would show a person the wrong page.
+func (m *mounted) inferPages() {
+	routes := pwruntime.PageRoutes()
+	for _, op := range m.operations {
+		if op.page != "" || op.callee == "" {
+			continue
+		}
+		inputs := schemaProperties(op.inputSchema)
+		var found []string
+		for _, route := range routes {
+			if !slices.Contains(route.Loads, op.callee) {
+				continue
+			}
+			addressable := true
+			for _, name := range pathParameters(route.Path) {
+				if !inputs[name] {
+					addressable = false
+					break
+				}
+			}
+			if addressable {
+				found = append(found, route.Path)
+			}
+		}
+		if len(found) == 1 {
+			op.page = found[0]
+		}
+	}
+}
+
+// schemaProperties names an object schema's properties.
+func schemaProperties(schema string) map[string]bool {
+	var object struct {
+		Properties map[string]json.RawMessage `json:"properties"`
+	}
+	_ = json.Unmarshal([]byte(schema), &object)
+	names := make(map[string]bool, len(object.Properties))
+	for name := range object.Properties {
+		names[name] = true
+	}
+	return names
+}
+
+// pathParameters names a path pattern's {name} and {name...} segments.
+func pathParameters(pattern string) []string {
+	var names []string
+	for rest := pattern; ; {
+		open := strings.IndexByte(rest, '{')
+		if open < 0 {
+			return names
+		}
+		end := strings.IndexByte(rest[open:], '}')
+		if end < 0 {
+			return names
+		}
+		name := strings.TrimSuffix(rest[open+1:open+end], "...")
+		if name != "$" {
+			names = append(names, name)
+		}
+		rest = rest[open+end+1:]
+	}
 }
 
 const renderPageSchema = `{"type":"object","properties":{` +
