@@ -511,3 +511,24 @@ func TestPKCE(t *testing.T) {
 		t.Error("a verifier outside RFC 7636's length was accepted")
 	}
 }
+
+// An agent's token has no session, and auth.User still answers for it, so a
+// resource a page and an MCP client both call knows who is asking either way.
+func TestUserAnswersForABearerCaller(t *testing.T) {
+	ctx := pwruntime.WithAuthentication(context.Background(), pwruntime.Authentication{
+		Authenticated: true, Subject: "acct-7", Method: MethodBearer, AuthenticatedAt: time.Unix(100, 0)})
+	SetAccountLookup(func(_ context.Context, id string) (Account, error) {
+		return Account{ID: id, DisplayName: "Seven", Email: "seven@example.com"}, nil
+	})
+	t.Cleanup(func() { SetAccountLookup(nil) })
+	user, ok := User(ctx)
+	if !ok || user.AccountID != "acct-7" || user.Method != MethodBearer || user.DisplayName != "Seven" || user.Email != "seven@example.com" {
+		t.Fatalf("User = %+v, %v", user, ok)
+	}
+	if _, ok := User(context.Background()); ok {
+		t.Error("an anonymous request has a user")
+	}
+	if _, ok := User(pwruntime.WithAuthentication(context.Background(), pwruntime.Authentication{Authenticated: true, Subject: "x", Method: "basic"})); ok {
+		t.Error("an authentication that is neither a session nor a bearer token became a user")
+	}
+}

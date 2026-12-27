@@ -771,7 +771,7 @@ func TestAddAuthReachesTheScaffoldedEntryPoint(t *testing.T) {
 	}
 	// A second run must not stack a duplicate import or a second call.
 	second, err := withBlankImports(string(added),
-		blankImport{"github.com/shibukawa/popcornweb/sessionstore/sqlite", "again"})
+		blankImport{path: "github.com/shibukawa/popcornweb/sessionstore/sqlite", comment: "again"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -855,5 +855,31 @@ func TestAddAuthInstallsTheOAuthLogin(t *testing.T) {
 	}
 	if strings.Contains(section, "[auth.oidc]") {
 		t.Errorf("the appended section carries an oidc section the mode refuses:\n%s", section)
+	}
+}
+
+// A project with only a page tree has no handlers import in main, and the call
+// pw add auth adds names that package, so the edit adds the import as well.
+func TestAddAuthImportsTheHandlersPackageItCalls(t *testing.T) {
+	root := writeScaffoldedProject(t, initOptions{
+		Name: "fixture", Router: routerDiscovered, Database: true, Auth: authNone,
+	})
+	state, err := loadProjectState(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := planCapability(state, addOptions{Capability: capabilityAuth})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plan.apply(root); err != nil {
+		t.Fatal(err)
+	}
+	added, err := os.ReadFile(filepath.Join(root, "cmd", "fixture", "main.go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(added), "handlers.RegisterAccounts()") || !strings.Contains(string(added), `"fixture/handlers"`) {
+		t.Fatalf("the entry point calls handlers without importing it:\n%s", added)
 	}
 }

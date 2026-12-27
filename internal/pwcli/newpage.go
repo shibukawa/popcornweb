@@ -14,12 +14,12 @@ import (
 // is what raises it.
 const (
 	// pageRungTemplate is the page template alone. The handler is generated
-	// whole, and the data comes from the template's own external calls.
+	// whole, and the data comes from a load of a resources/ function.
 	pageRungTemplate = "template"
-	// pageRungLoader adds an external the template declares and binds, whose
-	// parameters are the route's inputs and whose result the component renders.
-	// It is a shape rather than a level: the handler is still generated whole,
-	// and what the page gains is Go of its own to load with.
+	// pageRungLoader adds a pure external the template declares and binds,
+	// whose parameters are the route's inputs and whose result the component
+	// renders. It takes no context: data comes from a load, and an external is
+	// a helper such as a formatter.
 	pageRungLoader = "loader"
 )
 

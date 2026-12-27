@@ -364,11 +364,10 @@ func Add(ctx context.Context, in AddInput) (pw.ToolResult[Added], error) {
 }
 ```
 
-`plugin/auth` の `auth.User(ctx)` が当然の呼び出しに見えますし、ブラウザでは実際に動きます。
-ただしこれはログインセッションを読むもので、アクセストークンを持つエージェントには
-セッションがありません。これで書いた関数は、Claude Code から呼ばれるとすべてのリクエストを
-拒否してしまいます。`pw.RequestAuthenticationContext` はフレームワークが両方について記録する
-ものなので、同じ関数が両方に応えられます。
+`pw.RequestAuthenticationContext` は、ブラウザでログインした人についても、アクセストークンを
+持つエージェントについても、フレームワークが同じように記録するもので、`Subject` はどちらでも
+アカウント ID です。そのため、同じ関数が両方に応えられます。`plugin/auth` の `auth.User(ctx)` も
+両方に答え、表示名とメールも返します。この章で要るのはアカウントだけなので、軽い方を読みます。
 
 2節のガードが匿名のブラウザをログインへ送っているので、ブラウザでは
 `!caller.Authenticated` の分岐は走りません。それでも書いてください。

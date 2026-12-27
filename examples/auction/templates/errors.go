@@ -34,6 +34,9 @@ func init() {
 		case 413:
 			return Error413(Error413Params{Status: problem.Status, Title: problem.Title,
 				Detail: problem.Message, Code: problem.Code, Fields: fields})
+		case 422:
+			return Error422(Error422Params{Status: problem.Status, Title: problem.Title,
+				Detail: problem.Message, Code: problem.Code, Fields: fields})
 		case 429:
 			return Error429(Error429Params{Status: problem.Status, Title: problem.Title,
 				Detail: problem.Message, Code: problem.Code, Fields: fields})

@@ -3,10 +3,11 @@ package auth
 import (
 	"context"
 	"errors"
-	"github.com/shibukawa/popcornweb/pwsession"
 	"net/http"
 	"time"
 
+	"github.com/shibukawa/popcornweb/pwruntime"
+	"github.com/shibukawa/popcornweb/pwsession"
 	"github.com/shibukawa/popcornweb/session"
 )
 
@@ -105,9 +106,28 @@ func (rt *runtime) endSession(x Exchange) error {
 	return rt.manager.DestroyOn(x.Context())
 }
 
-// User returns the stored account summary of the request. Handlers use it to
-// render an authenticated page; authorization decisions must still consult
-// application policy.
+// User returns the account of the request's caller: a person signed in
+// through the browser, or an agent holding a bearer token. Handlers, resources
+// and tools use it to know who is asking; authorization decisions must still
+// consult application policy.
+//
+// A browser caller's summary is the session's. A token carries no session, so
+// for a bearer caller it is built from the verified authentication: the
+// account ID, the method (MethodBearer), and when the token was issued, with
+// the display name and email from the application's AccountLookup when one is
+// installed. The same resource therefore answers a person and their agent
+// alike, which is what a function both a page and an MCP client call needs.
 func User(ctx context.Context) (SessionData, bool) {
-	return Session(ctx)
+	if data, ok := Session(ctx); ok {
+		return data, true
+	}
+	caller := pwruntime.RequestAuthentication(ctx)
+	if !caller.Authenticated || caller.Method != MethodBearer || caller.Subject == "" {
+		return SessionData{}, false
+	}
+	data := SessionData{AccountID: caller.Subject, Method: MethodBearer, AuthenticatedAt: caller.AuthenticatedAt}
+	if account, err := lookupAccount(ctx, caller.Subject); err == nil {
+		data.DisplayName, data.Email = account.DisplayName, account.Email
+	}
+	return data, true
 }

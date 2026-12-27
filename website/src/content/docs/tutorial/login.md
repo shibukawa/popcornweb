@@ -377,11 +377,12 @@ func Add(ctx context.Context, in AddInput) (pw.ToolResult[Added], error) {
 }
 ```
 
-`auth.User(ctx)` from `plugin/auth` looks like the obvious call, and in a
-browser it works. It reads the login session, though, and an agent holding an
-access token has no session. Called from Claude Code, a function built on it
-would refuse every request. `pw.RequestAuthenticationContext` is what the
-framework records for both, so the same function serves both.
+`pw.RequestAuthenticationContext` is what the framework records for a person
+signed in through the browser and for an agent holding an access token alike,
+and its `Subject` is the account ID either way, so the same function serves
+both. `auth.User(ctx)` from `plugin/auth` answers for both too, and adds the
+display name and email; this chapter needs only the account, so it reads the
+lighter of the two.
 
 The guard from section 2 already sends an anonymous browser to the login, so in
 the browser the `!caller.Authenticated` branch never runs. Write it anyway.

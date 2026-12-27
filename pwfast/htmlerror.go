@@ -60,5 +60,10 @@ func publicProblem(problem Problem) Problem {
 	if pwconfig.Development() {
 		return problem
 	}
-	return Problem{Status: problem.Status, Title: problem.Title}
+	public := Problem{Status: problem.Status, Title: problem.Title}
+	// An operation's message for its caller, as on the other transport.
+	if pwruntime.CallerFacingProblem(problem) {
+		public.Code, public.Message, public.Fields = problem.Code, problem.Message, problem.Fields
+	}
+	return public
 }

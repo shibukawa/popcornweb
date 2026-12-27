@@ -433,16 +433,16 @@ func newPageWizardSteps(state projectState, destinations []string, defaults newO
 		),
 		newChoiceStep(
 			"Go beside the page",
-			"One file is a page. What you add beside it decides how much Go runs between the request and the render.",
+			"One file is a page. Its data comes from a load of a resources/ function; page.go may add pure helpers.",
 			0,
 			wizardChoice[newOptions]{
 				name:        "None",
-				description: "the template alone; its own external calls fetch the data",
+				description: "the template alone; it reads data with a load of a resources/ function",
 				apply:       func(target *newOptions) { target.Rung = pageRungTemplate },
 			},
 			wizardChoice[newOptions]{
 				name:        "Own loader",
-				description: "page.go holds a loader the template declares and binds; the handler is still generated",
+				description: "page.go adds a pure helper the template declares and binds, taking no context",
 				apply:       func(target *newOptions) { target.Rung = pageRungLoader },
 			},
 		),

@@ -201,7 +201,7 @@ func planDatabase(state projectState, options addOptions, plan *capabilityPlan) 
 	// selected engine is planned as an explicit edit.
 	if engine.DriverImport != "" {
 		if err := planEntryPointEdit(state, plan,
-			[]blankImport{{engine.DriverImport, "the engine the configured DSN names"}}, "", ""); err != nil {
+			[]blankImport{{path: engine.DriverImport, comment: "the engine the configured DSN names"}}, "", ""); err != nil {
 			return err
 		}
 	}
@@ -255,7 +255,7 @@ func planDynamo(state projectState, plan *capabilityPlan) error {
 	// The entry point is application-owned, so the import that installs the
 	// client middleware is printed rather than injected.
 	if err := planEntryPointEdit(state, plan,
-		[]blankImport{{"github.com/shibukawa/popcornweb/database/dynamo", "installs the DynamoDB client middleware"}},
+		[]blankImport{{path: "github.com/shibukawa/popcornweb/database/dynamo", comment: "installs the DynamoDB client middleware"}},
 		"", ""); err != nil {
 		return err
 	}
@@ -297,7 +297,7 @@ func planFirestore(state projectState, plan *capabilityPlan) error {
 	// The entry point is application-owned, so the import that installs the
 	// client middleware is printed rather than injected.
 	if err := planEntryPointEdit(state, plan,
-		[]blankImport{{"github.com/shibukawa/popcornweb/database/firestore", "installs the Firestore client middleware"}},
+		[]blankImport{{path: "github.com/shibukawa/popcornweb/database/firestore", comment: "installs the Firestore client middleware"}},
 		"", ""); err != nil {
 		return err
 	}
@@ -418,11 +418,20 @@ func planAuth(state projectState, options addOptions, plan *capabilityPlan) erro
 	// single-use login records. Naming a backend in configuration and leaving
 	// the import out is a startup failure, which is why these are planned edits
 	// rather than printed instructions.
+	imports := []blankImport{
+		{path: sessionBackendPlugin(sessionRDB, dialect), comment: `serves session.backend = "rdb"`},
+		{path: "github.com/shibukawa/popcornweb/authstate/" + dialect, comment: "holds the single-use login records"},
+	}
+	// The call below names the handlers package. A project with a registered
+	// router imports it already; one with only a page tree does not, and the
+	// edit has to add the import it needs.
+	if module, moduleDir, err := moduleImportPath(state.root); err == nil {
+		if handlersPath, err := treeImportPath(module, moduleDir, filepath.Join(state.root, filepath.FromSlash(handlers))); err == nil {
+			imports = append(imports, blankImport{path: handlersPath, named: true})
+		}
+	}
 	if err := planEntryPointEdit(state, plan,
-		[]blankImport{
-			{sessionBackendPlugin(sessionRDB, dialect), `serves session.backend = "rdb"`},
-			{"github.com/shibukawa/popcornweb/authstate/" + dialect, "holds the single-use login records"},
-		},
+		imports,
 		goPackageIdentifier(handlers)+".RegisterAccounts()",
 		"installed before Run: the framework calls these while it serves a login",
 	); err != nil {
@@ -586,4 +595,15 @@ func starterQuery() string {
 // SELECT id, name FROM example WHERE id = {id}
 // }
 `
+}
+
+// editsGoSource reports whether the plan changes a Go file it did not create,
+// which is how an import reaches a package go.mod does not yet require.
+func (p *capabilityPlan) editsGoSource() bool {
+	for path := range p.edits {
+		if strings.HasSuffix(path, ".go") {
+			return true
+		}
+	}
+	return false
 }

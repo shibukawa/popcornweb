@@ -5584,6 +5584,186 @@
 11	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 12	"}"	punctuation.definition.block.end.pw
 
+## examples/auction/templates/422.pw.html [source.pw.html]
+1	"package"	keyword.control.import.pw
+1	"templates"	entity.name.namespace.pw
+3	"export"	storage.modifier.pw
+3	"component"	keyword.declaration.pw
+3	"Error422"	entity.name.function.pw
+3	"("	punctuation.definition.parameters.begin.pw
+3	"status"	variable.parameter.pw
+3	":"	punctuation.separator.type.pw
+3	"int"	support.type.pw
+3	","	punctuation.separator.parameter.pw
+3	"title"	variable.parameter.pw
+3	":"	punctuation.separator.type.pw
+3	"string"	support.type.pw
+3	","	punctuation.separator.parameter.pw
+3	"detail"	variable.parameter.pw
+3	":"	punctuation.separator.type.pw
+3	"string"	support.type.pw
+3	","	punctuation.separator.parameter.pw
+3	"code"	variable.parameter.pw
+3	":"	punctuation.separator.type.pw
+3	"string"	support.type.pw
+3	","	punctuation.separator.parameter.pw
+3	"requestId"	variable.parameter.pw
+3	":"	punctuation.separator.type.pw
+3	"string"	support.type.pw
+3	","	punctuation.separator.parameter.pw
+3	"fields"	variable.parameter.pw
+3	":"	punctuation.separator.type.pw
+3	"string"	support.type.pw
+3	"[]"	punctuation.definition.array.pw
+3	")"	punctuation.definition.parameters.end.pw
+3	":"	punctuation.separator.type.pw
+3	"html"	support.type.output.pw
+3	"{"	punctuation.definition.block.begin.pw
+4	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+4	"main"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+4	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+4	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+4	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+4	"error"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+4	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+4	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+5	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+5	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+5	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+5	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+5	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+5	"error-status"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+5	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+5	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+5	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+5	"status"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+5	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+5	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+5	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+5	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+6	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+6	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+6	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+6	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+6	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+6	"error-title"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+6	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+6	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+6	"That could not be done"	meta.embedded.block.html
+6	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+6	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+6	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+7	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+7	"if"	meta.embedded.block.html keyword.control.pw
+7	"detail"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+7	"!="	meta.embedded.block.html meta.embedded.expression.pw keyword.operator.pw
+7	"\""	meta.embedded.block.html meta.embedded.expression.pw string.quoted.double.pw punctuation.definition.string.begin.pw
+7	"\""	meta.embedded.block.html meta.embedded.expression.pw string.quoted.double.pw punctuation.definition.string.end.pw
+7	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+7	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+7	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+7	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+7	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+7	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+7	"error-detail"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+7	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+7	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+7	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+7	"detail"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+7	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+7	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+7	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+7	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+7	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+7	"/"	meta.embedded.block.html keyword.control.pw
+7	"if"	meta.embedded.block.html keyword.control.pw
+7	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+8	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+8	"ul"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+8	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+8	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+8	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+8	"error-fields"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+8	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+8	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+8	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+8	"for"	meta.embedded.block.html keyword.control.pw
+8	"field"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+8	"in"	meta.embedded.block.html meta.embedded.expression.pw keyword.control.pw
+8	"fields"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+8	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+8	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+8	"li"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+8	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+8	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+8	"field"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+8	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+8	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+8	"li"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+8	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+8	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+8	"/"	meta.embedded.block.html keyword.control.pw
+8	"for"	meta.embedded.block.html keyword.control.pw
+8	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+8	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+8	"ul"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+8	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+9	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+9	"if"	meta.embedded.block.html keyword.control.pw
+9	"code"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+9	"!="	meta.embedded.block.html meta.embedded.expression.pw keyword.operator.pw
+9	"\""	meta.embedded.block.html meta.embedded.expression.pw string.quoted.double.pw punctuation.definition.string.begin.pw
+9	"\""	meta.embedded.block.html meta.embedded.expression.pw string.quoted.double.pw punctuation.definition.string.end.pw
+9	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+9	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+9	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+9	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+9	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+9	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+9	"error-code"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+9	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+9	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+9	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+9	"code"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+9	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+9	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+9	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+9	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+9	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+9	"/"	meta.embedded.block.html keyword.control.pw
+9	"if"	meta.embedded.block.html keyword.control.pw
+9	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+10	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+10	"if"	meta.embedded.block.html keyword.control.pw
+10	"requestId"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+10	"!="	meta.embedded.block.html meta.embedded.expression.pw keyword.operator.pw
+10	"\""	meta.embedded.block.html meta.embedded.expression.pw string.quoted.double.pw punctuation.definition.string.begin.pw
+10	"\""	meta.embedded.block.html meta.embedded.expression.pw string.quoted.double.pw punctuation.definition.string.end.pw
+10	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+10	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+10	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+10	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+10	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+10	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+10	"error-request"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+10	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+10	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+10	"Request "	meta.embedded.block.html
+10	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+10	"requestId"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+10	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+10	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+10	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+10	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+10	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+10	"/"	meta.embedded.block.html keyword.control.pw
+10	"if"	meta.embedded.block.html keyword.control.pw
+10	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+11	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+11	"main"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+11	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+12	"}"	punctuation.definition.block.end.pw
+
 ## examples/auction/templates/429.pw.html [source.pw.html]
 1	"package"	keyword.control.import.pw
 1	"templates"	entity.name.namespace.pw
@@ -12466,6 +12646,186 @@
 6	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 6	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 6	"Payload Too Large"	meta.embedded.block.html
+6	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+6	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+6	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+7	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+7	"if"	meta.embedded.block.html keyword.control.pw
+7	"detail"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+7	"!="	meta.embedded.block.html meta.embedded.expression.pw keyword.operator.pw
+7	"'"	meta.embedded.block.html meta.embedded.expression.pw string.quoted.single.pw
+7	"'"	meta.embedded.block.html meta.embedded.expression.pw string.quoted.single.pw
+7	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+7	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+7	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+7	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+7	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+7	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+7	"error-detail"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+7	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+7	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+7	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+7	"detail"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+7	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+7	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+7	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+7	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+7	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+7	"/"	meta.embedded.block.html keyword.control.pw
+7	"if"	meta.embedded.block.html keyword.control.pw
+7	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+8	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+8	"ul"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+8	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+8	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+8	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+8	"error-fields"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+8	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+8	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+9	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+9	"for"	meta.embedded.block.html keyword.control.pw
+9	"field"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+9	"in"	meta.embedded.block.html meta.embedded.expression.pw keyword.control.pw
+9	"fields"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+9	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+10	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+10	"li"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+10	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+10	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+10	"field"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+10	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+10	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+10	"li"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+10	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+11	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+11	"/"	meta.embedded.block.html keyword.control.pw
+11	"for"	meta.embedded.block.html keyword.control.pw
+11	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+12	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+12	"ul"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+12	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+13	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+13	"if"	meta.embedded.block.html keyword.control.pw
+13	"code"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+13	"!="	meta.embedded.block.html meta.embedded.expression.pw keyword.operator.pw
+13	"'"	meta.embedded.block.html meta.embedded.expression.pw string.quoted.single.pw
+13	"'"	meta.embedded.block.html meta.embedded.expression.pw string.quoted.single.pw
+13	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+13	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+13	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+13	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+13	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+13	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+13	"error-code"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+13	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+13	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+13	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+13	"code"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+13	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+13	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+13	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+13	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+13	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+13	"/"	meta.embedded.block.html keyword.control.pw
+13	"if"	meta.embedded.block.html keyword.control.pw
+13	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+14	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+14	"if"	meta.embedded.block.html keyword.control.pw
+14	"requestId"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+14	"!="	meta.embedded.block.html meta.embedded.expression.pw keyword.operator.pw
+14	"'"	meta.embedded.block.html meta.embedded.expression.pw string.quoted.single.pw
+14	"'"	meta.embedded.block.html meta.embedded.expression.pw string.quoted.single.pw
+14	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+14	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+14	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+14	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+14	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+14	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+14	"error-request"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+14	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+14	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+14	"Request "	meta.embedded.block.html
+14	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+14	"requestId"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+14	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+14	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+14	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+14	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+14	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+14	"/"	meta.embedded.block.html keyword.control.pw
+14	"if"	meta.embedded.block.html keyword.control.pw
+14	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+15	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+15	"main"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+15	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+16	"}"	punctuation.definition.block.end.pw
+
+## examples/todo/popcornweb/templates/422.pw.html [source.pw.html]
+1	"package"	keyword.control.import.pw
+1	"templates"	entity.name.namespace.pw
+3	"export"	storage.modifier.pw
+3	"component"	keyword.declaration.pw
+3	"Error422"	entity.name.function.pw
+3	"("	punctuation.definition.parameters.begin.pw
+3	"status"	variable.parameter.pw
+3	":"	punctuation.separator.type.pw
+3	"int"	support.type.pw
+3	","	punctuation.separator.parameter.pw
+3	"title"	variable.parameter.pw
+3	":"	punctuation.separator.type.pw
+3	"string"	support.type.pw
+3	","	punctuation.separator.parameter.pw
+3	"detail"	variable.parameter.pw
+3	":"	punctuation.separator.type.pw
+3	"string"	support.type.pw
+3	","	punctuation.separator.parameter.pw
+3	"code"	variable.parameter.pw
+3	":"	punctuation.separator.type.pw
+3	"string"	support.type.pw
+3	","	punctuation.separator.parameter.pw
+3	"requestId"	variable.parameter.pw
+3	":"	punctuation.separator.type.pw
+3	"string"	support.type.pw
+3	","	punctuation.separator.parameter.pw
+3	"fields"	variable.parameter.pw
+3	":"	punctuation.separator.type.pw
+3	"string"	support.type.pw
+3	"[]"	punctuation.definition.array.pw
+3	")"	punctuation.definition.parameters.end.pw
+3	":"	punctuation.separator.type.pw
+3	"html"	support.type.output.pw
+3	"{"	punctuation.definition.block.begin.pw
+4	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+4	"main"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+4	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+4	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+4	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+4	"error"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+4	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+4	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+5	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+5	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+5	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+5	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+5	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+5	"error-status"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+5	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+5	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+5	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+5	"status"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+5	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+5	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+5	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+5	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+6	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+6	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+6	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+6	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+6	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+6	"error-title"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+6	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+6	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+6	"That could not be done"	meta.embedded.block.html
 6	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
 6	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 6	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html

@@ -107,7 +107,14 @@ func publicProblem(problem Problem) Problem {
 	if Development() {
 		return problem
 	}
-	return Problem{Status: problem.Status, Title: problem.Title}
+	public := Problem{Status: problem.Status, Title: problem.Title}
+	// What an operation wrote for its caller is the page's to show: a
+	// ToolFailure's message, and the binder's account of which input was
+	// wrong. Anything else stays the status and the title.
+	if pwruntime.CallerFacingProblem(problem) {
+		public.Code, public.Message, public.Fields = problem.Code, problem.Message, problem.Fields
+	}
+	return public
 }
 
 // acceptsHTML reports whether the client would rather have a page than a
