@@ -60,6 +60,11 @@ type ChainSettings struct {
 	MCPBundle string
 	// MCPAuthorizationServers makes the endpoint a protected resource.
 	MCPAuthorizationServers []string
+	// Poppy, PoppyName and PoppyLogoURI publish the Personal Agent Protocol's
+	// discovery documents.
+	Poppy        bool
+	PoppyName    string
+	PoppyLogoURI string
 	// CSRF is the cross-site check's configuration, carried whole because the
 	// check reads most of it: the scope patterns, the token names, the cookie
 	// name and the lifetime.

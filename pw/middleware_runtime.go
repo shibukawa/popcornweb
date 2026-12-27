@@ -12,6 +12,7 @@ import (
 	"github.com/shibukawa/popcornweb/middlewares"
 	"github.com/shibukawa/popcornweb/pwconfig"
 	"github.com/shibukawa/popcornweb/pwmcp"
+	"github.com/shibukawa/popcornweb/pwpoppy"
 	"github.com/shibukawa/popcornweb/pwruntime"
 )
 
@@ -144,6 +145,27 @@ func buildRuntimeHandler(handler http.Handler, server ServerConfig, security Sec
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if mcp.IsMetadataPath(r.URL.Path) {
 					pwmcp.WriteHTTP(w, mcp.ServeMetadata(r.Method))
+					return
+				}
+				next.ServeHTTP(w, r)
+			})
+		}})
+	}
+	poppy, err := pwpoppy.New(pwpoppy.Settings{
+		Enabled: server.Poppy, Origin: server.MCPOrigin, Name: server.PoppyName, LogoURI: server.PoppyLogoURI,
+		MCPPath: server.MCP, OpenAPIPath: server.OpenAPI,
+		AuthorizationServers: server.MCPAuthorizationServers, Development: pwconfig.Development(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	// Beside the MCP metadata, above the guard: an agent reads the Personal
+	// Agent Protocol's documents before it holds a credential.
+	if poppy != nil {
+		frames = append(frames, chainFrame{slot: SlotOperational, name: "poppy", middleware: func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if poppy.Handles(r.URL.Path) {
+					pwmcp.WriteHTTP(w, poppy.Serve(r.Method, r.URL.Path))
 					return
 				}
 				next.ServeHTTP(w, r)

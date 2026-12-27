@@ -105,6 +105,9 @@ environment variable.
 | `mcp_origin` | *(empty)* | absolute origin this deployment is reached at, e.g. `https://app.example.com`; required with `mcp` |
 | `mcp_bundle` | `"tier"` | how operations become model-facing tools: `tier` or `none` |
 | `mcp_authorization_servers` | `[]` | issuers of the endpoint's access tokens; naming any requires authentication |
+| `poppy` | `false` | publish `/.well-known/poppy.json` for Personal Agent Protocol clients; the domain is `mcp_origin`'s |
+| `poppy_name` | *(empty)* | organization name shown to a person's agent; required with `poppy` |
+| `poppy_logo_uri` | *(empty)* | HTTPS URL of the organization's logo |
 | `public.enabled` | `true` | serve the embedded static assets |
 | `public.mount` | `"/public"` | where they are mounted |
 | `public.read_local` | `false` | read from disk instead of the embedded tree |
@@ -183,6 +186,13 @@ for everything at once. An operation the caller holds no scope for gets a 403
 example `https://app.example.com/mcp`. The endpoint checks that audience
 itself as well, so a token issued for another service is refused even if that
 setting is wrong.
+
+`poppy` publishes the discovery documents of the Personal Agent Protocol above
+any guard: `/.well-known/poppy.json`, and, when `mcp_authorization_servers`
+names an issuer, the domain's own RFC 9728 metadata at
+`/.well-known/oauth-protected-resource`. It needs `mcp_origin` over https (plain
+http on localhost in development), `poppy_name`, and `mcp` or `openapi`.
+[Personal agents](/guides/mcp/personal-agents/) describes what the documents say.
 
 ## `[middleware]`
 

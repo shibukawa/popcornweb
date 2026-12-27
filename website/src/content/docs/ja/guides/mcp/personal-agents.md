@@ -1,0 +1,94 @@
+---
+title: 個人のエージェント
+description: Personal Agent Protocol の発見用の文書を配信し、一人の人のために働くエージェントが、サイトの API、サインイン、各 OAuth スコープでできることを見つけられるようにします。
+sidebar:
+  order: 10
+---
+
+一人の人のために働くエージェント、たとえばその人の代わりに予約や買い物をするアシスタントは、
+初めて見るサイトにいくつも出会います。何かをする前に、そのサイトが誰か、どんな API があるか、
+人はどこでサインインするか、求めるかもしれない許可がそれぞれ何を許すのかを知る必要があります。
+[Personal Agent Protocol](https://personalagentprotocol.org/docs/1.0/spec)（「Poppy」）は、
+サイトがそれを伝える方法です。`/.well-known/poppy.json` の一つの文書で伝えます。
+
+Poppy は独自の API を定義しません。サイトがすでに持っている API、つまり MCP サーバーと
+OpenAPI の文書をエージェントに指し示すだけです。ですから Popcorn Web のアプリケーションは、
+自分が何であるかを記述するだけで対応できます。それは設定一つで済みます。
+
+:::note[始める前に]
+このページは、[MCP エンドポイント](/ja/guides/mcp/endpoint/)が有効で、`server.mcp_origin` を
+設定していることを前提にしています。サイトが人をサインインさせるなら、[認可](/ja/guides/mcp/authorization/)も
+知っている前提です。
+:::
+
+## 文書を配信する
+
+```toml
+# config.prod.toml
+[server]
+mcp = "/mcp"
+mcp_origin = "https://shop.example.com"
+openapi = "/openapi.json"
+poppy = true
+poppy_name = "Example Shop"
+poppy_logo_uri = "https://shop.example.com/logo.png"
+```
+
+すると `https://shop.example.com/.well-known/poppy.json` が、組織とそのドメイン
+（`mcp_origin` から取ります）、サイトの API としての MCP エンドポイントと OpenAPI の文書、
+そしてサイトが人をサインインさせるなら、認可サーバーと操作が宣言するすべての OAuth スコープを
+返します。文書は公開されていて、どの guard よりも上で配信します。エージェントは、資格情報を
+持つ前にこれを読むからです。
+
+## 各スコープで何ができると伝えるか
+
+Poppy は、スコープごとに説明と、エージェントがそのスコープを求める前に人に見せる 2 つの
+ヒントを求めます。そのスコープが何かを変えるか（`changes` が `none`、`reversible`、
+`irreversible` のどれか）と、個人データに触れるか（`personal_data`）です。これらは手で書かず、
+操作から導くので、コードのしていることとずれません。
+
+- Resource と読み取り専用の Tool だけが必要とするスコープは `none` です。
+- 破壊的な Tool が必要とするスコープは `irreversible` です。これは `Effect` の既定値なので、
+  削除や課金をするツールはそのとおりに伝わります。
+- それ以外のスコープは `reversible` です。
+
+説明は、スコープの操作をそのタイトルで並べます。たとえば「Lets an agent read your orders;
+track an order.」です。個人データはフレームワークには見えない唯一のものなので、操作が
+`PersonalData` で申告します。
+
+```go
+// resources/orders/list.go（抜粋）
+var ListOptions = pw.ResourceOptions{Title: "Your orders", Scope: "orders:read", PersonalData: true}
+```
+
+スコープの中に一つでもそう申告する操作があれば、そのスコープは個人データに触れると伝えます。
+人自身のアカウント、連絡先、注文、メッセージを見せたり変えたりする操作には、すべて印を付けて
+ください。エージェントはこれを見て、人がこれから何を許すのかを伝えます。印が欠けると、
+実際より軽く伝わってしまいます。
+
+## サインイン
+
+`server.mcp_authorization_servers` が発行者を指定していると、文書はそれを名指しし、
+`/.well-known/oauth-protected-resource` はドメイン自身をその発行者の保護されたリソースとして
+記述します。エージェントが最初に見るのはここです。MCP エンドポイントは、そのパスの下に自分の
+メタデータを持ったままです。組み込みの[認可サーバー](/ja/guides/mcp/authorization/)を使うと、
+発行者のメタデータの `protected_resources` に、サイトのオリジンと MCP エンドポイントが載ります。
+Poppy は文書を信頼する前に、これを確かめます。
+
+発行者がなければ、文書はサインインを提供せず、ドメインのメタデータは 404 を返します。Poppy は
+それをまさに「サインインなし」と読みます。サインインなしで使える操作は、それでも記述します。
+
+## まだ対応していないこと
+
+この文書は Poppy の最初の部分です。Popcorn Web のアプリケーションは、エージェントのサインイン前の
+活動を識別する Poppy の署名付きセッションヘッダの検証も、承認のフロー、共有のブラウザセッション、
+サイト自身のエージェントとの会話も、まだ提供していません。組み込みの認可サーバーはクライアントの
+assertion を RS256 で検証しますが、Poppy のエージェントは ES256 か PS384 を使います。端末フローも
+ありません。Poppy 経由のサインインに頼る前に、想定するエージェントと照らし合わせてください。
+
+## 使わないほうがよい場面
+
+VPN の内側の社内ツールのように、人のエージェントに操作させるべきでないサイトや、API が自分たちの
+クライアント専用のサイトでは、`poppy` を切ったままにしてください。この文書は、尋ねてきたどの
+エージェントにも API を知らせます。認可はそのまま効きますが、エージェントに見つけられたくない
+サイトが公開する理由はありません。

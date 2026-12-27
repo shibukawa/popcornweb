@@ -44,6 +44,11 @@ type ToolOptions struct {
 	// or the browser host calls it. Use it for fine-grained UI operations,
 	// which then cost nothing from a client's tool budget.
 	AppOnly bool
+	// PersonalData says the operation shows or changes the person's own
+	// data: their account, contact details, orders, messages. Agents are told
+	// so per scope (the Personal Agent Protocol's scope hints), and so is a
+	// person deciding what to grant one.
+	PersonalData bool
 	// Authorize decides whether the caller may use the tool, before its
 	// arguments are bound, on every entry: tools/call, a page's form, POST
 	// /_tool/. Return pw.Forbidden() or pw.Unauthorized() to refuse; any other
@@ -85,6 +90,11 @@ type ResourceOptions struct {
 	// Public lets anyone read it without signing in, and marks its reads
 	// publicly cacheable. Leave it false for anything that varies by user.
 	Public bool
+	// PersonalData says the operation shows or changes the person's own
+	// data: their account, contact details, orders, messages. Agents are told
+	// so per scope (the Personal Agent Protocol's scope hints), and so is a
+	// person deciding what to grant one.
+	PersonalData bool
 	// Authorize decides whether the caller may read the resource, on every
 	// entry that reads it: resources/read, its twin tool, GET /_r/, and a
 	// page's load. See ToolOptions.Authorize.

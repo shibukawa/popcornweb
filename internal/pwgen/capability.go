@@ -76,6 +76,8 @@ type Capability struct {
 	OpenWorld   bool
 	AppOnly     bool
 	Public      bool
+	// PersonalData is <Func>Options.PersonalData.
+	PersonalData bool
 	// Page is <Func>Options.Page, a page-tree path pattern.
 	Page string
 	// Authorize is set when <Func>Options names an Authorize function, which
@@ -386,6 +388,8 @@ func readOptions(path, name string, expr ast.Expr, kind CapabilityKind, c *Capab
 			err = setBool(&c.AppOnly)
 		case kind == KindResource && key.Name == "Public":
 			err = setBool(&c.Public)
+		case key.Name == "PersonalData":
+			err = setBool(&c.PersonalData)
 		case key.Name == "Page":
 			err = setString(&c.Page)
 			if err == nil && !strings.HasPrefix(c.Page, "/") {
@@ -440,6 +444,7 @@ func CapabilityRegistration(packageName, importPath string, capabilities []Capab
 		Scope:        %q,%s
 		Page:         %q,
 		Visibility:   %s,
+		PersonalData: %t,
 		Call: func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error) {
 			in, err := %s(arguments)
 			if err != nil {
@@ -457,7 +462,7 @@ func CapabilityRegistration(packageName, importPath string, capabilities []Capab
 		},
 	})
 `, c.ID, c.Title, c.Description, inputSchema, outputSchema, c.Destructive, c.Idempotent, c.OpenWorld,
-				c.Scope, authorizeField(c), c.Page, visibility, input, c.Func, c.Output, c.Output, structured, text, next)
+				c.Scope, authorizeField(c), c.Page, visibility, c.PersonalData, input, c.Func, c.Output, c.Output, structured, text, next)
 		case KindResource:
 			fmt.Fprintf(&b, `	pwruntime.RegisterResource(pwruntime.Resource{
 		Name:         %q,
@@ -470,6 +475,7 @@ func CapabilityRegistration(packageName, importPath string, capabilities []Capab
 		Scope:        %q,%s
 		Page:         %q,
 		Public:       %t,
+		PersonalData: %t,
 		Read: func(ctx context.Context, arguments []byte) ([]byte, error) {
 			in, err := %s(arguments)
 			if err != nil {
@@ -486,7 +492,7 @@ func CapabilityRegistration(packageName, importPath string, capabilities []Capab
 			return encode(nil, out), nil
 		},
 	})
-`, c.ID, c.Title, c.Description, c.URI, importPath+"."+c.Func, inputSchema, outputSchema, c.Scope, authorizeField(c), c.Page, c.Public,
+`, c.ID, c.Title, c.Description, c.URI, importPath+"."+c.Func, inputSchema, outputSchema, c.Scope, authorizeField(c), c.Page, c.Public, c.PersonalData,
 				input, c.Func, c.Output, c.Output)
 		}
 	}

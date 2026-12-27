@@ -22,6 +22,7 @@ func init() {
 		Scope:        "",
 		Page:         "",
 		Public:       false,
+		PersonalData: false,
 		Read: func(ctx context.Context, arguments []byte) ([]byte, error) {
 			in, err := BindObjectGetInput(arguments)
 			if err != nil {

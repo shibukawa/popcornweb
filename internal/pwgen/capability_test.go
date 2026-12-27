@@ -39,7 +39,7 @@ import (
 // Their records are kept.
 func Retire(ctx context.Context, in RetireInput) (pw.ToolResult[UserDetail], error) { return pw.ToolResult[UserDetail]{}, nil }
 
-var RetireOptions = pw.ToolOptions{Title: "Retire", Scope: "users:write", Effect: pw.EffectAdditive, Idempotent: true, ClosedWorld: true, AppOnly: true, Page: "/users/{id}"}
+var RetireOptions = pw.ToolOptions{Title: "Retire", Scope: "users:write", Effect: pw.EffectAdditive, Idempotent: true, ClosedWorld: true, AppOnly: true, Page: "/users/{id}", PersonalData: true}
 
 func helper() {}
 `,
@@ -58,7 +58,7 @@ func helper() {}
 		Description: "Retire marks a user as retired.\nTheir records are kept.",
 		Input:       "RetireInput", Output: "UserDetail", Summary: true,
 		Title: "Retire", Scope: "users:write", Destructive: false, Idempotent: true, OpenWorld: false, AppOnly: true,
-		Page: "/users/{id}",
+		Page: "/users/{id}", PersonalData: true,
 	}
 	if c != want {
 		t.Errorf("got  %+v\nwant %+v", c, want)

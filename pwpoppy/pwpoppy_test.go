@@ -1,0 +1,177 @@
+package pwpoppy
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/shibukawa/popcornweb/pwruntime"
+)
+
+// A shop: reading orders needs orders:read and shows personal data, cancelling
+// one is destructive, saving a note only adds.
+func shop() *pwruntime.CapabilitySet {
+	set := &pwruntime.CapabilitySet{}
+	read := func(context.Context, []byte) ([]byte, error) { return []byte(`{}`), nil }
+	call := func(context.Context, []byte) (pwruntime.ToolOutcome, error) { return pwruntime.ToolOutcome{}, nil }
+	set.RegisterResource(pwruntime.Resource{Name: "orders.list", Title: "Your orders", URITemplate: "orders", InputSchema: `{"type":"object"}`,
+		Scope: "orders:read", PersonalData: true, Read: read})
+	set.RegisterResource(pwruntime.Resource{Name: "catalog", URITemplate: "catalog", InputSchema: `{"type":"object"}`, Public: true, Read: read})
+	set.RegisterTool(pwruntime.Tool{Name: "orders.cancel", Title: "Cancel an order", InputSchema: `{"type":"object"}`,
+		Annotations: pwruntime.Annotations{Destructive: true}, Scope: "orders:write", Call: call})
+	set.RegisterTool(pwruntime.Tool{Name: "notes.add", Title: "Save a note", InputSchema: `{"type":"object"}`,
+		Scope: "notes:write", Call: call})
+	set.RegisterTool(pwruntime.Tool{Name: "orders.track", Title: "Track an order", InputSchema: `{"type":"object"}`,
+		Annotations: pwruntime.Annotations{ReadOnly: true}, Scope: "orders:read", Call: call})
+	return set
+}
+
+func settings() Settings {
+	return Settings{
+		Enabled: true, Origin: "https://shop.example.com", Name: "Example Shop", LogoURI: "https://shop.example.com/logo.png",
+		MCPPath: "/mcp", OpenAPIPath: "/openapi.json", AuthorizationServers: []string{"https://shop.example.com"},
+		Capabilities: shop(),
+	}
+}
+
+func TestTheDocumentDescribesTheSite(t *testing.T) {
+	discovery, err := New(settings())
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := discovery.Serve(http.MethodGet, DocumentPath)
+	if response.Status != http.StatusOK || response.ContentType != "application/json" || !response.AllowAnyOrigin {
+		t.Fatalf("%+v", response)
+	}
+	var document struct {
+		ProtocolVersion string `json:"protocol_version"`
+		Organization    struct {
+			Name, Domain string
+			LogoURI      string `json:"logo_uri"`
+		} `json:"organization"`
+		Auth struct {
+			Issuer     string            `json:"issuer"`
+			Scopes     map[string]string `json:"scopes"`
+			ScopeHints map[string]struct {
+				Changes      string `json:"changes"`
+				PersonalData *bool  `json:"personal_data"`
+			} `json:"scope_hints"`
+		} `json:"auth"`
+		APIs []struct{ Type, URL, Description string } `json:"apis"`
+	}
+	if err := json.Unmarshal(response.Body, &document); err != nil {
+		t.Fatal(err)
+	}
+	if document.ProtocolVersion != "1.0" || document.Organization.Name != "Example Shop" ||
+		document.Organization.Domain != "shop.example.com" || document.Organization.LogoURI != "https://shop.example.com/logo.png" {
+		t.Errorf("organization: %+v", document)
+	}
+	if len(document.APIs) != 2 || document.APIs[0].Type != "mcp" || document.APIs[0].URL != "https://shop.example.com/mcp" ||
+		document.APIs[1].Type != "openapi" || document.APIs[1].URL != "https://shop.example.com/openapi.json" {
+		t.Errorf("apis: %+v", document.APIs)
+	}
+	if document.Auth.Issuer != "https://shop.example.com" {
+		t.Errorf("issuer: %q", document.Auth.Issuer)
+	}
+	// The hints are what the operations in each scope do.
+	for name, want := range map[string]struct {
+		changes  string
+		personal bool
+	}{
+		"orders:read":  {"none", true},
+		"orders:write": {"irreversible", false},
+		"notes:write":  {"reversible", false},
+	} {
+		hint, ok := document.Auth.ScopeHints[name]
+		if !ok || hint.Changes != want.changes || hint.PersonalData == nil || *hint.PersonalData != want.personal {
+			t.Errorf("%s: %+v", name, hint)
+		}
+	}
+	if got := document.Auth.Scopes["orders:read"]; got != "Lets an agent read your orders; track an order." {
+		t.Errorf("orders:read description: %q", got)
+	}
+	if len(document.Auth.Scopes) != 3 {
+		t.Errorf("an unscoped operation names no scope: %v", document.Auth.Scopes)
+	}
+}
+
+func TestTheDomainIsAProtectedResource(t *testing.T) {
+	discovery, _ := New(settings())
+	if !discovery.Handles(ResourceMetadataPath) {
+		t.Fatal("the domain's metadata is not served")
+	}
+	var metadata struct {
+		Resource             string   `json:"resource"`
+		AuthorizationServers []string `json:"authorization_servers"`
+		ScopesSupported      []string `json:"scopes_supported"`
+	}
+	_ = json.Unmarshal(discovery.Serve(http.MethodGet, ResourceMetadataPath).Body, &metadata)
+	if metadata.Resource != "https://shop.example.com" || len(metadata.AuthorizationServers) != 1 || len(metadata.ScopesSupported) != 3 {
+		t.Errorf("%+v", metadata)
+	}
+
+	// Without an issuer there is no sign-in, and the protocol reads a 404
+	// there as exactly that.
+	open := settings()
+	open.AuthorizationServers = nil
+	discovery, _ = New(open)
+	if discovery.Handles(ResourceMetadataPath) {
+		t.Errorf("a site with no issuer serves the domain's metadata")
+	}
+	if strings.Contains(string(discovery.Serve(http.MethodGet, DocumentPath).Body), `"issuer"`) {
+		t.Errorf("a site with no issuer names one")
+	}
+}
+
+func TestServing(t *testing.T) {
+	discovery, _ := New(settings())
+	if response := discovery.Serve(http.MethodHead, DocumentPath); response.Status != http.StatusOK || len(response.Body) != 0 {
+		t.Errorf("HEAD: %+v", response)
+	}
+	if response := discovery.Serve(http.MethodPost, DocumentPath); response.Status != http.StatusMethodNotAllowed || response.Allow != "GET, HEAD" {
+		t.Errorf("POST: %+v", response)
+	}
+	if discovery.Handles("/.well-known/oauth-protected-resource/mcp") {
+		t.Errorf("the MCP endpoint's own metadata is not this package's")
+	}
+	var off *Discovery
+	if off.Handles(DocumentPath) {
+		t.Errorf("a nil Discovery handles a path")
+	}
+}
+
+func TestAPortOtherThan443IsPartOfTheDomain(t *testing.T) {
+	s := settings()
+	s.Origin = "http://localhost:8080"
+	s.Development = true
+	discovery, err := New(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(discovery.Serve(http.MethodGet, DocumentPath).Body), `"domain":"localhost:8080"`) {
+		t.Errorf("%s", discovery.Serve(http.MethodGet, DocumentPath).Body)
+	}
+}
+
+func TestConfigurationsPoppyCannotDescribe(t *testing.T) {
+	for name, change := range map[string]func(*Settings){
+		"no origin":                            func(s *Settings) { s.Origin = "" },
+		"plain http":                           func(s *Settings) { s.Origin = "http://shop.example.com" },
+		"http on loopback outside development": func(s *Settings) { s.Origin = "http://localhost:8080" },
+		"an origin with a path":                func(s *Settings) { s.Origin = "https://shop.example.com/app" },
+		"no name":                              func(s *Settings) { s.Name = " " },
+		"a logo over http":                     func(s *Settings) { s.LogoURI = "http://shop.example.com/logo.png" },
+		"no API":                               func(s *Settings) { s.MCPPath, s.OpenAPIPath = "", "" },
+	} {
+		s := settings()
+		change(&s)
+		if _, err := New(s); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	if discovery, err := New(Settings{}); discovery != nil || err != nil {
+		t.Errorf("off: %v %v", discovery, err)
+	}
+}

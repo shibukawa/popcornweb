@@ -100,6 +100,15 @@ type ServerConfig struct {
 	// and checks each operation's scope. The tokens themselves are verified by
 	// the auth plugin (auth.jwt), whose audience must list the endpoint's URL.
 	MCPAuthorizationServers []string `key:"mcp_authorization_servers" dependon:".mcp" help:"issuers of the MCP endpoint's access tokens; naming any requires authentication"`
+	// Poppy publishes /.well-known/poppy.json, the discovery document of the
+	// Personal Agent Protocol: who the deployment is, its MCP endpoint and
+	// OpenAPI document, its authorization server, and what each OAuth scope
+	// lets an agent do. The domain is server.mcp_origin's.
+	Poppy bool `key:"poppy" dependon:".mcp" help:"publish /.well-known/poppy.json for Personal Agent Protocol clients; the domain is server.mcp_origin's"`
+	// PoppyName is the organization's display name in poppy.json.
+	PoppyName string `key:"poppy_name" dependon:".poppy" help:"organization name shown to a person's agent; required with server.poppy"`
+	// PoppyLogoURI is the organization's logo, an HTTPS URL.
+	PoppyLogoURI string `key:"poppy_logo_uri" dependon:".poppy" help:"HTTPS URL of the organization's logo"`
 	// Public serves the application's embedded static assets.
 	Public PublicConfig `help:"framework-owned static asset endpoint"`
 }

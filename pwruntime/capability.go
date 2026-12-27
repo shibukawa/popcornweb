@@ -72,6 +72,8 @@ type Tool struct {
 	// Page is the page-tree path pattern an MCP App shows for the result.
 	Page       string
 	Visibility Visibility
+	// PersonalData says the tool shows or changes the person's own data.
+	PersonalData bool
 	// Call runs the tool on a JSON arguments object. The returned error is
 	// one of these:
 	//   - nil on success
@@ -112,6 +114,8 @@ type Resource struct {
 	// Public resources may be read without signing in, and their reads are
 	// marked publicly cacheable.
 	Public bool
+	// PersonalData says the resource shows the person's own data.
+	PersonalData bool
 	// Authorize, when set, decides whether the caller may read the resource,
 	// on every entry: resources/read, its twin tool, GET /_r/, and a page's
 	// load, through LoadHook.
