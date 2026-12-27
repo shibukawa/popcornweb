@@ -64,7 +64,7 @@ func (s *authServer) authenticateClient(x Exchange) (authenticatedClient, error)
 		return authenticatedClient{}, errClientAuthentication
 	}
 	claims, err := jwt.ParseAndVerify(assertion, jwt.KeyResolverFunc(keys.ResolveKey), jwt.ParseOptions{MaxTokenBytes: 8192},
-		jwt.VerifyOptions{AllowedAlgorithms: []string{"RS256"}, Issuer: clientID, Clock: s.now, Leeway: clientAssertionLeeway})
+		jwt.VerifyOptions{AllowedAlgorithms: clientAssertionAlgorithms, Issuer: clientID, Clock: s.now, Leeway: clientAssertionLeeway})
 	if err != nil || claims.Subject != clientID || claims.ID == "" || claims.ExpiresAt == nil {
 		return authenticatedClient{}, errClientAuthentication
 	}

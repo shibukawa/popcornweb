@@ -2,11 +2,14 @@ package jwt
 
 import (
 	"crypto"
+	"crypto/ecdsa"
 	"crypto/hmac"
 	"crypto/rsa"
 	"crypto/sha256"
+	"crypto/sha512"
 	"errors"
 	"fmt"
+	"math/big"
 	"slices"
 	"time"
 )
@@ -16,7 +19,9 @@ const maxLeeway = 10 * time.Minute
 type VerificationKey struct {
 	Algorithm string
 	HMAC      []byte
-	RSA       *rsa.PublicKey
+	// RSA verifies RS256 and PS384, and ECDSA verifies ES256 on P-256.
+	RSA   *rsa.PublicKey
+	ECDSA *ecdsa.PublicKey
 }
 
 type KeyResolver interface {
@@ -96,6 +101,34 @@ func verifySignature(token *Token, key VerificationKey) error {
 		}
 		digest := sha256.Sum256([]byte(token.signingInput))
 		if err := rsa.VerifyPKCS1v15(key.RSA, crypto.SHA256, digest[:], token.Signature); err != nil {
+			return ErrInvalidSignature
+		}
+		return nil
+	case "PS384":
+		// RFC 7518 section 3.5: RSASSA-PSS with SHA-384, MGF1 with SHA-384,
+		// and a salt as long as the hash.
+		if key.RSA == nil || key.RSA.N == nil || key.RSA.N.BitLen() < 2048 || key.RSA.E < 3 {
+			return ErrKeyNotFound
+		}
+		digest := sha512.Sum384([]byte(token.signingInput))
+		if err := rsa.VerifyPSS(key.RSA, crypto.SHA384, digest[:], token.Signature,
+			&rsa.PSSOptions{SaltLength: rsa.PSSSaltLengthEqualsHash, Hash: crypto.SHA384}); err != nil {
+			return ErrInvalidSignature
+		}
+		return nil
+	case "ES256":
+		// RFC 7518 section 3.4: the signature is R and S, 32 bytes each, not
+		// DER.
+		if key.ECDSA == nil || key.ECDSA.Curve == nil || key.ECDSA.Curve.Params().BitSize != 256 {
+			return ErrKeyNotFound
+		}
+		if len(token.Signature) != 64 {
+			return ErrInvalidSignature
+		}
+		digest := sha256.Sum256([]byte(token.signingInput))
+		r := new(big.Int).SetBytes(token.Signature[:32])
+		s := new(big.Int).SetBytes(token.Signature[32:])
+		if !ecdsa.Verify(key.ECDSA, digest[:], r, s) {
 			return ErrInvalidSignature
 		}
 		return nil

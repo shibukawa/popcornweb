@@ -170,7 +170,15 @@ the address at dial time so DNS rebinding cannot swap it, follows no redirect,
 and bounds the time and size. The consent page shows the client ID's host rather
 than a name the client chose for itself.
 
-**PKCE with S256 is required** on every authorization request.
+**PKCE with S256 is required** on every authorization request. A client that
+authenticates with `private_key_jwt` may sign its assertion with RS256, ES256 or
+PS384.
+
+**A client with no browser uses the device grant.** An agent running on a
+server, or anywhere the person is not, asks `/oauth/device_authorization` for a
+code, shows it to the person, and polls the token endpoint. The person opens
+`/oauth/device`, signs in if they have not, enters the code and approves the same
+consent they would see in a browser flow. The code works once, for ten minutes.
 
 **Tokens are short and refresh rotates.** Access tokens are RS256 JWTs of type
 `at+jwt`, ten minutes by default and at most an hour. A refresh token is rotated

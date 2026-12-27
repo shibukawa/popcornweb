@@ -1,6 +1,8 @@
 package jwt
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rsa"
 	"encoding/json"
 	"errors"
@@ -46,6 +48,9 @@ type jwk struct {
 	Algorithm string `json:"alg"`
 	Modulus   string `json:"n"`
 	Exponent  string `json:"e"`
+	Curve     string `json:"crv"`
+	X         string `json:"x"`
+	Y         string `json:"y"`
 	Secret    string `json:"k"`
 	// resolved is the verification key materialized once at parse. The set is
 	// immutable after ParseJWKS, and decoding the modulus and rebuilding the
@@ -93,7 +98,8 @@ func ParseJWKS(data []byte, options JWKSOptions) (*JWKS, error) {
 		}
 		switch {
 		case options.AllowSymmetric && key.KeyType == "oct" && key.Algorithm == "HS256" && key.Secret != "":
-		case key.KeyType == "RSA" && key.Algorithm == "RS256" && key.Modulus != "" && key.Exponent != "":
+		case key.KeyType == "RSA" && (key.Algorithm == "RS256" || key.Algorithm == "PS384") && key.Modulus != "" && key.Exponent != "":
+		case key.KeyType == "EC" && key.Algorithm == "ES256" && key.Curve == "P-256" && key.X != "" && key.Y != "":
 		default:
 			continue
 		}
@@ -132,9 +138,22 @@ func materializeKey(key jwk) (VerificationKey, bool) {
 			return VerificationKey{}, false
 		}
 		return VerificationKey{
-			Algorithm: "RS256",
+			Algorithm: key.Algorithm,
 			RSA:       &rsa.PublicKey{N: new(big.Int).SetBytes(modulus), E: exponent},
 		}, true
+	case "EC":
+		x, errX := authn.DecodeBase64URL(key.X, 64, 32)
+		y, errY := authn.DecodeBase64URL(key.Y, 64, 32)
+		if errX != nil || errY != nil || len(x) != 32 || len(y) != 32 {
+			return VerificationKey{}, false
+		}
+		// The point must be on the curve; the parser refuses one that is
+		// not, which an attacker-chosen JWKS could otherwise supply.
+		public, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), append(append([]byte{4}, x...), y...))
+		if err != nil {
+			return VerificationKey{}, false
+		}
+		return VerificationKey{Algorithm: "ES256", ECDSA: public}, true
 	default:
 		return VerificationKey{}, false
 	}
