@@ -167,7 +167,7 @@ func (f *serverFixture) exchange(code string) (int, map[string]any) {
 
 func TestMetadataNamesTheEndpointsAndTheRules(t *testing.T) {
 	f := newServerFixture(t)
-	f.server.metadata, _ = authServerMetadata(asIssuer, []string{"users:read"}, false)
+	f.server.metadata, _ = authServerMetadata(asIssuer, []string{"users:read"}, nil, false)
 	var document map[string]any
 	_ = json.Unmarshal(f.server.metadata, &document)
 	for key, want := range map[string]string{
@@ -530,5 +530,23 @@ func TestUserAnswersForABearerCaller(t *testing.T) {
 	}
 	if _, ok := User(pwruntime.WithAuthentication(context.Background(), pwruntime.Authentication{Authenticated: true, Subject: "x", Method: "basic"})); ok {
 		t.Error("an authentication that is neither a session nor a bearer token became a user")
+	}
+}
+
+// The issuer lists its own origin among its protected resources, as the
+// Personal Agent Protocol requires of an issuer for each domain it serves, and
+// the resources it issues tokens for.
+func TestAuthServerMetadataListsProtectedResources(t *testing.T) {
+	metadata, err := authServerMetadata("https://app.example.com", nil,
+		[]string{"https://app.example.com/mcp", "https://app.example.com"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var document struct {
+		ProtectedResources []string `json:"protected_resources"`
+	}
+	_ = json.Unmarshal(metadata, &document)
+	if strings.Join(document.ProtectedResources, " ") != "https://app.example.com https://app.example.com/mcp" {
+		t.Errorf("%v", document.ProtectedResources)
 	}
 }

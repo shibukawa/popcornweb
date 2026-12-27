@@ -14,6 +14,7 @@ import (
 	"github.com/shibukawa/popcornweb/middlewares"
 	"github.com/shibukawa/popcornweb/pwconfig"
 	"github.com/shibukawa/popcornweb/pwmcp"
+	"github.com/shibukawa/popcornweb/pwpoppy"
 	"github.com/shibukawa/popcornweb/pwruntime"
 	"github.com/shibukawa/popcornweb/session"
 	"github.com/shibukawa/tinygodriver/fasthttp"
@@ -319,6 +320,27 @@ func Middlewares(handler fasthttp.RequestHandler, options RuntimeOptions) (fasth
 	// gives: a client reads the metadata before it holds a credential.
 	if mcp != nil {
 		frames = append(frames, Frame{Slot: SlotOperational, Name: "mcp_metadata", Middleware: MCPMetadata(mcp)})
+	}
+	poppy, err := pwpoppy.New(pwpoppy.Settings{
+		Enabled: settings.Poppy, Origin: settings.MCPOrigin, Name: settings.PoppyName, LogoURI: settings.PoppyLogoURI,
+		MCPPath: settings.MCP, OpenAPIPath: settings.OpenAPI,
+		AuthorizationServers: settings.MCPAuthorizationServers, Development: pwconfig.Development(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	// Beside the MCP metadata, above the guard: an agent reads the Personal
+	// Agent Protocol's documents before it holds a credential.
+	if poppy != nil {
+		frames = append(frames, Frame{Slot: SlotOperational, Name: "poppy", Middleware: func(next fasthttp.RequestHandler) fasthttp.RequestHandler {
+			return func(r *fasthttp.RequestCtx) {
+				if path := string(r.Path()); poppy.Handles(path) {
+					writeMCPResponse(r, poppy.Serve(string(r.Method()), path))
+					return
+				}
+				next(r)
+			}
+		}})
 	}
 	frames = append(frames, Frame{Slot: SlotAPIDoc, Name: "apidoc",
 		Middleware: DocumentationEndpoints(settings.OpenAPI, settings.APIDoc, settings.APIDocPath, catalog, mcp)})

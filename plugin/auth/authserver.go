@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -156,7 +157,7 @@ func newAuthServer(ctx context.Context, rt *runtime, config Config) (*authServer
 			return nil, err
 		}
 	}
-	s.metadata, err = authServerMetadata(issuer, s.scopeList(), s.idjag != nil)
+	s.metadata, err = authServerMetadata(issuer, s.scopeList(), s.resourceList(), s.idjag != nil)
 	if err != nil {
 		return nil, err
 	}
@@ -167,7 +168,11 @@ func newAuthServer(ctx context.Context, rt *runtime, config Config) (*authServer
 // check before they use a server: S256 PKCE (ChatGPT refuses a server
 // without it), Client ID Metadata Documents, and the iss parameter (RFC 9207),
 // which lets a client tell this server's responses from another's.
-func authServerMetadata(issuer string, scopes []string, idjag bool) ([]byte, error) {
+//
+// protected_resources (RFC 9728 section 4) lists the deployment's own origin,
+// which the Personal Agent Protocol requires of an issuer for every domain it
+// serves, and the resources tokens are issued for, such as the MCP endpoint.
+func authServerMetadata(issuer string, scopes, resources []string, idjag bool) ([]byte, error) {
 	grants := []string{"authorization_code", "refresh_token"}
 	if idjag {
 		grants = append(grants, grantJWTBearer)
@@ -187,6 +192,7 @@ func authServerMetadata(issuer string, scopes []string, idjag bool) ([]byte, err
 		"client_id_metadata_document_supported":            true,
 		"authorization_response_iss_parameter_supported":   true,
 		"scopes_supported":                                 scopes,
+		"protected_resources":                              protectedResources(issuer, resources),
 	}
 	if idjag {
 		// Draft section 7.2. It names the profile, not the trusted IdP: the
@@ -194,6 +200,28 @@ func authServerMetadata(issuer string, scopes []string, idjag bool) ([]byte, err
 		metadata["authorization_grant_profiles_supported"] = []string{grantProfileIDJAG}
 	}
 	return json.Marshal(metadata)
+}
+
+// protectedResources is the issuer's origin followed by the other resources,
+// each once.
+func protectedResources(issuer string, resources []string) []string {
+	out := []string{issuer}
+	for _, resource := range resources {
+		if resource != issuer && !slices.Contains(out, resource) {
+			out = append(out, resource)
+		}
+	}
+	return out
+}
+
+// resourceList is the resources tokens may be issued for, in sorted order.
+func (s *authServer) resourceList() []string {
+	list := make([]string, 0, len(s.resources))
+	for resource := range s.resources {
+		list = append(list, resource)
+	}
+	sort.Strings(list)
+	return list
 }
 
 func (s *authServer) scopeList() []string {

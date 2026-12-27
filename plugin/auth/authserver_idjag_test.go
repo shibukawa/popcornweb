@@ -268,7 +268,7 @@ func TestPrivateKeyJWTClientsMustAuthenticateForCodes(t *testing.T) {
 }
 
 func TestIDJAGMetadata(t *testing.T) {
-	metadata, _ := authServerMetadata(asIssuer, nil, true)
+	metadata, _ := authServerMetadata(asIssuer, nil, nil, true)
 	var document map[string]any
 	_ = json.Unmarshal(metadata, &document)
 	if got := document["grant_types_supported"].([]any); got[len(got)-1] != grantJWTBearer {

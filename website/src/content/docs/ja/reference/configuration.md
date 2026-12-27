@@ -99,6 +99,9 @@ Popcorn Web は次の順に読みます。
 | `mcp_origin` | *(空)* | このデプロイメントに到達する絶対オリジン。例 `https://app.example.com`。`mcp` を設定したら必須 |
 | `mcp_bundle` | `"tier"` | 操作をモデル向けのツールにまとめる方法。`tier` か `none` |
 | `mcp_authorization_servers` | `[]` | エンドポイントのアクセストークンの発行者。一つでも書けば認証が必須になる |
+| `poppy` | `false` | Personal Agent Protocol のクライアント向けに `/.well-known/poppy.json` を配信する。ドメインは `mcp_origin` のもの |
+| `poppy_name` | *(空)* | 人のエージェントに見せる組織名。`poppy` と一緒に必須 |
+| `poppy_logo_uri` | *(空)* | 組織のロゴの HTTPS の URL |
 | `public.enabled` | `true` | 埋め込み静的アセットを配信する |
 | `public.mount` | `"/public"` | そのマウント先 |
 | `public.read_local` | `false` | 埋め込みツリーではなくディスクから読む |
@@ -171,6 +174,13 @@ CSRF の検査を通ります。別のサイトのページはこのヘッダを
 検証します。その audience には、`https://app.example.com/mcp` のようなエンドポイントの URL を
 入れてください。エンドポイント自身もこの audience を照合します。そのため、設定を誤っても、
 他のサービス宛てのトークンは拒否されます。
+
+`poppy` は、Personal Agent Protocol の発見用の文書を、どの guard よりも上で配信します。
+`/.well-known/poppy.json` と、`mcp_authorization_servers` が発行者を指定していれば、
+`/.well-known/oauth-protected-resource` のドメイン自身の RFC 9728 のメタデータです。
+https の `mcp_origin`（開発中は localhost の http も可）、`poppy_name`、そして `mcp` か
+`openapi` が必要です。文書が何を伝えるかは[個人のエージェント](/ja/guides/mcp/personal-agents/)で
+説明します。
 
 ## `[middleware]`
 

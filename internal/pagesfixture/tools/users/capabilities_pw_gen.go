@@ -21,6 +21,7 @@ func init() {
 		Scope:        "",
 		Page:         "",
 		Visibility:   pwruntime.VisibleToModelAndApp,
+		PersonalData: false,
 		Call: func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error) {
 			in, err := BindObjectRetireInput(arguments)
 			if err != nil {
