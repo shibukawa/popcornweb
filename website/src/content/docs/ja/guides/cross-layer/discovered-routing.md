@@ -279,11 +279,27 @@ func Get(ctx context.Context, in GetInput) (User, error) {
 `pw.Unauthorized()` か `Authorize` の規則で自分でも拒みます。ガードが守るのは列挙したパス
 だけだからです。
 
-見ている人によって決まるリダイレクト、たとえば役割を持たない読み手を申請のページへ送る
-ものは例外で、Resource の `Authorize` に置きます。そこで `pw.SeeOther(url)` を返すと、
-ページの load は `303` で答え、同じ Resource を読む MCP クライアントはただ拒否されます。
-それ以外のリダイレクト、たとえば廃止したアドレスは、それを書く登録型のルートです。
-両方の書き方は[リダイレクト](/ja/guides/frontend/responses/#リダイレクト)にあります。
+データではない理由で一部の訪問者を別の場所へ送りたいページ、たとえば初期設定を終えていない
+人を案内するページは、`Authorize` がリダイレクトを返すリソースを `load` します。load は何も
+書き出す前にそれで失敗するので、ページはそのリダイレクトで答えます。
+
+```go
+// resources/onboarding/status.go
+var StatusOptions = pw.ResourceOptions{Authorize: onboarded}
+
+func onboarded(ctx context.Context) error {
+	if !setup.Done(ctx) { // 規則はアプリケーションのもの
+		return pw.SeeOther("/welcome")
+	}
+	return nil
+}
+```
+
+MCP クライアントにはこのリソースが拒否され、一覧にも出ません。そこではそれが正しい答えです。
+リダイレクトは画面の都合だからです。これは、見ているのが誰かで決まる判断にだけ使ってください。
+終了したオークションからロビーへ、のようにレコードで決まるリダイレクトは、やはりリソースの答えでは
+ありません。終了した状態を見せてください。廃止したアドレスは、リダイレクトを書く登録型のルートです。
+[リダイレクト](/ja/guides/frontend/responses/#リダイレクト)を参照してください。
 
 ## レイアウト
 

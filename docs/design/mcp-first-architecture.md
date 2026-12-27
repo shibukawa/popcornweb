@@ -147,7 +147,7 @@ export component Page(id: int): html {
 - SSR は HTTP を通らずに、その Go 関数を直接呼ぶ。`load` が複数あれば、並行して呼ぶ。今の `external async` と同じ仕組みを使う。今のレンダーキャッシュ・データキャッシュも、Resource 単位でかけられる。
 - **ページのデータは `load` からしか取れない**。テンプレートの `external` は、同じパッケージの純粋な補助関数 (書式の整形など) だけに使う。データの取得には使わない。こうすると、ページに表示される情報は必ず Resource (とその対のツール) からも取れ、「画面でしか見られない情報」は構造上できなくなる。§3.6 の「情報取得系で全部取れる」を、規約でなく型で保証するということである。
 - `load` の Resource が返すエラーは、そのまま HTTP の応答になる。`pw.ErrNotFound` は 404、未認証はログイン画面への遷移、スコープ不足は 403 になる (§5.4)。
-- リダイレクトなど、データ以外の判断だけが要るときは、`page.go` に `func Guard(ctx, in) error` を書く。応答を直接書く今の `Load(w, r)` の形はなくす。
+- ページに自分の Go は置かない。応答を直接書く `Load(w, r)` はなくし、`Guard` も設けない (2026-12-25 に決定。`examples/auction` を書き直して、要る場面がないことを確かめた)。データ以外の判断は次のように置く。サインインの要求は `auth.protection`。ロールや機能フラグは、ページが `load` する Resource の `Authorize`。見ているのが誰かで決まるリダイレクト (初期設定がまだの人を案内する、など) は、`Authorize` が `pw.SeeOther` を返す Resource を `load` する。`Guard` は MCP に効かない守りの層を一つ増やし、「画面では守られているがエージェントからは読める」という取り違えを招くので、置かない。
 - ページは、読んだ Resource を `<link rel="alternate" type="application/json" href="…">` で示す。クローラーとエージェントは、ここから同じ内容を構造化データとして取れる (§7)。
 - これにはテンプレート言語の拡張が要る。`import` と `load` の二つの構文を足す。
 
@@ -738,7 +738,7 @@ client_secret = { secret = "GOOGLE_CLIENT_SECRET" }
 | 今 | 扱い |
 | --- | --- |
 | discovered routing (`page.pw.html`) | 残す。HTML の URL を決める。ページ自体は MCP には出ない。データは `load` で Resource から取る (§3.1) |
-| `page.go` の `Load(w, r)` | ページの `load` で Resource を指定する形に変える。リダイレクトだけが要るときは `Guard` を書く |
+| `page.go` の `Load(w, r)` | なくす (`pw generate` が拒否する)。データは `load`、変更は `server-action`、サインインは `auth.protection`、ロールとリダイレクトは Resource の `Authorize` |
 | `server-action` | 属性名は残し、`tools/` の操作を指定する形に変える。`ServerAction(fn)` と `/_action/…` はなくす |
 | registered router + OpenAPI | 残す。ただし用途を、GET の補助と §3.6 の例外 (Webhook、公開 API など) に限る。`pw check` は、それ以外の POST ハンドラをエラーにする |
 | `.pw.sql` / dynamo / firestore | 変更なし。操作の実装から呼ぶ |
