@@ -5,45 +5,53 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"html"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
+	"sync/atomic"
 
 	"github.com/shibukawa/popcornweb/pwruntime"
 )
 
 // An MCP App shows the site's own pages. A tool whose options name a Page is
-// advertised to a host with the shell, one ui:// resource for the whole site,
-// as its view. Its result then carries the page drawn on the server as HTML,
-// in _meta, which the host hands to the shell and keeps from the model. The
-// shell injects it, and turns the page's links and forms into calls of two
-// app-only tools: RenderPageTool draws another page, and SubmitPageTool runs
-// the operation a form names, as the browser's POST of that form would, and
-// draws the page that follows.
+// advertised to a host with one view for the whole site, a ui:// resource. The
+// view is a small bootstrap. Each tool result carries, in _meta, the whole
+// document a browser would get for the page, drawn through the application's
+// own handler for whoever is calling. The host gives _meta to the view and
+// keeps it from the model, and the view swaps the document in.
+//
+// Inside the view, a link calls RenderPageTool and a form calls
+// SubmitPageTool, so a person moves through the site much as in a browser. The
+// view keeps the history itself, because the iframe has no address and the
+// browser's own history belongs to the host's tab.
 
 const (
-	// RenderPageTool draws a page for the shell: a link followed inside it.
+	// RenderPageTool draws a page for the view: a link followed inside it,
+	// or the page a tool result belongs to when the host dropped its _meta.
 	RenderPageTool = "popcornweb.page.render"
-	// SubmitPageTool runs a page form's operation for the shell, and draws the
+	// SubmitPageTool runs a page form's operation for the view, and draws the
 	// page the operation names next, or the same page again.
 	SubmitPageTool = "popcornweb.page.submit"
 
-	// MetaPagePath and MetaPageHTML are the _meta members of a tool result
-	// that carry the page the shell shows: its path on the site, and the page
-	// as an HTML fragment.
-	MetaPagePath = "popcornweb/path"
-	MetaPageHTML = "popcornweb/html"
+	// MetaPagePath, MetaPageHTML and MetaPageStatus are the _meta members of
+	// a tool result that carry the page the view shows: its path on the site,
+	// the whole document, and the status the site answered it with.
+	MetaPagePath   = "popcornweb/path"
+	MetaPageHTML   = "popcornweb/html"
+	MetaPageStatus = "popcornweb/status"
 
 	// AppMIMEType is the MIME type of an MCP Apps view.
 	AppMIMEType = "text/html;profile=mcp-app"
 )
 
-//go:embed shell.html
-var shellHTML string
+//go:embed view.html
+var viewHTML string
 
-// shellURIFor names the shell after the server: ui://<name>/shell, with the
-// name reduced to what a URI authority may carry unescaped.
-func shellURIFor(name string) string {
+// viewURIFor names the view after the server: ui://<name>/view, with the name
+// reduced to what a URI authority may carry unescaped.
+func viewURIFor(name string) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(name) {
 		switch {
@@ -57,7 +65,7 @@ func shellURIFor(name string) string {
 	if host == "" {
 		host = "popcornweb"
 	}
-	return "ui://" + host + "/shell"
+	return "ui://" + host + "/view"
 }
 
 // originOf is the scheme and host of an absolute URL.
@@ -69,23 +77,50 @@ func originOf(base string) string {
 	return parsed.Scheme + "://" + parsed.Host
 }
 
-// mountPages adds the page tools, when the site registered pages.
-func (m *mounted) mountPages(info Implementation) {
-	if m.options.Pages == nil {
+// pageState is what the page tools need, set once a renderer is known.
+type pageState struct {
+	render  atomic.Pointer[pwruntime.PageRenderer]
+	viewURI string
+	origin  string
+}
+
+// renderer returns the page renderer, or nil when the site shows no pages.
+func (m *mounted) renderer() pwruntime.PageRenderer {
+	if render := m.pages.render.Load(); render != nil {
+		return *render
+	}
+	return nil
+}
+
+// setRenderer installs the page renderer. A nil one shows no pages.
+func (m *mounted) setRenderer(render pwruntime.PageRenderer) {
+	if render == nil {
+		m.pages.render.Store(nil)
 		return
 	}
-	m.pages = m.options.Pages
-	m.shellURI = shellURIFor(info.Name)
-	m.origin = originOf(m.options.ResourceBase)
+	m.pages.render.Store(&render)
+}
+
+// mountPages adds the page tools. They are listed and callable only once a
+// renderer is installed.
+func (m *mounted) mountPages(info Implementation) {
+	m.pages.viewURI = viewURIFor(info.Name)
+	m.pages.origin = originOf(m.options.ResourceBase)
 	for _, op := range []*operation{m.renderPageOperation(), m.submitPageOperation()} {
 		if _, taken := m.operations[op.name]; taken {
 			panic("pwmcp: the operation " + op.name + " is the name of a framework tool; rename it")
 		}
 		m.operations[op.name] = op
 	}
+	m.setRenderer(m.options.Pages)
 }
 
-const renderPageSchema = `{"type":"object","properties":{"path":{"type":"string","description":"The page's path on this site, such as /rooms/42."}},"required":["path"],"additionalProperties":false}`
+const renderPageSchema = `{"type":"object","properties":{` +
+	`"path":{"type":"string","description":"The page's path on this site, such as /rooms/42."},` +
+	`"tool":{"type":"string","description":"Instead of a path: the tool whose result the page belongs to."},` +
+	`"arguments":{"type":"object","description":"With tool: the arguments it was called with."},` +
+	`"result":{"type":"object","description":"With tool: its structured result."}},` +
+	`"additionalProperties":false}`
 
 const submitPageSchema = `{"type":"object","properties":{` +
 	`"path":{"type":"string","description":"The path of the page the form is on."},` +
@@ -103,12 +138,29 @@ func (m *mounted) renderPageOperation() *operation {
 		appOnly:     true, showsPage: true,
 		run: func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error) {
 			var in struct {
-				Path string `json:"path"`
+				Path      string          `json:"path"`
+				Tool      string          `json:"tool"`
+				Arguments json.RawMessage `json:"arguments"`
+				Result    json.RawMessage `json:"result"`
 			}
-			if err := json.Unmarshal(arguments, &in); err != nil || !pwruntime.LocalPath(in.Path) {
+			if err := json.Unmarshal(arguments, &in); err != nil {
+				return pwruntime.ToolOutcome{}, pwruntime.ToolFailure("arguments must be an object")
+			}
+			path := in.Path
+			if path == "" && in.Tool != "" {
+				// The view lost the page with the host's _meta, but still holds
+				// the result: the page is derived again, by the tool's own Page.
+				if op, args, ok := m.operationOf(in.Tool, in.Arguments); ok {
+					path = pagePath(op, pwruntime.ToolOutcome{Structured: in.Result}, args)
+				}
+				if path == "" {
+					return pwruntime.ToolOutcome{}, pwruntime.ToolFailure(in.Tool + " shows no page for this result")
+				}
+			}
+			if !pwruntime.LocalPath(path) {
 				return pwruntime.ToolOutcome{}, pwruntime.ToolFailure("path must be a path on this site, such as /rooms/42")
 			}
-			return pwruntime.ToolOutcome{Structured: pathResult(in.Path), Next: in.Path}, nil
+			return pwruntime.ToolOutcome{Structured: pathResult(path), Next: path}, nil
 		},
 	})
 }
@@ -132,7 +184,8 @@ func (m *mounted) submitPageOperation() *operation {
 			if err != nil {
 				return pwruntime.ToolOutcome{}, pwruntime.ToolFailure(err.Error())
 			}
-			next, err := m.set.CallFormOperation(ctx, m.pages.Operations(in.Path), in.Operation, values)
+			route, _ := pwruntime.MatchPageRoute(in.Path)
+			next, err := m.set.CallFormOperation(ctx, route.Operations, in.Operation, values)
 			if err != nil {
 				return pwruntime.ToolOutcome{}, &formProblem{problem: pwruntime.MapProblem(err)}
 			}
@@ -144,6 +197,29 @@ func (m *mounted) submitPageOperation() *operation {
 	})
 }
 
+// operationOf finds the operation a tool name called, with its arguments: the
+// operation of that name, or the member of a bundle its action chose.
+func (m *mounted) operationOf(tool string, arguments json.RawMessage) (*operation, json.RawMessage, bool) {
+	if op, ok := m.operations[tool]; ok {
+		return op, arguments, true
+	}
+	exposed, ok := m.exposedByName[tool]
+	if !ok || !exposed.Bundled() {
+		return nil, nil, false
+	}
+	var chosen struct {
+		Action string          `json:"action"`
+		Args   json.RawMessage `json:"args"`
+	}
+	_ = json.Unmarshal(arguments, &chosen)
+	for _, name := range exposed.Members {
+		if actionOf(name) == chosen.Action {
+			return m.operations[name], chosen.Args, true
+		}
+	}
+	return nil, nil, false
+}
+
 func pathResult(path string) json.RawMessage {
 	data, _ := json.Marshal(struct {
 		Path string `json:"path"`
@@ -151,7 +227,7 @@ func pathResult(path string) json.RawMessage {
 	return data
 }
 
-// formValues turns the shell's fields into what a browser's form post holds.
+// formValues turns the view's fields into what a browser's form post holds.
 func formValues(fields map[string]json.RawMessage) (map[string][]string, error) {
 	values := make(map[string][]string, len(fields))
 	for name, raw := range fields {
@@ -169,9 +245,9 @@ func formValues(fields map[string]json.RawMessage) (map[string][]string, error) 
 	return values, nil
 }
 
-// formProblem is a form operation's refusal, which the shell shows by the
-// form as a browser shows it on the page: a status, a message and the fields
-// it names.
+// formProblem is a form operation's refusal, which the view shows by the form
+// as a browser shows it on the page: a status, a message and the fields it
+// names.
 type formProblem struct {
 	problem pwruntime.Problem
 }
@@ -212,8 +288,10 @@ func (m *mounted) formProblemResult(ctx context.Context, op *operation, e *formP
 
 // pagePath is the page a result shows: the result's Next, or else the
 // operation's Page pattern with each {name} filled from the argument, or else
-// the structured result field, of that name. It is empty when the operation
-// shows no page, or a name has no value.
+// the structured result field, of that name. The page's own query inputs are
+// then filled from the same two sources by name, the way a browser's request
+// carries them. It is empty when the operation shows no page, or a name in the
+// pattern has no value.
 func pagePath(op *operation, outcome pwruntime.ToolOutcome, arguments []byte) string {
 	if outcome.Next != "" {
 		return outcome.Next
@@ -224,6 +302,9 @@ func pagePath(op *operation, outcome pwruntime.ToolOutcome, arguments []byte) st
 	var args, result map[string]json.RawMessage
 	_ = json.Unmarshal(arguments, &args)
 	_ = json.Unmarshal(outcome.Structured, &result)
+	lookup := func(source map[string]json.RawMessage) func(string) (string, bool) {
+		return func(name string) (string, bool) { return pathValue(source[name]) }
+	}
 	var b strings.Builder
 	rest := op.page
 	for {
@@ -252,6 +333,9 @@ func pagePath(op *operation, outcome pwruntime.ToolOutcome, arguments []byte) st
 	if !pwruntime.LocalPath(path) {
 		return ""
 	}
+	if route, ok := pwruntime.MatchPageRoute(path); ok {
+		path = pwruntime.PagePath(path, route, lookup(args), lookup(result))
+	}
 	return path
 }
 
@@ -275,63 +359,86 @@ func pathValue(raw json.RawMessage) (string, bool) {
 	return "", false
 }
 
-// pageMeta draws the page a host's result shows and returns the result's
-// _meta, or nil when there is no page to show. A page that fails to draw
-// leaves the result without one, for a tool whose purpose is not the page:
-// what it did still happened. For the page tools, whose purpose is the page,
-// the failure is the answer.
-func (m *mounted) pageMeta(ctx context.Context, op *operation, path string) (json.RawMessage, json.RawMessage, error) {
-	html, err := m.pages.Render(ctx, path)
-	if err != nil {
-		if op.showsPage {
-			result, err := m.pageFailure(ctx, path, err)
-			return nil, result, err
-		}
-		if !errors.Is(err, pwruntime.ErrPageNotFound) && !errors.As(err, new(*pwruntime.AuthorizationError)) &&
-			pwruntime.MapProblem(err).Status >= http.StatusInternalServerError {
-			m.logger.logger.ErrorContext(ctx, "mcp page render failed", "tool", op.name, "path", path, "error", err)
-		}
-		return nil, nil, nil
+// showPage draws the page a host's result shows and returns the result's
+// _meta, or nil when there is no page to show. For a tool whose purpose is not
+// the page, only a page the site answered with 200 is shown, and a failure to
+// draw it leaves the result without one: what the tool did still happened.
+// For the page tools, whose purpose is the page, the site's own error page is
+// shown too, and the result says the page failed.
+func (m *mounted) showPage(ctx context.Context, op *operation, path string) (meta json.RawMessage, failed string, err error) {
+	render := m.renderer()
+	if render == nil {
+		return nil, "", nil
 	}
-	meta, _ := json.Marshal(map[string]string{MetaPagePath: path, MetaPageHTML: html})
-	return meta, nil, nil
+	document, err := render(ctx, path)
+	if err != nil {
+		if errors.Is(err, pwruntime.ErrPageNotFound) {
+			if op.showsPage {
+				return nil, "no page answers " + path, nil
+			}
+			return nil, "", nil
+		}
+		m.logger.logger.ErrorContext(ctx, "mcp page render failed", "tool", op.name, "path", path, "error", err)
+		if op.showsPage {
+			return nil, toolFailedMessage, nil
+		}
+		return nil, "", nil
+	}
+	if document.Status != http.StatusOK && !op.showsPage {
+		return nil, "", nil
+	}
+	meta, _ = json.Marshal(map[string]any{
+		MetaPagePath:   document.Path,
+		MetaPageHTML:   prepareDocument(document.HTML, m.pages.origin, document.Path),
+		MetaPageStatus: document.Status,
+	})
+	if document.Status != http.StatusOK {
+		return meta, "the page " + document.Path + " answered " + strconv.Itoa(document.Status) + " " + http.StatusText(document.Status), nil
+	}
+	return meta, "", nil
 }
 
-func (m *mounted) pageFailure(ctx context.Context, path string, err error) (json.RawMessage, error) {
-	var authorization *pwruntime.AuthorizationError
-	switch {
-	case errors.Is(err, pwruntime.ErrPageNotFound):
-		return toolError("no page answers " + path)
-	case errors.As(err, &authorization):
-		return toolError("you may not view " + path)
+// prepareDocument marks a document as drawn for an MCP App, and points its
+// relative URLs at the page's own address on the site. The view's own address
+// is the host's sandbox, so without the base element a stylesheet at
+// /assets/app.css would be asked of the host, and a relative link would
+// resolve against nothing the site knows. The data-surface attribute is what an "app:" style variant keys
+// on, so a page can hide its browser chrome inside a chat.
+func prepareDocument(document, origin, path string) string {
+	lower := strings.ToLower(document)
+	htmlAt := strings.Index(lower, "<html")
+	if htmlAt < 0 {
+		return document
 	}
-	problem := pwruntime.MapProblem(err)
-	if problem.Status < http.StatusInternalServerError {
-		if problem.Status == http.StatusNotFound {
-			return toolError("no page answers " + path)
-		}
-		if problem.Status == http.StatusUnauthorized || problem.Status == http.StatusForbidden {
-			return toolError("you may not view " + path)
-		}
-		message := problem.Message
-		if message == "" {
-			message = problem.Title
-		}
-		return toolError(message)
+	htmlEnd := htmlAt + len("<html")
+	document = document[:htmlEnd] + ` data-surface="app"` + document[htmlEnd:]
+	if origin == "" {
+		return document
 	}
-	m.logger.logger.ErrorContext(ctx, "mcp page render failed", "path", path, "error", err)
-	return toolError(toolFailedMessage)
+	lower = strings.ToLower(document)
+	base := `<base href="` + html.EscapeString(origin+path) + `">`
+	if headAt := strings.Index(lower, "<head"); headAt >= 0 {
+		if close := strings.IndexByte(lower[headAt:], '>'); close >= 0 {
+			at := headAt + close + 1
+			return document[:at] + base + document[at:]
+		}
+	}
+	if close := strings.IndexByte(lower[htmlAt:], '>'); close >= 0 {
+		at := htmlAt + close + 1
+		return document[:at] + "<head>" + base + "</head>" + document[at:]
+	}
+	return document
 }
 
 // toolMeta is a tool's _meta as a host is shown it: its visibility, and the
-// shell as its view when it shows a page.
+// view when it shows a page.
 func (m *mounted) toolMeta(op *operation, host bool, appOnly bool) json.RawMessage {
 	ui := map[string]any{}
 	if appOnly {
 		ui["visibility"] = []string{"app"}
 	}
-	if host && op.page != "" && m.shellURI != "" {
-		ui["resourceUri"] = m.shellURI
+	if host && op.page != "" && m.renderer() != nil {
+		ui["resourceUri"] = m.viewURIOf(op.name)
 	}
 	if len(ui) == 0 {
 		return nil
@@ -340,12 +447,12 @@ func (m *mounted) toolMeta(op *operation, host bool, appOnly bool) json.RawMessa
 	return meta
 }
 
-// bundleMeta is a bundle's _meta for a host: the shell as its view when every
-// member shows a page. A call through the bundle runs one member, and its
-// result carries that member's page. A bundle with a member that shows none
-// names no view, so a host never opens an empty one.
-func (m *mounted) bundleMeta(members []*operation, host bool) json.RawMessage {
-	if !host || m.shellURI == "" {
+// bundleMeta is a bundle's _meta for a host: the view when every member shows
+// a page. A call through the bundle runs one member, and its result carries
+// that member's page. A bundle with a member that shows none names no view, so
+// a host never opens an empty one.
+func (m *mounted) bundleMeta(name string, members []*operation, host bool) json.RawMessage {
+	if !host || m.renderer() == nil {
 		return nil
 	}
 	for _, op := range members {
@@ -353,26 +460,58 @@ func (m *mounted) bundleMeta(members []*operation, host bool) json.RawMessage {
 			return nil
 		}
 	}
-	meta, _ := json.Marshal(map[string]any{"ui": map[string]any{"resourceUri": m.shellURI}})
+	meta, _ := json.Marshal(map[string]any{"ui": map[string]any{"resourceUri": m.viewURIOf(name)}})
 	return meta
 }
 
-// shellResource answers resources/read for the shell.
-func (m *mounted) shellResource() (json.RawMessage, error) {
+// showsPageFor reports whether a tool name is one this site gives a view: an
+// operation with a Page, or a bundle whose members all have one.
+func (m *mounted) showsPageFor(tool string) bool {
+	if op, ok := m.operations[tool]; ok {
+		return op.page != ""
+	}
+	exposed, ok := m.exposedByName[tool]
+	if !ok || !exposed.Bundled() {
+		return false
+	}
+	for _, name := range exposed.Members {
+		if m.operations[name].page == "" {
+			return false
+		}
+	}
+	return true
+}
+
+// viewURIOf is the view of one tool: the site's view, named after the tool, so
+// that the view knows which tool's result it shows even from a host that
+// sends neither the result's _meta nor the tool's name.
+func (m *mounted) viewURIOf(tool string) string {
+	return m.pages.viewURI + "/" + tool
+}
+
+// viewResource answers resources/read for a view: the site's, or one tool's,
+// which carries the tool's name. Its CSP admits the site's own origin for
+// scripts, stylesheets, images and the base URL, which is what a page of the
+// site loads.
+func (m *mounted) viewResource(uri, tool string) (json.RawMessage, error) {
+	text := viewHTML
+	if tool != "" {
+		text = strings.Replace(text, "<head>", `<head><meta name="popcornweb-tool" content="`+html.EscapeString(tool)+`">`, 1)
+	}
+	origins := nonEmpty(m.pages.origin)
 	meta, _ := json.Marshal(map[string]any{"ui": map[string]any{
 		"csp": map[string]any{
 			"connectDomains":  []string{},
-			"resourceDomains": nonEmpty(m.origin),
+			"resourceDomains": origins,
+			"baseUriDomains":  origins,
 		},
 		"prefersBorder": true,
 	}})
-	origin, _ := json.Marshal(m.origin)
-	text := strings.Replace(shellHTML, `"__POPCORNWEB_ORIGIN__"`, string(origin), 1)
 	return json.Marshal(struct {
 		Contents   []resourceContents `json:"contents"`
 		TTLMs      int64              `json:"ttlMs"`
 		CacheScope CacheScope         `json:"cacheScope"`
-	}{[]resourceContents{{URI: m.shellURI, MimeType: AppMIMEType, Text: text, Meta: meta}}, 0, CachePublic})
+	}{[]resourceContents{{URI: uri, MimeType: AppMIMEType, Text: text, Meta: meta}}, 0, CachePublic})
 }
 
 func nonEmpty(values ...string) []string {

@@ -4,7 +4,6 @@ package pages
 
 import (
 	"context"
-	"io"
 	"net/http"
 
 	"github.com/shibukawa/popcornweb/internal/pagesfixture/pages/users"
@@ -12,7 +11,6 @@ import (
 	"github.com/shibukawa/popcornweb/pw"
 	"github.com/shibukawa/popcornweb/pwpage"
 	tinybindhtml "github.com/shibukawa/tinybind-go/htmlbind"
-	"github.com/shibukawa/tinybind-go/httpbind"
 )
 
 // Register installs every discovered route on mux.
@@ -74,63 +72,6 @@ func Register(mux pwpage.Router, options ...pwpage.Option) {
 				pw.DispatchOperations(w, r, "users.retire")
 			}
 		})
-}
-
-// RenderFragment renders the route matching path, with its query, as the
-// page component alone: inside no layout and no document shell. It writes to w.
-//
-// The route is matched as the router would match a GET of path and decoded by
-// its own DecodeRoute. Its directory contexts and its loads run under
-// ctx first, as they do for a served request, so a failure in any of them is
-// returned before anything is written. An unknown path is a not-found error,
-// and a route served by its own handler has no page to render alone.
-func RenderFragment(ctx context.Context, w io.Writer, path string, options ...pwpage.Option) error {
-	request, index, err := httpbind.FragmentRequest(ctx, path, fragmentPaths)
-	if err != nil {
-		return err
-	}
-	_ = request // a tree of nothing but handler routes decodes nothing
-	switch index {
-	case 0:
-		route, err := DecodeRoute(request)
-		if err != nil {
-			return err
-		}
-		_ = route
-		var renderCtx context.Context = ctx
-		params := PageParams{}
-		return pwpage.RenderFragment(renderCtx, w, Page(params), options...)
-	case 1:
-		route, err := id_.DecodeRoute(request)
-		if err != nil {
-			return err
-		}
-		_ = route
-		var renderCtx context.Context = ctx
-		contextRoute0, err := users.DecodeRoute(request)
-		if err != nil {
-			return err
-		}
-		contextValue0, err := users.Context(renderCtx, contextRoute0)
-		if err != nil {
-			return err
-		}
-		renderCtx = tinybindhtml.WithBindingValue(renderCtx, "users", contextValue0)
-		params := id_.PageParams{
-			Id:   route.ID,
-			Page: route.Page,
-		}
-		return pwpage.RenderFragment(renderCtx, w, id_.Page(params), options...)
-	}
-	// Unreachable: the index names one of fragmentPaths.
-	return nil
-}
-
-// fragmentPaths are the route paths RenderFragment matches, in the order
-// of its cases.
-var fragmentPaths = []string{
-	"/",
-	"/users/{id}",
 }
 
 // Routes lists what the filesystem knows about each route, so a

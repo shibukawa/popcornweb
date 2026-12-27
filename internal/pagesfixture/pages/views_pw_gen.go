@@ -4,10 +4,10 @@ package pages
 
 import "github.com/shibukawa/popcornweb/pwruntime"
 
-// The tree's pages, as an MCP App shows them.
+// The tree's routes, as an MCP App reaches its pages.
 func init() {
-	pwruntime.RegisterPages(pwruntime.FragmentPages(RenderFragment, []pwruntime.PageRoute{
+	pwruntime.RegisterPageRoutes([]pwruntime.PageRoute{
 		{Path: "/"},
-		{Path: "/users/{id}", Operations: []string{"users.retire"}},
-	}))
+		{Path: "/users/{id}", Query: []string{"page"}, Operations: []string{"users.retire"}},
+	})
 }

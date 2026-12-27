@@ -75,11 +75,6 @@ const (
 // every option pw derives from the request's context reads it too.
 const pageRenderBlock = `{{ .Symbols.RuntimeAlias }}.Render({{ .Writer }}, {{ if .RenderContext }}{{ .Request }}.WithContext({{ .RenderContext }}){{ else }}{{ .Request }}{{ end }}, {{ .Chain }}, {{ .Leaf }}{{ with .Options }}, {{ . }}...{{ end }})`
 
-// pageFragmentBlock is the render call of the generated RenderFragment, the
-// page alone for an MCP App, on both transports: under the context its
-// directory contexts returned, with pw's fragment options.
-const pageFragmentBlock = `{{ .Symbols.RuntimeAlias }}.RenderFragment({{ .Context }}, {{ .Writer }}, {{ .Leaf }}{{ with .Options }}, {{ . }}...{{ end }})`
-
 // setActionAdmission says which functions of a route package are server
 // actions: this framework's annotation admits one, and nothing this framework
 // generated is looked at.
@@ -158,9 +153,9 @@ func PageEmitter() (*routetree.Emitter, error) {
 	if err := emitter.Parse(routetree.TemplateRender, pageRenderBlock); err != nil {
 		return nil, err
 	}
-	if err := emitter.Parse(routetree.TemplateFragment, pageFragmentBlock); err != nil {
-		return nil, err
-	}
+	// An MCP App is shown the whole document through the application's own
+	// routes, so no page is rendered alone and RenderFragment is not emitted.
+	emitter.Symbols.FragmentRequest = ""
 	return emitter, nil
 }
 
@@ -179,8 +174,6 @@ const (
 	pwFastPackage     = "github.com/shibukawa/popcornweb/pwfast"
 	pwFastPagePackage = "github.com/shibukawa/popcornweb/pwfastpage"
 	fastHTTPPackage   = "github.com/shibukawa/tinygodriver/fasthttp"
-	// fastHTTPBindPackage is tinybind's runtime for that transport.
-	fastHTTPBindPackage = "github.com/shibukawa/tinybind-go/fasthttpbind"
 )
 
 // fastPageRenderBlock is the render call on the second transport.
@@ -219,10 +212,6 @@ func FastPageEmitter() (*routetree.Emitter, error) {
 	emitter.Symbols.ErrorAlias = "pwfast"
 	emitter.Symbols.WriteError = "WriteProblem"
 	emitter.Symbols.DispatchOperations = "DispatchOperations"
-	// RenderFragment builds the request its route decodes with the transport's
-	// own builder, since that request is the type the decoder reads.
-	emitter.Symbols.FragmentImport = fastHTTPBindPackage
-	emitter.Symbols.FragmentAlias = "fasthttpbind"
 
 	// The transport itself is named only for the handler's parameter type.
 	emitter.Symbols.HTTPImport = fastHTTPPackage
@@ -260,8 +249,8 @@ func FastPageEmitter() (*routetree.Emitter, error) {
 	if err := emitter.Parse(routetree.TemplateRender, fastPageRenderBlock); err != nil {
 		return nil, err
 	}
-	if err := emitter.Parse(routetree.TemplateFragment, pageFragmentBlock); err != nil {
-		return nil, err
-	}
+	// An MCP App is shown the whole document through the application's own
+	// routes, so no page is rendered alone and RenderFragment is not emitted.
+	emitter.Symbols.FragmentRequest = "" // see PageEmitter
 	return emitter, nil
 }

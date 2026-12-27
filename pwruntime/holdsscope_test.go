@@ -120,3 +120,27 @@ func TestAuthorizeLoadChecksTheResourcesScope(t *testing.T) {
 		t.Errorf("a function that is no resource: %v", err)
 	}
 }
+
+// A page's address is filled the way a browser's request carries it: the
+// route's query inputs, by name, from the sources in order.
+func TestPagePath(t *testing.T) {
+	route := PageRoute{Path: "/rooms/{id}", Query: []string{"tab", "page"}}
+	source := func(values map[string]string) func(string) (string, bool) {
+		return func(name string) (string, bool) { v, ok := values[name]; return v, ok }
+	}
+	for _, c := range []struct {
+		path string
+		want string
+	}{
+		{"/rooms/1", "/rooms/1?page=2&tab=bids"},
+		{"/rooms/1?tab=info", "/rooms/1?page=2&tab=info"},
+	} {
+		got := PagePath(c.path, route, source(map[string]string{"tab": "bids", "other": "x"}), source(map[string]string{"page": "2", "tab": "lost"}))
+		if got != c.want {
+			t.Errorf("%s: %s, want %s", c.path, got, c.want)
+		}
+	}
+	if got := PagePath("/rooms/1", PageRoute{}, source(map[string]string{"tab": "x"})); got != "/rooms/1" {
+		t.Errorf("a route with no query inputs: %s", got)
+	}
+}

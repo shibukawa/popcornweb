@@ -5,30 +5,47 @@ import (
 	"fmt"
 	"go/format"
 	"path/filepath"
+	"regexp"
 	"slices"
 
 	"github.com/shibukawa/tinybind-go/routetree"
 )
 
-// PageViewsOutput is the file in a page tree's root that registers the tree
-// for MCP Apps.
+// PageViewsOutput is the file in a page tree's root that registers the tree's
+// routes for MCP Apps.
 const PageViewsOutput = "views_pw_gen.go"
 
-// PageViews writes a tree root's registration with pwruntime.RegisterPages: its
-// generated RenderFragment, and each route's path with the operations its
-// forms name, so a view submits only what the page's browser POST dispatches.
-// Both transports' registries declare RenderFragment alike, so one file serves
-// both builds.
+// queryLookup finds the query inputs a generated decoder reads. The decoder is
+// emitted through this framework's own accessors (Symbols.QueryLookup and
+// QueryLookupAll on pw or pwfast), so the call shape is fixed.
+var queryLookup = regexp.MustCompile(`\.QueryLookup(?:All)?\(query, "([^"]+)"\)`)
+
+// PageViews writes a tree root's registration with pwruntime.RegisterPageRoutes:
+// each route's path, the query inputs its page reads, and the operations its
+// forms name. An MCP App fills a page's address from a tool's arguments and
+// result by those names, and a view's form reaches only those operations, as
+// the page's own POST route does. The file names nothing transport-specific,
+// so one serves both builds.
 //
+// decoders maps a route's directory to its generated decoder's source.
 // packageName is the tree root's package. It returns false for a tree with no
-// page a fragment can render.
-func PageViews(treeRoot, packageName string, routes []routetree.Route) (routetree.Generated, bool, error) {
+// routes.
+func PageViews(treeRoot, packageName string, routes []routetree.Route, decoders map[string][]byte) (routetree.Generated, bool, error) {
+	if len(routes) == 0 {
+		return routetree.Generated{}, false, nil
+	}
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "%s\n\npackage %s\n\n", PageGeneratedHeader, packageName)
 	b.WriteString("import \"github.com/shibukawa/popcornweb/pwruntime\"\n\n")
-	b.WriteString("// The tree's pages, as an MCP App shows them.\n")
-	b.WriteString("func init() {\n\tpwruntime.RegisterPages(pwruntime.FragmentPages(RenderFragment, []pwruntime.PageRoute{\n")
+	b.WriteString("// The tree's routes, as an MCP App reaches its pages.\n")
+	b.WriteString("func init() {\n\tpwruntime.RegisterPageRoutes([]pwruntime.PageRoute{\n")
 	for _, route := range routes {
+		var query []string
+		for _, match := range queryLookup.FindAllSubmatch(decoders[filepath.Clean(route.Dir)], -1) {
+			if name := string(match[1]); !slices.Contains(query, name) {
+				query = append(query, name)
+			}
+		}
 		var operations []string
 		for _, form := range route.Capabilities.Forms {
 			if form.Operation && !slices.Contains(operations, form.Handler) {
@@ -36,15 +53,15 @@ func PageViews(treeRoot, packageName string, routes []routetree.Route) (routetre
 			}
 		}
 		fmt.Fprintf(&b, "\t\t{Path: %q", route.Path)
+		if len(query) > 0 {
+			fmt.Fprintf(&b, ", Query: %#v", query)
+		}
 		if len(operations) > 0 {
 			fmt.Fprintf(&b, ", Operations: %#v", operations)
 		}
 		b.WriteString("},\n")
 	}
-	b.WriteString("\t}))\n}\n")
-	if len(routes) == 0 {
-		return routetree.Generated{}, false, nil
-	}
+	b.WriteString("\t})\n}\n")
 	source, err := format.Source(b.Bytes())
 	if err != nil {
 		return routetree.Generated{}, false, fmt.Errorf("popcornweb: format %s: %w", PageViewsOutput, err)

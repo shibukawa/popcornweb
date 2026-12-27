@@ -227,8 +227,11 @@ func csrfRenderToken(r *fasthttp.RequestCtx) string {
 
 // csrfDisabled reports a deployment that turned the check off, which is the
 // setting rather than the absence of a secret.
+//
+// A page drawn for an MCP App counts as off too, because its forms are sent as
+// tool calls, never posted.
 func csrfDisabled(r *fasthttp.RequestCtx) bool {
-	return !ConfigContext[pwconfig.SecurityConfig](r).CSRF.Enabled
+	return !ConfigContext[pwconfig.SecurityConfig](r).CSRF.Enabled || pwruntime.SurfaceOf(r) == pwruntime.SurfaceApp
 }
 
 // appendCSRFOption gives one render what it has to be told about the token.

@@ -41,10 +41,11 @@ type MountOptions struct {
 	// authenticated and the spec's step-up flow needs the scope's name. An
 	// unprotected endpoint leaves it off and reveals nothing.
 	StepUp bool
-	// Pages is the site's page tree, drawn for MCP Apps (pwruntime.Pages).
-	// With it, a tool whose options name a Page shows that page in a host,
-	// and the shell and the page tools are served. Nil shows no pages.
-	Pages *pwruntime.Pages
+	// Pages draws the site's pages for MCP Apps. With it, a tool whose
+	// options name a Page shows that page in a host, and the view and the page
+	// tools are served. Nil shows no pages until Endpoint.SetPageRenderer
+	// installs one.
+	Pages pwruntime.PageRenderer
 }
 
 // Mount routes tools/list, tools/call, resources/list,
@@ -67,6 +68,10 @@ type MountOptions struct {
 // tool named like a bundle. That is a naming mistake in the application, and
 // NewEndpoint reports it as a startup error first.
 func Mount(server *Server, set *pwruntime.CapabilitySet, options MountOptions) {
+	mount(server, set, options)
+}
+
+func mount(server *Server, set *pwruntime.CapabilitySet, options MountOptions) *mounted {
 	if options.ResourceBase == "" {
 		panic("pwmcp: Mount needs a ResourceBase")
 	}
@@ -101,6 +106,7 @@ func Mount(server *Server, set *pwruntime.CapabilitySet, options MountOptions) {
 	if server.capabilities.Resources == nil {
 		server.capabilities.Resources = &ResourcesCapability{}
 	}
+	return m
 }
 
 type mounted struct {
@@ -112,10 +118,9 @@ type mounted struct {
 	exposed       []pwruntime.ExposedTool
 	exposedByName map[string]pwruntime.ExposedTool
 
-	// pages, shellURI and origin are set when the site's pages are served.
-	pages    *pwruntime.Pages
-	shellURI string
-	origin   string
+	// pages is what the page tools need; its renderer is nil until the
+	// site's pages are served.
+	pages pageState
 }
 
 // operation is one Tool or one Resource's twin, as a tool caller reaches it.
@@ -333,7 +338,7 @@ func (m *mounted) listTools(ctx context.Context, call *Call) (json.RawMessage, e
 		}
 		if exposed.Bundled() {
 			entry := bundleWire(exposed, members)
-			entry.Meta = m.bundleMeta(members, host)
+			entry.Meta = m.bundleMeta(exposed.Name, members, host)
 			tools = append(tools, entry)
 		} else {
 			tools = append(tools, members[0].wire(m.toolMeta(members[0], host, false)))
@@ -349,7 +354,7 @@ func (m *mounted) listTools(ctx context.Context, call *Call) (json.RawMessage, e
 	if host {
 		for _, name := range sortedOperationNames(m.operations) {
 			op := m.operations[name]
-			if listed[name] || !m.permitted(ctx, op) {
+			if listed[name] || !m.permitted(ctx, op) || (op.showsPage && m.renderer() == nil) {
 				continue
 			}
 			tools = append(tools, op.wire(m.toolMeta(op, host, true)))
@@ -421,7 +426,7 @@ func (m *mounted) callTool(ctx context.Context, call *Call) (json.RawMessage, er
 	}
 	// An operation by its own name, which only a host's view uses: an
 	// app-only operation, or a member of a bundle.
-	if op, ok := m.operations[params.Name]; ok && isHost(call) {
+	if op, ok := m.operations[params.Name]; ok && isHost(call) && !(op.showsPage && m.renderer() == nil) {
 		if !m.allowed(ctx, op.scope) {
 			return nil, m.refuseScope(op.scope, params.Name)
 		}
@@ -540,14 +545,22 @@ func (m *mounted) runOperation(ctx context.Context, op *operation, arguments jso
 		text = string(outcome.Structured)
 	}
 	var meta json.RawMessage
-	if m.pages != nil && hostFrom(ctx) {
+	failed := ""
+	if hostFrom(ctx) {
 		if path := pagePath(op, outcome, arguments); path != "" {
-			var failure json.RawMessage
-			meta, failure, err = m.pageMeta(ctx, op, path)
-			if failure != nil || err != nil {
-				return failure, err
+			meta, failed, err = m.showPage(ctx, op, path)
+			if err != nil {
+				return nil, err
 			}
 		}
+	}
+	if failed != "" {
+		// A page tool's page failed. The view still gets the site's error
+		// page, when there is one, and the text says what went wrong.
+		return json.Marshal(callToolResult{
+			Content: []textContent{{"text", failed}}, IsError: true,
+			CacheScope: CachePrivate, Meta: meta,
+		})
 	}
 	return json.Marshal(callToolResult{
 		Content:           []textContent{{"text", text}},
@@ -590,9 +603,9 @@ func (m *mounted) listResources(ctx context.Context, call *Call) (json.RawMessag
 		return nil, err
 	}
 	resources := []wireResource{}
-	if m.shellURI != "" && isHost(call) {
+	if m.renderer() != nil && isHost(call) {
 		resources = append(resources, wireResource{
-			URI: m.shellURI, Name: "popcornweb.shell", Title: "Pages",
+			URI: m.pages.viewURI, Name: "popcornweb.view", Title: "Pages",
 			Description: "The view that shows this site's pages.", MimeType: AppMIMEType,
 		})
 	}
@@ -651,8 +664,13 @@ func (m *mounted) readResource(ctx context.Context, call *Call) (json.RawMessage
 	if strings.HasPrefix(params.URI, pwruntime.SkillScheme) {
 		return m.readSkillFile(params.URI)
 	}
-	if m.shellURI != "" && params.URI == m.shellURI {
-		return m.shellResource()
+	if m.renderer() != nil {
+		if params.URI == m.pages.viewURI {
+			return m.viewResource(params.URI, "")
+		}
+		if tool, ok := strings.CutPrefix(params.URI, m.pages.viewURI+"/"); ok && m.showsPageFor(tool) {
+			return m.viewResource(params.URI, tool)
+		}
 	}
 	relative, ok := strings.CutPrefix(params.URI, m.options.ResourceBase)
 	if !ok {

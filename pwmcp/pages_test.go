@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -61,26 +62,35 @@ func pageSet() *pwruntime.CapabilitySet {
 	return set
 }
 
-// fakePages stands in for the generated page renderer.
-var fakePages = &pwruntime.Pages{
-	Render: func(_ context.Context, path string) (string, error) {
-		switch {
-		case path == "/secret":
-			return "", &pwruntime.AuthorizationError{Err: errors.New("not yours")}
-		case path == "/" || strings.HasPrefix(path, "/rooms/"):
-			return "<h1>" + path + "</h1>", nil
-		}
-		return "", pwruntime.ErrPageNotFound
-	},
-	Operations: func(path string) []string {
-		if strings.HasPrefix(path, "/rooms/") {
-			return []string{"rooms.rename"}
-		}
-		return nil
-	},
+func init() {
+	// What a generated views_pw_gen.go registers for this site.
+	pwruntime.RegisterPageRoutes([]pwruntime.PageRoute{
+		{Path: "/"},
+		{Path: "/rooms/{id}", Query: []string{"tab"}, Operations: []string{"rooms.rename"}},
+		{Path: "/secret"},
+		{Path: "/broken"},
+	})
 }
 
-func pagesServer(t *testing.T, pages *pwruntime.Pages) *Server {
+// fakePages stands in for the application's handler: a whole document per
+// path, the site's 404 page for anything else.
+func fakePages(_ context.Context, path string) (pwruntime.PageDocument, error) {
+	page := func(status int, body string) pwruntime.PageDocument {
+		return pwruntime.PageDocument{Path: path, Status: status,
+			HTML: `<!doctype html><html lang="en"><head><title>t</title></head><body>` + body + `</body></html>`}
+	}
+	switch {
+	case path == "/secret":
+		return page(http.StatusForbidden, "<h1>forbidden</h1>"), nil
+	case path == "/broken":
+		return pwruntime.PageDocument{}, errors.New("the handler panicked")
+	case path == "/" || strings.HasPrefix(path, "/rooms/"):
+		return page(http.StatusOK, "<h1>"+path+"</h1>"), nil
+	}
+	return page(http.StatusNotFound, "<h1>not found</h1>"), nil
+}
+
+func pagesServer(t *testing.T, pages pwruntime.PageRenderer) *Server {
 	t.Helper()
 	s := NewServer(Implementation{Name: "Room App", Version: "1"}, WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))))
 	Mount(s, pageSet(), MountOptions{ResourceBase: resourceBase, Pages: pages})
@@ -112,14 +122,19 @@ func callResult(t *testing.T, s *Server, params string, host bool) toolResult {
 		Meta map[string]json.RawMessage `json:"_meta"`
 	}
 	_ = json.Unmarshal(raw, &meta)
-	for _, key := range []string{MetaPagePath, MetaPageHTML} {
-		var value string
-		if json.Unmarshal(meta.Meta[key], &value) == nil {
-			if r.Meta == nil {
-				r.Meta = map[string]string{}
-			}
-			r.Meta[key] = value
+	for _, key := range []string{MetaPagePath, MetaPageHTML, MetaPageStatus} {
+		raw, ok := meta.Meta[key]
+		if !ok {
+			continue
 		}
+		if r.Meta == nil {
+			r.Meta = map[string]string{}
+		}
+		var value string
+		if json.Unmarshal(raw, &value) != nil {
+			value = string(raw)
+		}
+		r.Meta[key] = value
 	}
 	return r
 }
@@ -143,10 +158,10 @@ func toolMetas(t *testing.T, s *Server, host bool) map[string]string {
 func TestAHostIsShownThePagesOfToolsThatHaveOne(t *testing.T) {
 	s := pagesServer(t, fakePages)
 	host := toolMetas(t, s, true)
-	if got := host["rooms.create"]; got != `{"ui":{"resourceUri":"ui://room-app/shell"}}` {
+	if got := host["rooms.create"]; got != `{"ui":{"resourceUri":"ui://room-app/view/rooms.create"}}` {
 		t.Errorf("rooms.create: %s", got)
 	}
-	if got := host["rooms.get"]; got != `{"ui":{"resourceUri":"ui://room-app/shell"}}` {
+	if got := host["rooms.get"]; got != `{"ui":{"resourceUri":"ui://room-app/view/rooms.get"}}` {
 		t.Errorf("rooms.get, a resource's twin: %s", got)
 	}
 	if got := host["rooms.close"]; got != "" {
@@ -172,8 +187,14 @@ func TestAToolResultCarriesItsPageForAHost(t *testing.T) {
 
 	t.Run("filled from the structured result", func(t *testing.T) {
 		r := callResult(t, s, `"name":"rooms.create","arguments":{"title":"Blue"}`, true)
-		if r.IsError || r.Meta[MetaPagePath] != "/rooms/7" || r.Meta[MetaPageHTML] != "<h1>/rooms/7</h1>" {
+		if r.IsError || r.Meta[MetaPagePath] != "/rooms/7" || r.Meta[MetaPageStatus] != "200" ||
+			!strings.Contains(r.Meta[MetaPageHTML], "<h1>/rooms/7</h1>") {
 			t.Errorf("%+v", r)
+		}
+		// The whole document, marked for an app, its relative URLs based on
+		// the page's own address on the site.
+		if !strings.Contains(r.Meta[MetaPageHTML], `<html data-surface="app" lang="en"><head><base href="https://app.example.com/rooms/7">`) {
+			t.Errorf("not prepared for the view: %s", r.Meta[MetaPageHTML])
 		}
 		if string(r.StructuredContent) != `{"id":7}` {
 			t.Errorf("the model still reads the result: %s", r.StructuredContent)
@@ -183,6 +204,12 @@ func TestAToolResultCarriesItsPageForAHost(t *testing.T) {
 		r := callResult(t, s, `"name":"rooms.get","arguments":{"id":3}`, true)
 		if r.Meta[MetaPagePath] != "/rooms/3" {
 			t.Errorf("%+v", r)
+		}
+	})
+	t.Run("the page's query inputs are filled by name, as a browser sends them", func(t *testing.T) {
+		r := callResult(t, s, `"name":"rooms.get","arguments":{"id":3,"tab":"bids","other":"x"}`, true)
+		if r.Meta[MetaPagePath] != "/rooms/3?tab=bids" {
+			t.Errorf("%+v", r.Meta)
 		}
 	})
 	t.Run("not for a client that is no host", func(t *testing.T) {
@@ -198,13 +225,39 @@ func TestThePageToolsDrawAndSubmitPages(t *testing.T) {
 
 	t.Run("render draws a page", func(t *testing.T) {
 		r := callResult(t, s, `"name":"`+RenderPageTool+`","arguments":{"path":"/rooms/9"}`, true)
-		if r.IsError || r.Meta[MetaPageHTML] != "<h1>/rooms/9</h1>" {
+		if r.IsError || !strings.Contains(r.Meta[MetaPageHTML], "<h1>/rooms/9</h1>") {
+			t.Errorf("%+v", r)
+		}
+	})
+	t.Run("render draws the page a tool result belongs to, when the host dropped its _meta", func(t *testing.T) {
+		r := callResult(t, s, `"name":"`+RenderPageTool+`","arguments":{"tool":"rooms.create","arguments":{"title":"Blue"},"result":{"id":7}}`, true)
+		if r.IsError || r.Meta[MetaPagePath] != "/rooms/7" {
+			t.Errorf("%+v", r)
+		}
+		r = callResult(t, s, `"name":"`+RenderPageTool+`","arguments":{"tool":"rooms.close","result":{}}`, true)
+		if !r.IsError || !strings.Contains(r.Content[0].Text, "shows no page") {
+			t.Errorf("a tool with no page: %+v", r)
+		}
+	})
+	// The site's own error page is still a page, and the view shows it.
+	for _, c := range []struct{ path, want, status string }{
+		{"/nowhere", "the page /nowhere answered 404 Not Found", "404"},
+		{"/secret", "the page /secret answered 403 Forbidden", "403"},
+	} {
+		t.Run("render shows the site's answer for "+c.path, func(t *testing.T) {
+			r := callResult(t, s, `"name":"`+RenderPageTool+`","arguments":{"path":"`+c.path+`"}`, true)
+			if !r.IsError || r.Content[0].Text != c.want || r.Meta[MetaPageStatus] != c.status || r.Meta[MetaPageHTML] == "" {
+				t.Errorf("%+v", r)
+			}
+		})
+	}
+	t.Run("render hides a failure it cannot describe", func(t *testing.T) {
+		r := callResult(t, s, `"name":"`+RenderPageTool+`","arguments":{"path":"/broken"}`, true)
+		if !r.IsError || r.Content[0].Text != toolFailedMessage || r.Meta != nil {
 			t.Errorf("%+v", r)
 		}
 	})
 	for _, c := range []struct{ path, want string }{
-		{"/nowhere", "no page answers /nowhere"},
-		{"/secret", "you may not view /secret"},
 		{"https://evil.example/", "path must be a path on this site"},
 		{"//evil.example/", "path must be a path on this site"},
 	} {
@@ -263,9 +316,9 @@ func TestThePageToolsDrawAndSubmitPages(t *testing.T) {
 	})
 }
 
-func TestTheShellIsAnMCPAppView(t *testing.T) {
+func TestTheViewIsAnMCPAppView(t *testing.T) {
 	s := pagesServer(t, fakePages)
-	got := request(t, s, MethodResourcesRead, `"uri":"ui://room-app/shell"`, true)
+	got := request(t, s, MethodResourcesRead, `"uri":"ui://room-app/view"`, true)
 	if got.Error != nil {
 		t.Fatalf("%+v", got.Error)
 	}
@@ -278,20 +331,31 @@ func TestTheShellIsAnMCPAppView(t *testing.T) {
 	if err := json.Unmarshal(got.Result["contents"], &contents); err != nil || len(contents) != 1 {
 		t.Fatalf("%v %s", err, got.Result["contents"])
 	}
-	shell := contents[0]
-	if shell.MimeType != AppMIMEType {
-		t.Errorf("mimeType %q", shell.MimeType)
+	view := contents[0]
+	if view.MimeType != AppMIMEType {
+		t.Errorf("mimeType %q", view.MimeType)
 	}
-	if !strings.Contains(shell.Text, `const ORIGIN = "https://app.example.com";`) || !strings.Contains(shell.Text, RenderPageTool) {
-		t.Errorf("the shell knows neither its site nor its tools")
+	if !strings.Contains(view.Text, RenderPageTool) || !strings.Contains(view.Text, "ui/set-view-state") {
+		t.Errorf("the view does not call its tools or save its state")
 	}
-	if string(shell.Meta) != `{"ui":{"csp":{"connectDomains":[],"resourceDomains":["https://app.example.com"]},"prefersBorder":true}}` {
-		t.Errorf("_meta %s", shell.Meta)
+	// The site's origin, for the page's own stylesheets and scripts and for
+	// the base URL its relative links resolve against.
+	if string(view.Meta) != `{"ui":{"csp":{"baseUriDomains":["https://app.example.com"],"connectDomains":[],"resourceDomains":["https://app.example.com"]},"prefersBorder":true}}` {
+		t.Errorf("_meta %s", view.Meta)
+	}
+
+	// A tool's own view names the tool, so the view knows it from any host.
+	got = request(t, s, MethodResourcesRead, `"uri":"ui://room-app/view/rooms.create"`, true)
+	if got.Error != nil || !strings.Contains(string(got.Result["contents"]), `\u003cmeta name=\"popcornweb-tool\" content=\"rooms.create\"\u003e`) {
+		t.Errorf("the tool's view: %+v %s", got.Error, got.Result["contents"])
+	}
+	if got := request(t, s, MethodResourcesRead, `"uri":"ui://room-app/view/rooms.close"`, true); got.Error == nil {
+		t.Errorf("a view for a tool that shows no page: %s", got.Result["contents"])
 	}
 
 	listed := names(t, request(t, s, MethodResourcesList, "", true).Result, "resources", "uri")
-	if len(listed) == 0 || listed[0] != "ui://room-app/shell" {
-		t.Errorf("a host is not shown the shell: %v", listed)
+	if len(listed) == 0 || listed[0] != "ui://room-app/view" {
+		t.Errorf("a host is not shown the view: %v", listed)
 	}
 }
 
@@ -312,7 +376,7 @@ func TestABundleShowsAPageWhenEveryMemberDoes(t *testing.T) {
 	s := NewServer(Implementation{Name: "app", Version: "1"}, WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))))
 	Mount(s, set, MountOptions{ResourceBase: resourceBase, Bundle: true, Pages: fakePages})
 	metas := toolMetas(t, s, true)
-	if got := metas["rooms.write"]; got != `{"ui":{"resourceUri":"ui://app/shell"}}` {
+	if got := metas["rooms.write"]; got != `{"ui":{"resourceUri":"ui://app/view/rooms.write"}}` {
 		t.Errorf("rooms.write: %q", got)
 	}
 	if got := metas["notes.write"]; got != "" {
@@ -322,6 +386,11 @@ func TestABundleShowsAPageWhenEveryMemberDoes(t *testing.T) {
 	if r.IsError || r.Meta[MetaPagePath] != "/rooms/4" {
 		t.Errorf("a call through the bundle: %+v", r)
 	}
+	// A view that lost the page derives it again from the bundle's call.
+	r = callResult(t, s, `"name":"`+RenderPageTool+`","arguments":{"tool":"rooms.write","arguments":{"action":"bid","args":{}},"result":{"roomId":9}}`, true)
+	if r.IsError || r.Meta[MetaPagePath] != "/rooms/9" {
+		t.Errorf("render from a bundle's result: %+v", r)
+	}
 }
 
 func TestASiteWithoutPagesShowsNone(t *testing.T) {
@@ -329,8 +398,14 @@ func TestASiteWithoutPagesShowsNone(t *testing.T) {
 	if got := toolMetas(t, s, true)["rooms.create"]; got != "" {
 		t.Errorf("rooms.create: %s", got)
 	}
-	if got := request(t, s, MethodResourcesRead, `"uri":"ui://room-app/shell"`, true); got.Error == nil {
-		t.Errorf("the shell is served: %+v", got.Result)
+	if got := request(t, s, MethodResourcesRead, `"uri":"ui://room-app/view"`, true); got.Error == nil {
+		t.Errorf("the view is served: %+v", got.Result)
+	}
+	if _, listed := toolMetas(t, s, true)[RenderPageTool]; listed {
+		t.Errorf("the page tools are listed")
+	}
+	if got := request(t, s, MethodToolsCall, `"name":"`+RenderPageTool+`","arguments":{"path":"/"}`, true); got.Error == nil {
+		t.Errorf("a page tool answered: %+v", got.Result)
 	}
 	r := callResult(t, s, `"name":"rooms.create","arguments":{}`, true)
 	if r.Meta != nil {
@@ -351,6 +426,20 @@ func TestPagePath(t *testing.T) {
 		got := pagePath(op, pwruntime.ToolOutcome{Structured: []byte(c.structured), Next: c.next}, []byte(c.arguments))
 		if got != c.want {
 			t.Errorf("%s %s %q: %q, want %q", c.arguments, c.structured, c.next, got, c.want)
+		}
+	}
+}
+
+func TestPrepareDocument(t *testing.T) {
+	for _, c := range []struct{ in, want string }{
+		{`<!doctype html><HTML lang="ja"><HEAD><title>x</title></HEAD></HTML>`,
+			`<!doctype html><HTML data-surface="app" lang="ja"><HEAD><base href="https://app.example.com/a?b=1&amp;c=2"><title>x</title></HEAD></HTML>`},
+		{`<html><body>no head</body></html>`,
+			`<html data-surface="app"><head><base href="https://app.example.com/a?b=1&amp;c=2"></head><body>no head</body></html>`},
+		{`<p>not a document</p>`, `<p>not a document</p>`},
+	} {
+		if got := prepareDocument(c.in, "https://app.example.com", "/a?b=1&c=2"); got != c.want {
+			t.Errorf("%s\n got  %s\n want %s", c.in, got, c.want)
 		}
 	}
 }

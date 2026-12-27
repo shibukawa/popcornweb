@@ -478,6 +478,11 @@ func DocumentationEndpoints(openAPIPath, docKind, docPath string,
 		if openAPIPath == "" && !hasPage && !catalog.Enabled() && mcp == nil {
 			return next
 		}
+		if mcp != nil {
+			// A page shown in an MCP App is drawn by the routes beneath the
+			// endpoint, the ones a browser's request reaches from here.
+			mcp.SetPageRenderer(pageRenderer(next, mcp.Origin()))
+		}
 		return func(r *fasthttp.RequestCtx) {
 			switch path := string(r.Path()); {
 			case mcp != nil && path == mcp.Path():

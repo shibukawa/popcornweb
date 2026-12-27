@@ -127,7 +127,13 @@ func planPageTreeFiles(root string, config projectConfig, messages messagePlan) 
 			if err != nil {
 				return nil, nil, err
 			}
-			views, ok, err := pwgen.PageViews(filepath.Dir(file.Path), registry.PackageName, result.Routes)
+			decoders := map[string][]byte{}
+			for _, decoder := range result.Files {
+				if filepath.Base(decoder.Path) == pwgen.PageDecoderOutput {
+					decoders[filepath.Clean(filepath.Dir(decoder.Path))] = decoder.Source
+				}
+			}
+			views, ok, err := pwgen.PageViews(filepath.Dir(file.Path), registry.PackageName, result.Routes, decoders)
 			if err != nil || !ok {
 				if err != nil {
 					return nil, nil, err

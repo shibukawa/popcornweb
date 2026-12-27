@@ -550,8 +550,12 @@ func chainRenderOptions(config HTMLConfig, csrfToken string, csrfOff bool) []HTM
 // It is the setting rather than the absence of a secret: a project with the
 // check on and no secret on this request is misconfigured — no session, or a
 // store that failed — and rendering an unprotected form for it would hide that.
+//
+// A page drawn for an MCP App counts as off too. Its forms are never posted:
+// the view sends each as a tool call, under the host's token, so a token
+// rendered into it would protect nothing.
 func csrfDisabled(ctx context.Context) bool {
-	return !ConfigContext[SecurityConfig](ctx).CSRF.Enabled
+	return !ConfigContext[SecurityConfig](ctx).CSRF.Enabled || pwruntime.SurfaceOf(ctx) == pwruntime.SurfaceApp
 }
 
 // csrfRenderToken derives the token every unsafe form of this render carries,
