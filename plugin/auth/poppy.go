@@ -297,6 +297,14 @@ func (rt *runtime) withPoppySession(x Exchange, next func()) (func(), bool) {
 		return next, true
 	}
 	return func() {
+		// A token on the same request must have been issued to the agent
+		// the Session names (section 5.3, step 3). One whose client cannot
+		// be told is refused, since the check cannot be made.
+		if current := pwruntime.RequestAuthentication(x.Context()); current.Authenticated && current.Method == MethodBearer &&
+			current.ClientID != session.ClientID {
+			refusePoppy(x, errPoppySession)
+			return
+		}
 		recordPoppySession(x, session)
 		next()
 	}, true

@@ -84,12 +84,43 @@ Without an issuer the document offers no sign-in, and the domain's metadata
 answers 404, which Poppy reads as exactly that. Signed-out operations are still
 described.
 
+## Signed-out sessions
+
+An agent sends a `Poppy-Session` header with every request to the site's APIs: a
+JWT, signed for that one request, naming the agent, a session and a user ID the
+agent assigned for this site. With `server.poppy` on, the authentication plugin
+verifies it: the delegation against the keys the agent publishes in its client
+metadata, the JWT against the key it delegates, and the claims against the site
+and the request. A header that does not verify is answered `400` with
+`invalid_session`, or `version_unsupported` for a missing or incompatible
+`Poppy-Version`.
+
+A verified session identifies the agent's user without signing anyone in. The
+caller is pseudonymous: `pwruntime.IdentityOf(ctx)` is
+`pwruntime.IdentityPseudonymous`, it holds no scope, and anything that needs
+sign-in still asks for it. What the session gives is a stable key,
+`pwruntime.RequestAuthentication(ctx).Pseudonym`, so state such as a cart or a
+draft can follow the agent's user before they sign in:
+
+```go
+// tools/cart/add.go (excerpt)
+func Add(ctx context.Context, in AddInput) (Cart, error) {
+	owner := pwruntime.RequestAuthentication(ctx).Pseudonym
+	if owner == "" {
+		return Cart{}, pw.ToolFailure("a cart needs a signed-out session or an account")
+	}
+	return carts.Add(ctx, owner, in.ItemID)
+}
+```
+
+Keep the pseudonym to signed-out state. It is the agent's choice of identifier,
+scoped to that agent, so two agents working for one person have two of them,
+and nothing about the person can be read from it.
+
 ## What is not covered yet
 
-The document is the first part of Poppy. A Popcorn Web application does not yet
-verify Poppy's signed session header, which identifies an agent's signed-out
-activity, nor offer its approval flow, its shared browser sessions or
-conversations with a site's own agent. The built-in authorization server already
+A Popcorn Web application does not yet offer Poppy's approval flow, its shared
+browser sessions or conversations with a site's own agent. The built-in authorization server already
 offers what Poppy's sign-in needs: PKCE, Client ID Metadata Documents, client
 assertions signed with ES256 or PS384, the `iss` parameter, revocation, and the
 device grant for an agent the person is not in front of.

@@ -190,3 +190,33 @@ func TestAPoppySessionIdentifiesTheCaller(t *testing.T) {
 		t.Errorf("a bad Session: %v %d %s", ok, recorder.Code, recorder.Body)
 	}
 }
+
+// A token on the same request must belong to the agent the Session names.
+func TestAPoppySessionAndATokenMustNameOneClient(t *testing.T) {
+	agent := newPoppyAgent(t)
+	rt := &runtime{poppy: poppyVerifier()}
+	token := "a-token"
+	digest := sha256.Sum256([]byte(token))
+	header := agent.session(func(_, _, c map[string]any) { c["ath"] = base64.RawURLEncoding.EncodeToString(digest[:]) })
+	for name, c := range map[string]struct {
+		client string
+		ok     bool
+	}{"the same client": {agent.clientID, true}, "another client": {"https://other.example/agent.json", false}, "an unknown client": {"", false}} {
+		request := httptest.NewRequest("GET", poppySite+"/mcp", nil)
+		request.Header.Set(headerPoppySession, header)
+		request.Header.Set(headerPoppyVersion, "1.0")
+		request.Header.Set("Authorization", "Bearer "+token)
+		recorder := httptest.NewRecorder()
+		exchange := newHTTPExchange(recorder, request)
+		reached := false
+		next, ok := rt.withPoppySession(exchange, func() { reached = true })
+		if !ok {
+			t.Fatalf("%s: refused before the token: %s", name, recorder.Body)
+		}
+		exchange.RecordAuthentication(pwruntime.Authentication{Authenticated: true, Method: MethodBearer, Subject: "alice", ClientID: c.client})
+		next()
+		if reached != c.ok || (!c.ok && recorder.Code != 400) {
+			t.Errorf("%s: reached %v, status %d", name, reached, recorder.Code)
+		}
+	}
+}
