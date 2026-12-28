@@ -16,6 +16,10 @@ import (
 // to set a cookie for. Every request is authenticated from scratch, which is
 // also why revocation exists — there is no session to destroy.
 func (rt *runtime) serveBearer(x Exchange, next func()) {
+	next, ok := rt.withPoppySession(x, next)
+	if !ok {
+		return
+	}
 	identity, relaxed, err := rt.resolveBearer(x)
 	switch {
 	case errors.Is(err, ErrNoCredential):
@@ -36,6 +40,7 @@ func (rt *runtime) serveBearer(x Exchange, next func()) {
 		Method:          MethodBearer,
 		Principal:       identity,
 		Scope:           TokenScopes(identity.Identity.Claims),
+		ClientID:        tokenClientID(identity.Identity.Claims),
 		Audience:        tokenAudience(identity.Identity.Claims),
 		AuthenticatedAt: identity.IssuedAt,
 		ExpiresAt:       identity.ExpiresAt,
@@ -191,4 +196,14 @@ func tokenAudience(claims Claims) []string {
 		return many
 	}
 	return nil
+}
+
+// tokenClientID is the client an external token was issued to: its client_id
+// claim (RFC 9068), or azp.
+func tokenClientID(claims Claims) string {
+	if id, ok := claims.String("client_id"); ok {
+		return id
+	}
+	id, _ := claims.String("azp")
+	return id
 }

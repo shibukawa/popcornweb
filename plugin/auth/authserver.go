@@ -377,12 +377,17 @@ func (s *authServer) authenticateBearer(rt *runtime, x Exchange) (handled bool, 
 	if raw, ok := claims.Raw["scope"]; ok {
 		_ = json.Unmarshal(raw, &scope)
 	}
+	var clientID string
+	if raw, ok := claims.Raw["client_id"]; ok {
+		_ = json.Unmarshal(raw, &clientID)
+	}
 	authentication := pwruntime.Authentication{
 		Authenticated: true,
 		Subject:       claims.Subject,
 		Method:        MethodBearer,
 		Scope:         strings.Fields(scope),
 		Audience:      []string{audience},
+		ClientID:      clientID,
 	}
 	if claims.IssuedAt != nil {
 		authentication.AuthenticatedAt = time.Unix(*claims.IssuedAt, 0)

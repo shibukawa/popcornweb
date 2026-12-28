@@ -32,6 +32,7 @@ func setupBearer(ctx context.Context, config Config) (Step, error) {
 		return nil, err
 	}
 	instance := &runtime{
+		poppy:       newPoppySessions(ctx),
 		config:      config,
 		include:     include,
 		exclude:     exclude,

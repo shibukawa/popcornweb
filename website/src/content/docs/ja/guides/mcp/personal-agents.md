@@ -78,11 +78,40 @@ Poppy は文書を信頼する前に、これを確かめます。
 発行者がなければ、文書はサインインを提供せず、ドメインのメタデータは 404 を返します。Poppy は
 それをまさに「サインインなし」と読みます。サインインなしで使える操作は、それでも記述します。
 
+## サインイン前のセッション
+
+エージェントは、サイトの API へのすべてのリクエストに `Poppy-Session` ヘッダを付けます。そのリクエストの
+ためだけに署名した JWT で、エージェント、セッション、そしてエージェントがこのサイト向けに割り当てた
+ユーザー ID を示します。`server.poppy` が有効なら、認証のプラグインがこれを検証します。委任を
+エージェントがクライアントのメタデータで公開している鍵で、JWT を委任された鍵で、claim をサイトと
+リクエストに照らして確かめます。検証に通らないヘッダには `400` と `invalid_session` を、
+`Poppy-Version` がないか互換でないときは `version_unsupported` を返します。
+
+検証に通ったセッションは、誰もサインインさせずに、エージェントのユーザーを識別します。呼び出し元は
+仮名です。`pwruntime.IdentityOf(ctx)` は `pwruntime.IdentityPseudonymous` で、スコープは持たず、
+サインインの要るものは引き続きサインインを求めます。セッションが与えるのは安定したキー
+`pwruntime.RequestAuthentication(ctx).Pseudonym` で、カートや下書きのような状態を、サインイン前の
+エージェントのユーザーに付いて回らせられます。
+
+```go
+// tools/cart/add.go（抜粋）
+func Add(ctx context.Context, in AddInput) (Cart, error) {
+	owner := pwruntime.RequestAuthentication(ctx).Pseudonym
+	if owner == "" {
+		return Cart{}, pw.ToolFailure("a cart needs a signed-out session or an account")
+	}
+	return carts.Add(ctx, owner, in.ItemID)
+}
+```
+
+仮名は、サインイン前の状態にだけ使ってください。これはエージェントが選んだ識別子で、そのエージェントの
+中でだけ通じます。一人の人のために動く 2 つのエージェントは、それぞれ別の仮名を持ち、仮名から人に
+ついて何かを読み取ることはできません。
+
 ## まだ対応していないこと
 
-この文書は Poppy の最初の部分です。Popcorn Web のアプリケーションは、エージェントのサインイン前の
-活動を識別する Poppy の署名付きセッションヘッダの検証も、承認のフロー、共有のブラウザセッション、
-サイト自身のエージェントとの会話も、まだ提供していません。組み込みの認可サーバーは、Poppy のサインインに
+Popcorn Web のアプリケーションは、Poppy の承認のフロー、共有のブラウザセッション、サイト自身の
+エージェントとの会話を、まだ提供していません。組み込みの認可サーバーは、Poppy のサインインに
 必要なものをすでに備えています。PKCE、Client ID Metadata Document、ES256 か PS384 で署名した
 クライアントの assertion、`iss` パラメータ、失効、そして人が目の前にいないエージェントのための
 端末グラントです。
