@@ -250,6 +250,8 @@ func derivedAccount(_ context.Context, identity Identity, _ bool) (Account, erro
 // rather than on the session record, because a record holding a shopping cart
 // for an anonymous browser has no authentication time to report.
 type SessionData struct {
+	// AccountID is the signed-in account, or empty for a browser that only
+	// joined a Personal Agent Protocol Session (see Poppy).
 	AccountID string `json:"account_id"`
 	Issuer    string `json:"iss"`
 	Subject   string `json:"sub"`
@@ -304,6 +306,9 @@ type SessionData struct {
 	// see zeroWindowAdmission. The short window is the backstop for a proof
 	// nobody spent, such as one the user abandoned, rather than the mechanism.
 	StepUpAt int64 `json:"step_up_at,omitempty"`
+	// Poppy is the Personal Agent Protocol Session an agent joined this
+	// browser to, or nil. A browser can carry one without an account.
+	Poppy *PoppyBinding `json:"poppy,omitempty"`
 }
 
 // provenAt reports when this session's identity was last actually proved,

@@ -192,3 +192,40 @@ func TestOperationsThatAskForApprovalDeclareTheExtension(t *testing.T) {
 		t.Errorf("a site with no such operation declares the extension")
 	}
 }
+
+// A site whose authentication plugin joins browsers says where, that its
+// website applies no other scope, and where a browser's operations are.
+func TestAWebsiteThatJoinsBrowsers(t *testing.T) {
+	s := settings()
+	s.Capabilities.RegisterTool(pwruntime.Tool{Name: "orders.refund", InputSchema: `{"type":"object"}`, Approval: true,
+		Call: func(context.Context, []byte) (pwruntime.ToolOutcome, error) { return pwruntime.ToolOutcome{}, nil }})
+	discovery, err := New(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pwruntime.SetPoppyWebsite(&pwruntime.PoppyWebsite{BrowserSessionPath: "/_poppy/browser-session", OperationsPath: "/_poppy/operations"})
+	t.Cleanup(func() { pwruntime.SetPoppyWebsite(nil) })
+	var document struct {
+		Web        map[string]any                 `json:"web"`
+		Extensions map[string][]map[string]string `json:"extensions"`
+		Auth       struct {
+			Scopes map[string]string `json:"scopes"`
+		} `json:"auth"`
+	}
+	if err := json.Unmarshal(discovery.Serve(http.MethodGet, DocumentPath).Body, &document); err != nil {
+		t.Fatal(err)
+	}
+	origin := strings.TrimSuffix(s.Origin, "/")
+	if document.Web["browser_session_endpoint"] != origin+"/_poppy/browser-session" || document.Web["unscoped"] != true {
+		t.Errorf("web = %v", document.Web)
+	}
+	if operations := document.Extensions["operations"]; len(operations) != 1 || operations[0]["endpoint"] != origin+"/_poppy/operations" {
+		t.Errorf("operations = %v", operations)
+	}
+	if len(document.Extensions["browser-control"]) != 1 {
+		t.Errorf("extensions = %v", document.Extensions)
+	}
+	if len(s.AuthorizationServers) > 0 && document.Auth.Scopes[BrowserSignInScope] == "" {
+		t.Errorf("scopes = %v", document.Auth.Scopes)
+	}
+}

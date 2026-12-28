@@ -111,6 +111,7 @@ func (rt *runtime) serve(x Exchange, next func()) {
 			})
 		}
 	}
+	rt.recordJoinedBrowser(x)
 	rt.endpoints(x, next)
 }
 
@@ -126,6 +127,9 @@ func (rt *runtime) endpoints(x Exchange, next func()) {
 	// that a client with no session can reach the token endpoint even when
 	// every path is protected.
 	if rt.server != nil && rt.server.handles(rt, x, path) {
+		return
+	}
+	if rt.handlesPoppyWebsite(x, path) {
 		return
 	}
 	// A ceremony path is claimed before the provider paths so that a mode without

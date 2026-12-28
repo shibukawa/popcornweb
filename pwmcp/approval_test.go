@@ -133,7 +133,7 @@ func TestAToolPostAsksAnAgentForApproval(t *testing.T) {
 	if done := post(header); done.Status != 200 || !strings.Contains(string(done.Body), "cancelled") || runs != 1 {
 		t.Errorf("the approved post: %d %s %d", done.Status, done.Body, runs)
 	}
-	if approval, ok := approvalFromHeader(header); !ok || approval.ApprovedAt != 1791487260 || approval.InputType != "tap" {
+	if approval, ok := pwruntime.ParseApprovalHeader(header); !ok || approval.ApprovedAt != 1791487260 || approval.InputType != "tap" {
 		t.Errorf("parsing Poppy-Approval: %+v", approval)
 	}
 }

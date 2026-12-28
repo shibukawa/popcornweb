@@ -416,8 +416,12 @@ func replaceRuntime(instance *runtime) {
 	current.runtime = instance
 	if instance != nil && instance.approvals != nil {
 		pwruntime.SetApprovalStore(instance.approvals)
+		// The same store keeps browser joins, so a runtime with one serves
+		// the website side of the protocol.
+		pwruntime.SetPoppyWebsite(&pwruntime.PoppyWebsite{BrowserSessionPath: poppyBrowserSessionPath, OperationsPath: poppyOperationsPath})
 	} else {
 		pwruntime.SetApprovalStore(nil)
+		pwruntime.SetPoppyWebsite(nil)
 	}
 	// A page drawn in-process for an MCP App runs beneath the guard, so it
 	// asks the same rule through pwruntime.

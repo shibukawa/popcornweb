@@ -139,7 +139,7 @@ func (e *Endpoint) callDirect(ctx context.Context, request DirectRequest) Respon
 		return problemResponse(err)
 	}
 	if request.Header != nil {
-		if approval, ok := approvalFromHeader(request.Header("Poppy-Approval")); ok {
+		if approval, ok := pwruntime.ParseApprovalHeader(request.Header("Poppy-Approval")); ok {
 			ctx = pwruntime.WithApproval(ctx, approval)
 		}
 	}

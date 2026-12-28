@@ -31,6 +31,12 @@ type Problem struct {
 	Fields    []FieldError
 	Cause     error
 	RateLimit *RateLimit
+	// PoppyOperation is the Poppy-Operation header of a joined browser's
+	// refusal for want of approval: where its agent fetches the operation.
+	PoppyOperation string
+	// RetryAfter asks the caller to repeat the request after a while, for an
+	// operation still being performed.
+	RetryAfter time.Duration
 }
 
 // RateLimit is the retry metadata attached to a 429 problem. X-RateLimit-*
@@ -60,8 +66,14 @@ func (r RateLimit) Validate() error {
 // map ProblemHeaders builds: this runs on every error response, and the common
 // problem carries zero or one header.
 func ApplyProblemHeaders(header http.Header, problem Problem) error {
-	if problem.Status == http.StatusTooManyRequests {
+	if problem.Status == http.StatusTooManyRequests || problem.PoppyOperation != "" {
 		header.Set("Cache-Control", "no-store")
+	}
+	if problem.PoppyOperation != "" {
+		header.Set("Poppy-Operation", problem.PoppyOperation)
+	}
+	if problem.RetryAfter > 0 && problem.RateLimit == nil {
+		header.Set("Retry-After", strconv.FormatInt(int64((problem.RetryAfter+time.Second-1)/time.Second), 10))
 	}
 	if problem.RateLimit == nil {
 		return nil

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	tinybind "github.com/shibukawa/tinybind-go/httpbind"
 )
@@ -69,6 +70,8 @@ func allEmpty(list []string) bool {
 func toolProblem(err error) (Problem, bool) {
 	var argument *ArgumentError
 	var authorization *AuthorizationError
+	var approval *ApprovalRequiredError
+	var extension *ExtensionRequiredError
 	switch {
 	case errors.As(err, &authorization):
 		return accessProblem(authorization), true
@@ -84,6 +87,19 @@ func toolProblem(err error) (Problem, bool) {
 			}
 		}
 		return problem, true
+	case errors.As(err, &approval):
+		// A joined browser is refused with where its agent finds the
+		// operation; the person approves it there, never on this page.
+		return Problem{Status: http.StatusForbidden, Title: http.StatusText(http.StatusForbidden), Code: "approval_required",
+			Message:        "This action is waiting for your approval in your personal agent. Approve it there, then try again.",
+			PoppyOperation: approval.PoppyOperationHeader(), Cause: err}, true
+	case errors.As(err, &extension):
+		return Problem{Status: http.StatusForbidden, Title: http.StatusText(http.StatusForbidden), Code: "extension_required",
+			Message: "This action needs your personal agent's approval, which it did not offer to ask for.", Cause: err}, true
+	case errors.Is(err, ErrOperationInProgress):
+		return Problem{Status: http.StatusServiceUnavailable, Title: http.StatusText(http.StatusServiceUnavailable),
+			Code: "operation_in_progress", Message: "This action is being performed. Try again in a moment.",
+			RetryAfter: time.Second, Cause: err}, true
 	case errors.Is(err, ErrResourceNotFound):
 		return Problem{Status: http.StatusNotFound, Title: http.StatusText(http.StatusNotFound),
 			Code: "not_found", Cause: err}, true
@@ -121,7 +137,9 @@ func (s *CapabilitySet) CallFormOperation(ctx context.Context, operations []stri
 	if err != nil {
 		return "", err
 	}
-	outcome, err := tool.Call(ctx, arguments)
+	// A browser an agent joined to a Personal Agent Protocol session asks
+	// for approval as the agent itself would.
+	outcome, err := RunWithApproval(ctx, tool, arguments, func() (ToolOutcome, error) { return tool.Call(ctx, arguments) })
 	if err != nil {
 		return "", err
 	}
@@ -144,7 +162,12 @@ func LocalPath(location string) bool {
 
 // CallerFacingProblem reports a problem whose message an operation wrote for
 // its caller, which an error page may show outside development: a
-// ToolFailure's, and invalid arguments, which say which input was wrong.
+// ToolFailure's, invalid arguments, which say which input was wrong, and a
+// refusal that tells a person to approve the action in their agent.
 func CallerFacingProblem(problem Problem) bool {
-	return problem.Code == "tool_failed" || problem.Code == "invalid_arguments"
+	switch problem.Code {
+	case "tool_failed", "invalid_arguments", "approval_required", "extension_required":
+		return true
+	}
+	return false
 }
