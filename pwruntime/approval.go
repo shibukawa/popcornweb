@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"time"
 )
@@ -31,6 +32,10 @@ type PoppySession struct {
 	UserID     string
 	SessionID  string
 	Extensions map[string]string
+	// Browser is true for a request from a browser the agent joined to the
+	// Session, rather than from the agent itself. Its approvals reach the
+	// site through the operations endpoint, never through the browser.
+	Browser bool
 }
 
 // OperationsExtension is the Operations extension's name, and the version
@@ -74,8 +79,23 @@ type Operation struct {
 	ExpiresAt   string          `json:"expires_at"`
 }
 
-// ApprovalRequiredError refuses an operation until it is approved.
-type ApprovalRequiredError struct{ Operation Operation }
+// ApprovalRequiredError refuses an operation until it is approved. For a
+// joined browser, SessionID and Reference are what the Poppy-Operation header
+// tells the agent: the Session, and what to send to the operations endpoint.
+type ApprovalRequiredError struct {
+	Operation Operation
+	SessionID string
+	Reference string
+}
+
+// PoppyOperationHeader is the Poppy-Operation value of a browser's refusal,
+// or "" for an agent's own request, whose refusal carries the operation.
+func (e *ApprovalRequiredError) PoppyOperationHeader() string {
+	if e.Reference == "" {
+		return ""
+	}
+	return `sid=` + strconv.Quote(e.SessionID) + `, ref=` + strconv.Quote(e.Reference)
+}
 
 func (e *ApprovalRequiredError) Error() string {
 	return "approval required for " + e.Operation.OperationID
@@ -123,9 +143,12 @@ const operationTTL = 10 * time.Minute
 
 // operationRecord is one operation as kept.
 type operationRecord struct {
-	Tool      string          `json:"tool"`
-	ClientID  string          `json:"client_id"`
-	User      string          `json:"user"`
+	Tool     string `json:"tool"`
+	ClientID string `json:"client_id"`
+	User     string `json:"user"`
+	// Agent is the agent's User at this site, which is who may fetch and
+	// approve a browser's operation at the operations endpoint.
+	Agent     string          `json:"agent"`
 	SignedIn  bool            `json:"signed_in"`
 	Arguments string          `json:"arguments"` // a hash of the canonical arguments
 	Revision  string          `json:"revision"`
@@ -160,7 +183,8 @@ func RunWithApproval(ctx context.Context, tool Tool, arguments []byte, call func
 		return ToolOutcome{}, ToolFailure("this site cannot record approvals right now")
 	}
 	store := *storeRef
-	caller := operationRecord{Tool: tool.Name, ClientID: poppy.ClientID, SignedIn: authentication.Authenticated}
+	caller := operationRecord{Tool: tool.Name, ClientID: poppy.ClientID, SignedIn: authentication.Authenticated,
+		Agent: poppy.ClientID + "#" + poppy.UserID}
 	if authentication.Authenticated {
 		caller.User = authentication.Subject
 	} else {
@@ -177,6 +201,12 @@ func RunWithApproval(ctx context.Context, tool Tool, arguments []byte, call func
 	}
 
 	approval, approved := ApprovalOf(ctx)
+	if poppy.Browser {
+		// A browser carries no approval: the agent recorded it at the
+		// operations endpoint, for the operation this same request was
+		// refused with before.
+		return runInBrowser(ctx, store, *poppy, caller, call)
+	}
 	if !approved {
 		return ToolOutcome{}, newOperation(ctx, store, randomID("op"), caller)
 	}
@@ -197,10 +227,15 @@ func RunWithApproval(ctx context.Context, tool Tool, arguments []byte, call func
 		_, _ = store.Take(ctx, "operation:"+approval.OperationID)
 		return ToolOutcome{}, newOperation(ctx, store, approval.OperationID, caller)
 	}
+	return perform(ctx, store, approval.OperationID, record, call)
+}
+
+// perform runs an approved operation at most once and records its outcome.
+func perform(ctx context.Context, store ApprovalStore, id string, record operationRecord, call func() (ToolOutcome, error)) (ToolOutcome, error) {
 	// The lock: only the request that places it performs the operation.
 	keep := record.ExpiresAt.Add(24 * time.Hour)
-	if err := store.Put(ctx, "performing:"+approval.OperationID, []byte(`{}`), keep); err != nil {
-		if outcome, done, err := performed(ctx, store, approval.OperationID); done {
+	if err := store.Put(ctx, "performing:"+id, []byte(`{}`), keep); err != nil {
+		if outcome, done, err := performed(ctx, store, id); done {
 			return outcome, err
 		}
 		return ToolOutcome{}, ErrOperationInProgress
@@ -217,8 +252,123 @@ func RunWithApproval(ctx context.Context, tool Tool, arguments []byte, call func
 		result = performedRecord{Failure: message}
 	}
 	encoded, _ := json.Marshal(result)
-	_ = store.Put(ctx, "performed:"+approval.OperationID, encoded, keep)
+	_ = store.Put(ctx, "performed:"+id, encoded, keep)
 	return outcome, err
+}
+
+// runInBrowser is RunWithApproval for a joined browser. The same request,
+// made again, finds the operation it was refused with through an index of
+// who asked for what; an approval the agent recorded for it is used once.
+func runInBrowser(ctx context.Context, store ApprovalStore, poppy PoppySession, caller operationRecord, call func() (ToolOutcome, error)) (ToolOutcome, error) {
+	index := "pending:" + requestKey(caller)
+	if raw, err := store.Get(ctx, index); err == nil {
+		id := string(raw)
+		var record operationRecord
+		if encoded, err := store.Get(ctx, "operation:"+id); err == nil && json.Unmarshal(encoded, &record) == nil {
+			if encoded, err := store.Take(ctx, "approved:"+id); err == nil {
+				var approval Approval
+				if json.Unmarshal(encoded, &approval) == nil && approval.Revision == record.Revision &&
+					approvalNow().Before(record.ExpiresAt) && record.Arguments == caller.Arguments {
+					_, _ = store.Take(ctx, index)
+					return perform(ctx, store, id, record, call)
+				}
+			}
+			if approvalNow().Before(record.ExpiresAt) {
+				// Not approved yet: the same operation, so what the agent
+				// is showing the person stays what is asked for.
+				return ToolOutcome{}, browserRefusal(record, id, poppy)
+			}
+		}
+		_, _ = store.Take(ctx, index)
+	}
+	id := randomID("op")
+	err := newOperation(ctx, store, id, caller)
+	var refusal *ApprovalRequiredError
+	if !errors.As(err, &refusal) {
+		return ToolOutcome{}, err
+	}
+	_ = store.Put(ctx, index, []byte(id), approvalNow().Add(operationTTL))
+	refusal.SessionID, refusal.Reference = poppy.SessionID, id+"."+refusal.Operation.Revision
+	return ToolOutcome{}, refusal
+}
+
+func browserRefusal(record operationRecord, id string, poppy PoppySession) *ApprovalRequiredError {
+	return &ApprovalRequiredError{Operation: record.operation(id), SessionID: poppy.SessionID, Reference: id + "." + record.Revision}
+}
+
+func (record operationRecord) operation(id string) Operation {
+	return Operation{OperationID: id, Revision: record.Revision, Summary: record.Summary,
+		Terms: record.Terms, ExpiresAt: record.ExpiresAt.Format(time.RFC3339)}
+}
+
+// requestKey names what a caller asked for, so a repeat finds it.
+func requestKey(record operationRecord) string {
+	encoded, _ := json.Marshal([]any{record.Tool, record.ClientID, record.User, record.SignedIn, record.Arguments})
+	digest := sha256.Sum256(encoded)
+	return base64.RawURLEncoding.EncodeToString(digest[:])
+}
+
+// The states of a browser's operation the operations endpoint reports once
+// it is approved.
+const (
+	OperationApproved   = "approved"
+	OperationPerforming = "performing"
+	OperationPerformed  = "performed"
+)
+
+// ErrUnknownOperation answers a reference that names no operation the
+// Session may see.
+var ErrUnknownOperation = errors.New("invalid_request")
+
+// WebsiteOperation is the operations endpoint's work for one reference a
+// browser's refusal carried. Without an approval it returns the operation
+// (as an *ApprovalRequiredError) or, once approved, its state. With one, it
+// records the approval for the browser's next request and returns "". A
+// reference to another agent's operation is ErrUnknownOperation, and an
+// account's operation asked about without its account is a sign-in refusal.
+func WebsiteOperation(ctx context.Context, reference string, approval *Approval) (string, error) {
+	authentication := RequestAuthentication(ctx)
+	storeRef := approvalStore.Load()
+	if authentication.Poppy == nil || storeRef == nil {
+		return "", ErrUnknownOperation
+	}
+	store := *storeRef
+	poppy := authentication.Poppy
+	id, _, ok := strings.Cut(reference, ".")
+	if !ok || id == "" {
+		return "", ErrUnknownOperation
+	}
+	raw, err := store.Get(ctx, "operation:"+id)
+	var record operationRecord
+	if err != nil || json.Unmarshal(raw, &record) != nil ||
+		record.ClientID != poppy.ClientID || record.Agent != poppy.ClientID+"#"+poppy.UserID {
+		return "", ErrUnknownOperation
+	}
+	if record.SignedIn {
+		if !authentication.Authenticated {
+			return "", &AuthorizationError{Reason: DenialSignIn, Err: errors.New("the operation is an account's")}
+		}
+		if authentication.Subject != record.User {
+			return "", ErrUnknownOperation
+		}
+	}
+	for _, state := range []string{OperationPerformed, OperationPerforming, OperationApproved} {
+		if _, err := store.Get(ctx, state+":"+id); err == nil {
+			return state, nil
+		}
+	}
+	if approval == nil || !approvalNow().Before(record.ExpiresAt) ||
+		approval.OperationID != id || approval.Revision != record.Revision {
+		return "", &ApprovalRequiredError{Operation: record.operation(id)}
+	}
+	encoded, _ := json.Marshal(approval)
+	if err := store.Put(ctx, "approved:"+id, encoded, record.ExpiresAt); err != nil {
+		if _, err := store.Get(ctx, "approved:"+id); err == nil {
+			return OperationApproved, nil
+		}
+		return "", ToolFailure("this site cannot record approvals right now")
+	}
+	return "", nil
 }
 
 // performed returns a performed operation's recorded outcome.
@@ -245,10 +395,7 @@ func newOperation(ctx context.Context, store ApprovalStore, id string, record op
 	if err := store.Put(ctx, "operation:"+id, encoded, record.ExpiresAt.Add(24*time.Hour)); err != nil {
 		return ToolFailure("this site cannot record approvals right now")
 	}
-	return &ApprovalRequiredError{Operation: Operation{
-		OperationID: id, Revision: record.Revision, Summary: record.Summary,
-		Terms: record.Terms, ExpiresAt: record.ExpiresAt.Format(time.RFC3339),
-	}}
+	return &ApprovalRequiredError{Operation: record.operation(id)}
 }
 
 // canonicalArguments is the arguments as an object with sorted keys, and its
@@ -282,4 +429,81 @@ func newOpaqueID() string {
 	random := make([]byte, 16)
 	_, _ = rand.Read(random)
 	return base64.RawURLEncoding.EncodeToString(random)
+}
+
+// ParseApprovalHeader reads Poppy-Approval, a Structured Field Dictionary
+// (RFC 9651) of strings and one integer.
+func ParseApprovalHeader(header string) (Approval, bool) {
+	var approval Approval
+	for _, member := range splitDictionary(header, ',') {
+		key, value, found := strings.Cut(strings.TrimSpace(member), "=")
+		if !found {
+			continue
+		}
+		text := strings.TrimSpace(value)
+		if unquoted, err := strconv.Unquote(text); err == nil {
+			text = unquoted
+		}
+		switch strings.TrimSpace(key) {
+		case "operation_id":
+			approval.OperationID = text
+		case "revision":
+			approval.Revision = text
+		case "approver":
+			approval.Approver = text
+		case "approved_at":
+			approval.ApprovedAt, _ = strconv.ParseInt(text, 10, 64)
+		case "input_type":
+			approval.InputType = text
+		case "reference":
+			approval.Reference = text
+		}
+	}
+	return approval, approval.OperationID != "" && approval.Revision != ""
+}
+
+// splitDictionary splits on a separator outside quoted strings.
+func splitDictionary(value string, separator rune) []string {
+	var parts []string
+	var current strings.Builder
+	quoted, escaped := false, false
+	for _, r := range value {
+		switch {
+		case escaped:
+			escaped = false
+		case r == '\\' && quoted:
+			escaped = true
+		case r == '"':
+			quoted = !quoted
+		case r == separator && !quoted:
+			parts = append(parts, current.String())
+			current.Reset()
+			continue
+		}
+		current.WriteRune(r)
+	}
+	return append(parts, current.String())
+}
+
+// PoppyWebsite is where a site serves the website side of the Personal Agent
+// Protocol: the endpoint an agent joins its browser to a Session at, and the
+// operations endpoint it fetches and approves a browser's operations at.
+type PoppyWebsite struct {
+	BrowserSessionPath string
+	OperationsPath     string
+}
+
+var poppyWebsite atomic.Pointer[PoppyWebsite]
+
+// SetPoppyWebsite records the website endpoints, or that there are none. The
+// authentication plugin sets them when it keeps browser sessions.
+func SetPoppyWebsite(website *PoppyWebsite) { poppyWebsite.Store(website) }
+
+// PoppyWebsiteEndpoints returns the website endpoints, when they are served.
+func PoppyWebsiteEndpoints() (PoppyWebsite, bool) {
+	website := poppyWebsite.Load()
+	if website == nil {
+		return PoppyWebsite{}, false
+	}
+	return *website, true
 }

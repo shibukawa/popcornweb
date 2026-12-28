@@ -94,6 +94,9 @@ type poppySession struct {
 	AgentID   string
 	// Extensions are what the request declared in Poppy-Extensions.
 	Extensions map[string]string
+	// ExpiresAt is when the delegation that signed the Session JWT ends. A
+	// browser joined to the Session leaves it then, at the latest.
+	ExpiresAt time.Time
 }
 
 // pseudonym is the stable key of the agent's User at this site. User IDs are
@@ -151,7 +154,7 @@ func (p *poppySessions) verifySession(x Exchange, compact string) (poppySession,
 	if len(claims.Audience) != 1 || claims.Audience[0] != p.audience {
 		return poppySession{}, errPoppySession
 	}
-	session := poppySession{ClientID: clientID, UserID: claims.Subject}
+	session := poppySession{ClientID: clientID, UserID: claims.Subject, ExpiresAt: delegated.ExpiresAt}
 	session.SessionID = rawString(claims.Raw, "sid")
 	session.AgentID = rawString(claims.Raw, "agent_id")
 	if session.SessionID == "" || session.UserID == "" || claims.ID == "" || claims.IssuedAt == nil {
@@ -180,8 +183,9 @@ func (p *poppySessions) verifySession(x Exchange, compact string) (poppySession,
 
 // delegatedKey is the key a delegation hands the Session JWT's signer.
 type delegatedKey struct {
-	KeyID string
-	Key   jwt.VerificationKey
+	KeyID     string
+	Key       jwt.VerificationKey
+	ExpiresAt time.Time
 }
 
 func (p *poppySessions) verifyDelegation(ctx context.Context, compact, clientID string) (delegatedKey, error) {
@@ -229,7 +233,7 @@ func (p *poppySessions) verifyDelegation(ctx context.Context, compact, clientID 
 	if err != nil {
 		return delegatedKey{}, errPoppySession
 	}
-	return delegatedKey{KeyID: thumbprint, Key: key}, nil
+	return delegatedKey{KeyID: thumbprint, Key: key, ExpiresAt: time.Unix(*claims.ExpiresAt, 0)}, nil
 }
 
 // ecThumbprint is the RFC 7638 thumbprint of a P-256 public key: SHA-256 of

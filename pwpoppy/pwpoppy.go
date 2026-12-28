@@ -28,10 +28,12 @@ package pwpoppy
 import (
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
 	"sort"
 	"strings"
+	"sync/atomic"
 
 	"github.com/shibukawa/popcornweb/pwmcp"
 	"github.com/shibukawa/popcornweb/pwruntime"
@@ -76,8 +78,83 @@ type Settings struct {
 
 // Discovery serves the documents.
 type Discovery struct {
+	base      map[string]any
+	origin    string
+	approvals bool
+	signIn    bool
+	// document is the document without a website, and website the one
+	// with the website the authentication plugin serves, built once it does.
 	document         []byte
+	website          atomic.Pointer[websiteDocument]
 	resourceMetadata []byte
+}
+
+type websiteDocument struct {
+	endpoints pwruntime.PoppyWebsite
+	body      []byte
+}
+
+// build is the document, with the website's endpoints when it is served.
+func (d *Discovery) build(website pwruntime.PoppyWebsite, served bool) ([]byte, error) {
+	document := make(map[string]any, len(d.base)+2)
+	for key, value := range d.base {
+		document[key] = value
+	}
+	extensions := map[string]any{}
+	if d.approvals {
+		// Operations that ask for approval are the Operations extension's,
+		// which an agent must declare to be asked. Its endpoint is where an
+		// agent fetches and approves what the website asked for.
+		entry := map[string]string{"version": pwruntime.OperationsExtensionVersion}
+		if served {
+			entry["endpoint"] = d.origin + website.OperationsPath
+		}
+		extensions[pwruntime.OperationsExtension] = []map[string]string{entry}
+	}
+	if served {
+		// A browser joined to a Session is signed in with a website session,
+		// which holds every scope: the website does not apply the others.
+		document["web"] = map[string]any{"browser_session_endpoint": d.origin + website.BrowserSessionPath, "unscoped": true}
+		extensions["browser-control"] = []map[string]string{{"version": "1"}}
+		if auth, ok := document["auth"].(map[string]any); ok && d.signIn {
+			auth = maps.Clone(auth)
+			scopes, _ := auth["scopes"].(map[string]string)
+			hints, _ := auth["scope_hints"].(map[string]map[string]any)
+			scopes, hints = maps.Clone(scopes), maps.Clone(hints)
+			if scopes == nil {
+				scopes, hints = map[string]string{}, map[string]map[string]any{}
+			}
+			scopes[BrowserSignInScope] = "Lets an agent sign your browser in to this website, with full access to your account there."
+			hints[BrowserSignInScope] = map[string]any{"changes": changesIrreversible, "personal_data": true}
+			auth["scopes"], auth["scope_hints"] = scopes, hints
+			document["auth"] = auth
+		}
+	}
+	if len(extensions) > 0 {
+		document["extensions"] = extensions
+	}
+	return json.Marshal(document)
+}
+
+// BrowserSignInScope is the scope an agent asks for to sign the person's
+// browser in to the website.
+const BrowserSignInScope = "poppy:browser-sign-in"
+
+// current is the document as served now.
+func (d *Discovery) current() []byte {
+	website, served := pwruntime.PoppyWebsiteEndpoints()
+	if !served {
+		return d.document
+	}
+	if built := d.website.Load(); built != nil && built.endpoints == website {
+		return built.body
+	}
+	body, err := d.build(website, true)
+	if err != nil {
+		return d.document
+	}
+	d.website.Store(&websiteDocument{endpoints: website, body: body})
+	return body
 }
 
 // New builds the documents, or returns nil when Poppy is off. A configuration
@@ -122,21 +199,17 @@ func New(settings Settings) (*Discovery, error) {
 	if auth := authSection(settings.AuthorizationServers, scopes); auth != nil {
 		document["auth"] = auth
 	}
-	// Operations that ask for approval are the Operations extension's, which
-	// an agent must declare to be asked.
+	approvals := false
 	for _, tool := range set.Tools() {
 		if tool.Approval {
-			document["extensions"] = map[string]any{
-				pwruntime.OperationsExtension: []map[string]string{{"version": pwruntime.OperationsExtensionVersion}},
-			}
+			approvals = true
 			break
 		}
 	}
-	encoded, err := json.Marshal(document)
-	if err != nil {
+	discovery := &Discovery{base: document, origin: origin, approvals: approvals, signIn: len(settings.AuthorizationServers) > 0}
+	if discovery.document, err = discovery.build(pwruntime.PoppyWebsite{}, false); err != nil {
 		return nil, err
 	}
-	discovery := &Discovery{document: encoded}
 	if len(settings.AuthorizationServers) > 0 {
 		names := make([]string, 0, len(scopes))
 		for _, scope := range scopes {
@@ -176,7 +249,7 @@ func (d *Discovery) Serve(method, path string) pwmcp.Response {
 	if method != http.MethodGet && method != http.MethodHead {
 		return pwmcp.Response{Status: http.StatusMethodNotAllowed, Allow: "GET, HEAD"}
 	}
-	body := d.document
+	body := d.current()
 	if path == ResourceMetadataPath {
 		body = d.resourceMetadata
 	}

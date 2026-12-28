@@ -152,6 +152,12 @@ func newAuthServer(ctx context.Context, rt *runtime, config Config) (*authServer
 			s.scopes[resource.Scope] = true
 		}
 	}
+	// A Personal Agent Protocol agent asks for this scope to sign the
+	// person's browser in to the website (Personal Agent Protocol 1.0,
+	// section 6). It is offered only where the website joins browsers.
+	if rt.poppy != nil {
+		s.scopes[poppyBrowserScope] = true
+	}
 	if server.IDJAG.Issuer != "" {
 		if s.idjag, err = newIDJAGVerifier(server, issuer); err != nil {
 			return nil, err
