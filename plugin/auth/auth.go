@@ -119,6 +119,9 @@ func init() {
 // runtime is the state shared by the three extensions of this package. It is
 // rebuilt whenever framework initialization runs.
 type runtime struct {
+	// poppy verifies Personal Agent Protocol Session headers when
+	// server.poppy is on, and is nil otherwise.
+	poppy   *poppySessions
 	config  Config
 	manager *session.Manager
 	// sessionClose releases a client the backend opened. A backend that
@@ -339,6 +342,7 @@ func Setup(ctx context.Context) (Step, error) {
 		return nil, fmt.Errorf("server.trusted_proxies %w", err)
 	}
 	instance := &runtime{
+		poppy:          newPoppySessions(ctx),
 		config:         config,
 		manager:        manager,
 		backend:        backend,

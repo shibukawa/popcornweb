@@ -62,6 +62,10 @@ const (
 // request to the next handler and the other writes into the request value it
 // already has. Everything before that point is the same text.
 func (rt *runtime) serve(x Exchange, next func()) {
+	next, ok := rt.withPoppySession(x, next)
+	if !ok {
+		return
+	}
 	// A token the built-in authorization server issued is verified here,
 	// before the session, because an agent's request carries a token and no
 	// cookie. A request that presents one is judged by it alone.

@@ -16,6 +16,10 @@ import (
 // to set a cookie for. Every request is authenticated from scratch, which is
 // also why revocation exists — there is no session to destroy.
 func (rt *runtime) serveBearer(x Exchange, next func()) {
+	next, ok := rt.withPoppySession(x, next)
+	if !ok {
+		return
+	}
 	identity, relaxed, err := rt.resolveBearer(x)
 	switch {
 	case errors.Is(err, ErrNoCredential):
