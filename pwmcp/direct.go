@@ -89,12 +89,6 @@ func (e *Endpoint) admit(ctx context.Context, public bool) (Response, bool) {
 	return Response{}, true
 }
 
-// holds reports whether the caller may use an operation of this scope, by
-// the rule every entry shares (pwruntime.HoldsScope).
-func (e *Endpoint) holds(ctx context.Context, scope string) bool {
-	return pwruntime.HoldsScope(ctx, scope)
-}
-
 func (e *Endpoint) readDirect(ctx context.Context, request DirectRequest) Response {
 	relative := strings.TrimPrefix(request.Path, ResourcePathPrefix)
 	if request.RawQuery != "" {
@@ -107,8 +101,8 @@ func (e *Endpoint) readDirect(ctx context.Context, request DirectRequest) Respon
 	if refused, ok := e.admit(ctx, resource.Public); !ok {
 		return refused
 	}
-	if !e.holds(ctx, resource.Scope) {
-		return e.scopeRefusal(ctx, resource.Scope)
+	if err := pwruntime.CheckAccess(ctx, resource.Scope, nil); err != nil {
+		return e.refusal(err)
 	}
 	data, err := resource.Read(ctx, arguments)
 	if err != nil {
@@ -136,8 +130,8 @@ func (e *Endpoint) callDirect(ctx context.Context, request DirectRequest) Respon
 	if refused, ok := e.admit(ctx, false); !ok {
 		return refused
 	}
-	if !e.holds(ctx, tool.Scope) {
-		return e.scopeRefusal(ctx, tool.Scope)
+	if err := pwruntime.CheckAccess(ctx, tool.Scope, nil); err != nil {
+		return e.refusal(err)
 	}
 	arguments, err := directArguments(tool, request)
 	if err != nil {
@@ -186,16 +180,14 @@ func directArguments(tool pwruntime.Tool, request DirectRequest) ([]byte, error)
 		Code: "unsupported_media_type", Message: "send application/json or a form"}
 }
 
-func (e *Endpoint) scopeRefusal(ctx context.Context, scope string) Response {
-	if !pwruntime.RequestAuthentication(ctx).Authenticated {
-		// Only an endpoint with no authorization server gets here anonymous,
-		// since a protected one challenged first: sign in, rather than "your
-		// token lacks" a scope there is no token for.
-		return problemResponse(pwruntime.Unauthorized())
-	}
-	response := problemResponse(pwruntime.Forbidden(pwruntime.Problem{Code: "insufficient_scope", Message: "the token lacks the scope " + scope}))
-	if e.auth != nil {
-		response.WWWAuthenticate = insufficientScope(scope).WWWAuthenticate
+// refusal answers an access check's refusal, by the mapping every entry
+// outside MCP shares: 401 to sign in, 403 insufficient_scope for a token that
+// needs more, which a protected endpoint also names in WWW-Authenticate.
+func (e *Endpoint) refusal(err error) Response {
+	response := problemResponse(err)
+	var denied *pwruntime.AuthorizationError
+	if errors.As(err, &denied) && denied.Reason == pwruntime.DenialScope && e.auth != nil {
+		response.WWWAuthenticate = insufficientScope(denied.Scope).WWWAuthenticate
 	}
 	return response
 }
