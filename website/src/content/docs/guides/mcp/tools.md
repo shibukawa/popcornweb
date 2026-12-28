@@ -127,6 +127,11 @@ charges a card is open-world, and the default already says so.
 form or the browser calls it, and it costs nothing from the model's tool budget.
 Use it for fine-grained UI operations such as reordering or saving a draft.
 
+`Approval: true` asks a Personal Agent Protocol agent for the person's approval
+before the tool runs, and runs it at most once after;
+[Personal agents](/guides/mcp/personal-agents/#asking-the-person-to-approve)
+covers it.
+
 `Page` names the page of the site that shows the tool's result, such as
 `"/rooms/{roomId}"`. A host that supports MCP Apps then shows that page beside
 the answer, drawn on the server for the caller.

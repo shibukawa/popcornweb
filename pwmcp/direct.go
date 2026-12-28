@@ -138,7 +138,17 @@ func (e *Endpoint) callDirect(ctx context.Context, request DirectRequest) Respon
 	if err != nil {
 		return problemResponse(err)
 	}
-	outcome, err := tool.Call(ctx, arguments)
+	if request.Header != nil {
+		if approval, ok := approvalFromHeader(request.Header("Poppy-Approval")); ok {
+			ctx = pwruntime.WithApproval(ctx, approval)
+		}
+	}
+	outcome, err := pwruntime.RunWithApproval(ctx, tool, arguments, func() (pwruntime.ToolOutcome, error) {
+		return tool.Call(ctx, arguments)
+	})
+	if response, ok := approvalResponse(err); ok {
+		return response
+	}
 	if err != nil {
 		return problemResponse(err)
 	}

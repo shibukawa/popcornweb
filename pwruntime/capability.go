@@ -74,6 +74,9 @@ type Tool struct {
 	Visibility Visibility
 	// PersonalData says the tool shows or changes the person's own data.
 	PersonalData bool
+	// Approval asks a Personal Agent Protocol agent for the person's
+	// approval before the tool runs (RunWithApproval).
+	Approval bool
 	// Call runs the tool on a JSON arguments object. The returned error is
 	// one of these:
 	//   - nil on success

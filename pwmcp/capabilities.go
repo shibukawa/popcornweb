@@ -163,7 +163,12 @@ func toolOperation(tool pwruntime.Tool) *operation {
 		annotations: tool.Annotations, scope: tool.Scope, authorize: tool.Authorize,
 		appOnly: tool.Visibility == pwruntime.VisibleToAppOnly,
 		page:    tool.Page,
-		run:     tool.Call,
+		run: func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error) {
+			// A Personal Agent Protocol caller may first have to approve it.
+			return pwruntime.RunWithApproval(ctx, tool, arguments, func() (pwruntime.ToolOutcome, error) {
+				return tool.Call(ctx, arguments)
+			})
+		},
 	})
 }
 
@@ -495,6 +500,9 @@ func (m *mounted) callTool(ctx context.Context, call *Call) (json.RawMessage, er
 		return nil, err
 	}
 	ctx = withHost(ctx, isHost(call))
+	if approval, ok := approvalFromMeta(call.Params); ok {
+		ctx = pwruntime.WithApproval(ctx, approval)
+	}
 	arguments := params.Arguments
 	if len(arguments) == 0 || string(arguments) == "null" {
 		arguments = json.RawMessage("{}")
@@ -615,9 +623,19 @@ func (m *mounted) runOperation(ctx context.Context, op *operation, arguments jso
 	if err != nil {
 		var argumentErr *pwruntime.ArgumentError
 		var form *formProblem
+		var approval *pwruntime.ApprovalRequiredError
+		var extension *pwruntime.ExtensionRequiredError
 		switch {
 		case errors.As(err, &form):
 			return m.formProblemResult(ctx, op, form)
+		case errors.As(err, &approval):
+			return approvalRequiredResult(approval.Operation)
+		case errors.As(err, &extension):
+			structured, _ := json.Marshal(map[string]string{"error": "extension_required", "extension": extension.Extension})
+			return json.Marshal(callToolResult{Content: []textContent{{"text", "This needs the " + extension.Extension + " extension of the Personal Agent Protocol."}},
+				StructuredContent: structured, IsError: true, CacheScope: CachePrivate})
+		case errors.Is(err, pwruntime.ErrOperationInProgress):
+			return nil, &Error{Code: CodeInternalError, Message: "the operation is being performed; repeat the call shortly", Status: 503}
 		case errors.As(err, new(*pwruntime.AuthorizationError)):
 			// Refused by the operation's Authorize. A caller with no account
 			// that signing in may admit is challenged, where the endpoint

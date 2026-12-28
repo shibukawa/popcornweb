@@ -117,10 +117,37 @@ Keep the pseudonym to signed-out state. It is the agent's choice of identifier,
 scoped to that agent, so two agents working for one person have two of them,
 and nothing about the person can be read from it.
 
+## Asking the person to approve
+
+An agent may act while the person is elsewhere. For an operation that should
+not happen without them, such as a refund or a cancellation, mark the tool:
+
+```go
+// tools/orders/cancel.go (excerpt)
+var CancelOptions = pw.ToolOptions{Title: "Cancel an order", Approval: true}
+```
+
+An agent that calls it through a Personal Agent Protocol session is refused, the
+first time, with what the call would do: an operation with the tool's title as
+its summary, the exact arguments as its terms, and ten minutes to approve it. The
+agent shows the person, and calls again with their approval, in `_meta` on MCP or
+in the `Poppy-Approval` header on `POST /_tool/`. The site checks that the
+approval is for those arguments, from the same agent and user, and still valid,
+and then runs the tool at most once. A repeat gets the first outcome, and a call
+that is not what was approved is refused with a new revision, never run. The
+operations are kept in the authentication plugin's state backend, so an approval
+may come back to any instance.
+
+`poppy.json` declares the Operations extension when any tool asks for approval,
+and an agent that does not declare it in `Poppy-Extensions` is refused with
+`extension_required`. Callers that are not Personal Agent Protocol agents are not
+asked: a browser and an MCP host already ask a person in their own way.
+
 ## What is not covered yet
 
-A Popcorn Web application does not yet offer Poppy's approval flow, its shared
-browser sessions or conversations with a site's own agent. The built-in authorization server already
+A Popcorn Web application does not yet offer Poppy's shared browser sessions,
+approval of an operation on the website, or conversations with a site's own
+agent. The built-in authorization server already
 offers what Poppy's sign-in needs: PKCE, Client ID Metadata Documents, client
 assertions signed with ES256 or PS384, the `iss` parameter, revocation, and the
 device grant for an agent the person is not in front of.

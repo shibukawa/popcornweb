@@ -33,8 +33,9 @@ import (
 // decides account access.
 
 const (
-	headerPoppySession = "Poppy-Session"
-	headerPoppyVersion = "Poppy-Version"
+	headerPoppySession    = "Poppy-Session"
+	headerPoppyVersion    = "Poppy-Version"
+	headerPoppyExtensions = "Poppy-Extensions"
 
 	poppySessionType    = "poppy-session+jwt"
 	poppyDelegationType = "poppy-delegation+jwt"
@@ -91,6 +92,8 @@ type poppySession struct {
 	SessionID string
 	UserID    string
 	AgentID   string
+	// Extensions are what the request declared in Poppy-Extensions.
+	Extensions map[string]string
 }
 
 // pseudonym is the stable key of the agent's User at this site. User IDs are
@@ -112,6 +115,7 @@ func (p *poppySessions) verify(x Exchange) (poppySession, bool, error) {
 	if err != nil {
 		return poppySession{}, true, errPoppySession
 	}
+	session.Extensions = parseExtensions(x.Header(headerPoppyExtensions))
 	return session, true, nil
 }
 
@@ -275,6 +279,8 @@ func refusePoppy(x Exchange, err error) {
 func recordPoppySession(x Exchange, session poppySession) {
 	current := pwruntime.RequestAuthentication(x.Context())
 	current.Pseudonym = session.pseudonym()
+	current.Poppy = &pwruntime.PoppySession{ClientID: session.ClientID, UserID: session.UserID,
+		SessionID: session.SessionID, Extensions: session.Extensions}
 	if !current.Authenticated {
 		current.Method = MethodPoppySession
 	}
@@ -308,4 +314,65 @@ func (rt *runtime) withPoppySession(x Exchange, next func()) (func(), bool) {
 		recordPoppySession(x, session)
 		next()
 	}, true
+}
+
+// parseExtensions reads Poppy-Extensions, a Structured Field List of strings
+// with a v parameter (RFC 9651): "operations";v="3", "browser-control";v="1".
+// A member that does not parse is skipped.
+func parseExtensions(header string) map[string]string {
+	declared := map[string]string{}
+	if strings.TrimSpace(header) == "" {
+		return declared
+	}
+	for _, member := range splitOutsideQuotes(header, ',') {
+		parts := splitOutsideQuotes(member, ';')
+		name, ok := unquote(parts[0])
+		if !ok {
+			continue
+		}
+		version := ""
+		for _, parameter := range parts[1:] {
+			key, value, found := strings.Cut(strings.TrimSpace(parameter), "=")
+			if found && key == "v" {
+				version, _ = unquote(value)
+			}
+		}
+		declared[name] = version
+	}
+	return declared
+}
+
+// splitOutsideQuotes splits on a separator that is not inside a quoted string.
+func splitOutsideQuotes(value string, separator rune) []string {
+	var parts []string
+	var current strings.Builder
+	quoted, escaped := false, false
+	for _, r := range value {
+		switch {
+		case escaped:
+			escaped = false
+		case r == '\\' && quoted:
+			escaped = true
+		case r == '"':
+			quoted = !quoted
+		case r == separator && !quoted:
+			parts = append(parts, current.String())
+			current.Reset()
+			continue
+		}
+		current.WriteRune(r)
+	}
+	return append(parts, current.String())
+}
+
+// unquote reads a Structured Field String.
+func unquote(value string) (string, bool) {
+	value = strings.TrimSpace(value)
+	if len(value) < 2 || value[0] != '"' || value[len(value)-1] != '"' {
+		return "", false
+	}
+	if unquoted, err := strconv.Unquote(value); err == nil {
+		return unquoted, true
+	}
+	return value[1 : len(value)-1], true
 }

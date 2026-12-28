@@ -122,6 +122,16 @@ func New(settings Settings) (*Discovery, error) {
 	if auth := authSection(settings.AuthorizationServers, scopes); auth != nil {
 		document["auth"] = auth
 	}
+	// Operations that ask for approval are the Operations extension's, which
+	// an agent must declare to be asked.
+	for _, tool := range set.Tools() {
+		if tool.Approval {
+			document["extensions"] = map[string]any{
+				pwruntime.OperationsExtension: []map[string]string{{"version": pwruntime.OperationsExtensionVersion}},
+			}
+			break
+		}
+	}
 	encoded, err := json.Marshal(document)
 	if err != nil {
 		return nil, err

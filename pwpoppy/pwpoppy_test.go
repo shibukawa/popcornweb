@@ -175,3 +175,20 @@ func TestConfigurationsPoppyCannotDescribe(t *testing.T) {
 		t.Errorf("off: %v %v", discovery, err)
 	}
 }
+
+func TestOperationsThatAskForApprovalDeclareTheExtension(t *testing.T) {
+	s := settings()
+	s.Capabilities.RegisterTool(pwruntime.Tool{Name: "orders.refund", InputSchema: `{"type":"object"}`, Approval: true,
+		Call: func(context.Context, []byte) (pwruntime.ToolOutcome, error) { return pwruntime.ToolOutcome{}, nil }})
+	discovery, err := New(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body := string(discovery.Serve(http.MethodGet, DocumentPath).Body); !strings.Contains(body, `"extensions":{"operations":[{"version":"3"}]}`) {
+		t.Errorf("%s", body)
+	}
+	plain, _ := New(settings())
+	if strings.Contains(string(plain.Serve(http.MethodGet, DocumentPath).Body), `"extensions"`) {
+		t.Errorf("a site with no such operation declares the extension")
+	}
+}

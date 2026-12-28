@@ -133,7 +133,9 @@ type Response struct {
 	// SessionID, when set, is written as Mcp-Session-Id: the session a 2025
 	// initialize opened.
 	SessionID string
-	Body      []byte
+	// RetryAfter, when set, is written as Retry-After.
+	RetryAfter string
+	Body       []byte
 }
 
 // Serve answers one POST to the MCP endpoint.
