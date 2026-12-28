@@ -263,6 +263,12 @@ func (s *authServer) handleToken(rt *runtime, x Exchange) {
 		s.refresh(rt, x, client)
 	case grantJWTBearer:
 		s.assertionGrant(rt, x, client)
+	case grantDeviceCode:
+		if !s.deviceEnabled() {
+			s.tokenError(x, "unsupported_grant_type", "grant_type is not one this server supports")
+			return
+		}
+		s.deviceToken(rt, x, client)
 	default:
 		s.tokenError(x, "unsupported_grant_type", "grant_type is not one this server supports")
 	}

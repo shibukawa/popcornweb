@@ -772,11 +772,13 @@ external issuer is involved.
 | `access_token_ttl` | `"10m"` | access token lifetime; at most 1 hour |
 | `refresh_token_ttl` | `"720h"` | refresh token lifetime; each use rotates it |
 | `scopes` | `[]` | scopes offered beyond those the MCP operations declare |
-| `requests_per_minute` | `60` | requests one address may make to `/oauth/authorize`, `/oauth/token` and `/oauth/revoke` together; no off position. Counted per process |
+| `requests_per_minute` | `60` | requests one address may make to `/oauth/authorize`, `/oauth/token`, `/oauth/revoke` and the device endpoints together; no off position. Counted per process |
 | `dev.verify_tokens` | `false` | verify tokens under `pw dev` too; without it, `pw dev` admits an unverified token from loopback |
 
 The endpoints are fixed. They are `/.well-known/oauth-authorization-server`,
-`/oauth/authorize`, `/oauth/token`, `/oauth/revoke`, and `/oauth/jwks.json`.
+`/oauth/authorize`, `/oauth/token`, `/oauth/revoke`, `/oauth/jwks.json`, and,
+for the device authorization grant (RFC 8628), `/oauth/device_authorization`
+and the page a person enters the device's code on, `/oauth/device`.
 They are answered before the guard, so a client with no session reaches the
 token endpoint. For the same reason the deployment's `security.ratelimit` does
 not see them, and the server limits them itself: `requests_per_minute` per

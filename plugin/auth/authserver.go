@@ -157,12 +157,17 @@ func newAuthServer(ctx context.Context, rt *runtime, config Config) (*authServer
 			return nil, err
 		}
 	}
-	s.metadata, err = authServerMetadata(issuer, s.scopeList(), s.resourceList(), s.idjag != nil)
+	s.metadata, err = authServerMetadata(issuer, s.scopeList(), s.resourceList(), s.idjag != nil, s.deviceEnabled())
 	if err != nil {
 		return nil, err
 	}
 	return s, nil
 }
+
+// clientAssertionAlgorithms are what a private_key_jwt client may sign its
+// assertion with: RS256, and the ES256 and PS384 that Personal Agent Protocol
+// agents use.
+var clientAssertionAlgorithms = []string{"RS256", "ES256", "PS384"}
 
 // authServerMetadata is the RFC 8414 document. It declares what MCP clients
 // check before they use a server: S256 PKCE (ChatGPT refuses a server
@@ -172,10 +177,13 @@ func newAuthServer(ctx context.Context, rt *runtime, config Config) (*authServer
 // protected_resources (RFC 9728 section 4) lists the deployment's own origin,
 // which the Personal Agent Protocol requires of an issuer for every domain it
 // serves, and the resources tokens are issued for, such as the MCP endpoint.
-func authServerMetadata(issuer string, scopes, resources []string, idjag bool) ([]byte, error) {
+func authServerMetadata(issuer string, scopes, resources []string, idjag, device bool) ([]byte, error) {
 	grants := []string{"authorization_code", "refresh_token"}
 	if idjag {
 		grants = append(grants, grantJWTBearer)
+	}
+	if device {
+		grants = append(grants, grantDeviceCode)
 	}
 	metadata := map[string]any{
 		"issuer":                                           issuer,
@@ -187,12 +195,15 @@ func authServerMetadata(issuer string, scopes, resources []string, idjag bool) (
 		"grant_types_supported":                            grants,
 		"code_challenge_methods_supported":                 []string{"S256"},
 		"token_endpoint_auth_methods_supported":            []string{authMethodNone, authMethodPrivateKeyJWT},
-		"token_endpoint_auth_signing_alg_values_supported": []string{"RS256"},
+		"token_endpoint_auth_signing_alg_values_supported": clientAssertionAlgorithms,
 		"revocation_endpoint_auth_methods_supported":       []string{authMethodNone, authMethodPrivateKeyJWT},
 		"client_id_metadata_document_supported":            true,
 		"authorization_response_iss_parameter_supported":   true,
 		"scopes_supported":                                 scopes,
 		"protected_resources":                              protectedResources(issuer, resources),
+	}
+	if device {
+		metadata["device_authorization_endpoint"] = issuer + deviceAuthorizationPath
 	}
 	if idjag {
 		// Draft section 7.2. It names the profile, not the trusted IdP: the
@@ -240,7 +251,10 @@ func (s *authServer) handles(rt *runtime, x Exchange, path string) bool {
 		s.writePublicJSON(x, s.metadata)
 	case jwksPath:
 		s.writePublicJSON(x, s.signer.jwks)
-	case authorizePath, tokenPath, revokePath:
+	case authorizePath, tokenPath, revokePath, deviceAuthorizationPath, verificationPath:
+		if (path == deviceAuthorizationPath || path == verificationPath) && !s.deviceEnabled() {
+			return false
+		}
 		if s.limit != nil && !s.limit.admit(x) {
 			return true
 		}
@@ -249,6 +263,10 @@ func (s *authServer) handles(rt *runtime, x Exchange, path string) bool {
 			s.handleAuthorize(rt, x)
 		case tokenPath:
 			s.handleToken(rt, x)
+		case deviceAuthorizationPath:
+			s.handleDeviceAuthorization(x)
+		case verificationPath:
+			s.handleVerification(x)
 		default:
 			s.handleRevoke(x)
 		}

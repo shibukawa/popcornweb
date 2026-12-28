@@ -2,6 +2,10 @@ package auth
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"math/big"
@@ -268,7 +272,7 @@ func TestPrivateKeyJWTClientsMustAuthenticateForCodes(t *testing.T) {
 }
 
 func TestIDJAGMetadata(t *testing.T) {
-	metadata, _ := authServerMetadata(asIssuer, nil, nil, true)
+	metadata, _ := authServerMetadata(asIssuer, nil, nil, true, false)
 	var document map[string]any
 	_ = json.Unmarshal(metadata, &document)
 	if got := document["grant_types_supported"].([]any); got[len(got)-1] != grantJWTBearer {
@@ -276,5 +280,39 @@ func TestIDJAGMetadata(t *testing.T) {
 	}
 	if profiles := document["authorization_grant_profiles_supported"].([]any); len(profiles) != 1 || profiles[0] != grantProfileIDJAG {
 		t.Errorf("profiles %v", profiles)
+	}
+}
+
+// A client that signs its assertion with ES256, as a Personal Agent Protocol
+// agent does, is authenticated like an RS256 one.
+func TestAClientAssertionMaySignWithES256(t *testing.T) {
+	f := newIDJAGFixture(t, nil)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	public, _ := key.PublicKey.Bytes()
+	f.agentDoc["jwks"] = map[string]any{"keys": []map[string]string{{
+		"kid": "ec-1", "kty": "EC", "crv": "P-256", "alg": "ES256", "use": "sig",
+		"x": base64.RawURLEncoding.EncodeToString(public[1:33]), "y": base64.RawURLEncoding.EncodeToString(public[33:]),
+	}}}
+	now := time.Now()
+	header, _ := json.Marshal(map[string]string{"alg": "ES256", "kid": "ec-1", "typ": "JWT"})
+	claims, _ := json.Marshal(map[string]any{"iss": f.agentID, "sub": f.agentID, "aud": asIssuer,
+		"exp": now.Add(time.Minute).Unix(), "iat": now.Unix(), "jti": randomTestID(t)})
+	input := base64.RawURLEncoding.EncodeToString(header) + "." + base64.RawURLEncoding.EncodeToString(claims)
+	digest := sha256.Sum256([]byte(input))
+	r, s, err := ecdsa.Sign(rand.Reader, key, digest[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	signature := make([]byte, 64)
+	r.FillBytes(signature[:32])
+	s.FillBytes(signature[32:])
+	assertion := input + "." + base64.RawURLEncoding.EncodeToString(signature)
+
+	status, body := f.redeem(f.idJAG(nil, nil), assertion)
+	if status != http.StatusOK || body["access_token"] == nil {
+		t.Fatalf("%d %v", status, body)
 	}
 }
