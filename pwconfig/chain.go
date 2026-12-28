@@ -31,6 +31,7 @@ func ChainSettings(server ServerConfig, security SecurityConfig, middleware Midd
 		MCPOrigin:               server.MCPOrigin,
 		MCPBundle:               server.MCPBundle,
 		MCPAuthorizationServers: server.MCPAuthorizationServers,
+		MCPAnonymous:            server.MCPAnonymous,
 		Poppy:                   server.Poppy,
 		PoppyName:               server.PoppyName,
 		PoppyLogoURI:            server.PoppyLogoURI,

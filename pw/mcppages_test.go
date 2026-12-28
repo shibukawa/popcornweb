@@ -54,3 +54,23 @@ func TestPageRendererDrawsThroughTheHandler(t *testing.T) {
 		t.Errorf("a response that is not a page: %v", err)
 	}
 }
+
+// A page drawn for an MCP App runs beneath the guard, so it asks the guard's
+// rule: a protected path is refused to a caller with no account.
+func TestPageRendererHonoursTheGuard(t *testing.T) {
+	pwruntime.SetPathProtection(func(path string) bool { return path == "/members" })
+	t.Cleanup(func() { pwruntime.SetPathProtection(nil) })
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /members", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, "<html>members</html>")
+	})
+	render := pageRenderer(mux, "https://app.example.com")
+	if page, err := render(context.Background(), "/members?tab=1"); err != nil || page.Status != http.StatusUnauthorized || page.HTML != "" {
+		t.Errorf("anonymous: %+v %v", page, err)
+	}
+	signedIn := pwruntime.WithAuthentication(context.Background(), pwruntime.Authentication{Authenticated: true, Method: "session", Subject: "alice"})
+	if page, err := render(signedIn, "/members"); err != nil || page.Status != http.StatusOK {
+		t.Errorf("signed in: %+v %v", page, err)
+	}
+}

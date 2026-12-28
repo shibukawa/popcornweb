@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
+	"sync/atomic"
 )
 
 // Who is asking, and how far they have identified themselves, decides what an
@@ -131,4 +133,30 @@ func accessProblem(err *AuthorizationError) Problem {
 		return problem
 	}
 	return Problem{Status: http.StatusForbidden, Title: http.StatusText(http.StatusForbidden), Code: "forbidden", Cause: err}
+}
+
+// pathProtection is the deployment's guard rule: whether a path needs a
+// signed-in caller. The authentication plugin installs it.
+var pathProtection atomic.Pointer[func(path string) bool]
+
+// SetPathProtection installs the guard rule, or removes it with nil. The
+// guard itself is a frame of the middleware chain; a page drawn in-process
+// for an MCP App runs beneath it, so the renderer asks this instead.
+func SetPathProtection(protected func(path string) bool) {
+	if protected == nil {
+		pathProtection.Store(nil)
+		return
+	}
+	pathProtection.Store(&protected)
+}
+
+// PathNeedsSignIn reports whether the guard would refuse this caller the
+// path: it is protected, and the caller has no account.
+func PathNeedsSignIn(ctx context.Context, path string) bool {
+	protected := pathProtection.Load()
+	if protected == nil || IdentityOf(ctx) == IdentityAccount {
+		return false
+	}
+	base, _, _ := strings.Cut(path, "?")
+	return (*protected)(base)
 }

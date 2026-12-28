@@ -99,6 +99,7 @@ Popcorn Web は次の順に読みます。
 | `mcp_origin` | *(空)* | このデプロイメントに到達する絶対オリジン。例 `https://app.example.com`。`mcp` を設定したら必須 |
 | `mcp_bundle` | `"tier"` | 操作をモデル向けのツールにまとめる方法。`tier` か `none` |
 | `mcp_authorization_servers` | `[]` | エンドポイントのアクセストークンの発行者。一つでも書けば認証が必須になる |
+| `mcp_anonymous` | `false` | サインインしていない呼び出し元に、サインインの要らないものを使わせ、操作が必要とするときだけサインインを求める |
 | `poppy` | `false` | Personal Agent Protocol のクライアント向けに `/.well-known/poppy.json` を配信する。ドメインは `mcp_origin` のもの |
 | `poppy_name` | *(空)* | 人のエージェントに見せる組織名。`poppy` と一緒に必須 |
 | `poppy_logo_uri` | *(空)* | 組織のロゴの HTTPS の URL |

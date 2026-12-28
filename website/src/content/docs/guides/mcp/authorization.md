@@ -152,6 +152,32 @@ an agent is then the same account as the person in the browser, with no other
 system to run. Choose an external issuer when the organization's identity
 provider already issues tokens for this resource.
 
+### Signing in only when it is needed
+
+A protected endpoint asks for sign-in before the first request. For a site whose
+browsing is open, that is more than it asks of a person in a browser, who reads
+first and signs in when they want to act. `server.mcp_anonymous` gives agents the
+same arrangement:
+
+```toml
+[server]
+mcp_authorization_servers = ["https://app.example.com"]
+mcp_anonymous = true
+```
+
+An agent then connects and lists tools without signing in. What needs no sign-in
+runs for it: an operation with no scope whose `Authorize` admits it, and a
+`Public` Resource. What signing in would allow is still listed, with a
+`securitySchemes` hint of `oauth2` and its scope, so the model can call it, and
+calling it is answered `401` with the challenge for that one scope. The host
+signs the person in then, and repeats the call. A page shown in an
+[MCP App](/guides/mcp/apps/) that needs a signed-in person asks the same way, rather
+than showing the site's login inside the chat. Anything signing in would not
+allow stays unlisted and answers as not found, as before.
+
+Leave it off when nothing on the site is meant for someone who has not signed in,
+because then an earlier challenge costs nothing and says so up front.
+
 ## The built-in authorization server
 
 `[auth.server]` makes the deployment its own authorization server. It issues

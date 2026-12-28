@@ -131,7 +131,7 @@ func buildRuntimeHandler(handler http.Handler, server ServerConfig, security Sec
 	// and its operations, and it belongs behind whatever protects the routes.
 	mcp, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{
 		Path: server.MCP, Origin: server.MCPOrigin, Bundle: server.MCPBundle, Info: pwmcp.ProgramInfo(),
-		AuthorizationServers: server.MCPAuthorizationServers, Development: pwconfig.Development(),
+		AuthorizationServers: server.MCPAuthorizationServers, Anonymous: server.MCPAnonymous, Development: pwconfig.Development(),
 	})
 	if err != nil {
 		return nil, err

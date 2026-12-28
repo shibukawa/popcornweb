@@ -100,6 +100,12 @@ type ServerConfig struct {
 	// and checks each operation's scope. The tokens themselves are verified by
 	// the auth plugin (auth.jwt), whose audience must list the endpoint's URL.
 	MCPAuthorizationServers []string `key:"mcp_authorization_servers" dependon:".mcp" help:"issuers of the MCP endpoint's access tokens; naming any requires authentication"`
+	// MCPAnonymous lets a protected endpoint answer callers that have not
+	// signed in, for what needs no sign-in: operations with no scope whose
+	// Authorize admits them, and public Resources. Anything else is answered
+	// 401 with a challenge when it is called, so the host signs the person in
+	// then, not before the first request.
+	MCPAnonymous bool `key:"mcp_anonymous" dependon:".mcp" help:"let callers that have not signed in use what needs no sign-in, and ask for sign-in only when an operation needs it"`
 	// Poppy publishes /.well-known/poppy.json, the discovery document of the
 	// Personal Agent Protocol: who the deployment is, its MCP endpoint and
 	// OpenAPI document, its authorization server, and what each OAuth scope

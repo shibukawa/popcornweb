@@ -37,8 +37,11 @@ const ProtectedResourceMetadataPath = "/.well-known/oauth-protected-resource"
 // authorization is the endpoint's protected-resource half. A nil
 // *authorization is an endpoint that requires no authentication.
 type authorization struct {
-	resource string
-	metadata []byte
+	// anonymous is server.mcp_anonymous: callers that have not signed in are
+	// answered, and challenged only by a call that needs sign-in.
+	anonymous bool
+	resource  string
+	metadata  []byte
 	// metadataURL is the absolute URL the challenge points at.
 	metadataURL string
 	// challengeScope is every scope the server's operations use, as the
@@ -90,11 +93,29 @@ func capabilityScopes(set *pwruntime.CapabilitySet) []string {
 
 // challenge is the 401 answer to a request with no authentication.
 func (a *authorization) challenge() Response {
+	return Response{Status: http.StatusUnauthorized, WWWAuthenticate: a.challengeValue("")}
+}
+
+// challengeValue is the WWW-Authenticate challenge: the metadata to find the
+// authorization server at, and the scope to ask for, which is the operation's
+// when one is named and every scope otherwise.
+func (a *authorization) challengeValue(scope string) string {
 	value := `Bearer resource_metadata="` + a.metadataURL + `"`
-	if a.challengeScope != "" {
-		value += `, scope="` + a.challengeScope + `"`
+	if scope == "" {
+		scope = a.challengeScope
 	}
-	return Response{Status: http.StatusUnauthorized, WWWAuthenticate: value}
+	if scope != "" {
+		value += `, scope="` + scope + `"`
+	}
+	return value
+}
+
+// challengeError is MountOptions.Challenge for an endpoint that admits
+// anonymous callers: the 401 that tells the host to sign the person in, for
+// the call that needed it, and then to repeat it.
+func (a *authorization) challengeError(scope string) *Error {
+	return &Error{Code: CodeInvalidRequest, Message: "sign in to use this", Status: http.StatusUnauthorized,
+		WWWAuthenticate: a.challengeValue(scope)}
 }
 
 // admitsAudience refuses a bearer token issued for another resource. The

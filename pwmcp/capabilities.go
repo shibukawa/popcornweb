@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 
@@ -41,6 +42,12 @@ type MountOptions struct {
 	// authenticated and the spec's step-up flow needs the scope's name. An
 	// unprotected endpoint leaves it off and reveals nothing.
 	StepUp bool
+	// Challenge, when set, makes the endpoint answer callers that have not
+	// signed in: what they may use runs, what needs sign-in is still listed,
+	// and calling it is answered with the error Challenge returns, a 401 that
+	// tells the host to sign the person in and repeat the call. The scope is
+	// the one the operation needs, or empty.
+	Challenge func(scope string) *Error
 	// Pages draws the site's pages for MCP Apps. With it, a tool whose
 	// options name a Page shows that page in a host, and the view and the page
 	// tools are served. Nil shows no pages until Endpoint.SetPageRenderer
@@ -207,6 +214,81 @@ func (m *mounted) permitted(ctx context.Context, op *operation) bool {
 	return m.allowed(ctx, op.scope) && pwruntime.Permits(ctx, op.authorize)
 }
 
+// listable is what a caller is shown: what it may use, and, on an endpoint
+// that answers anonymous callers, what signing in would let it use, so that a
+// model can call it and the call can ask for sign-in.
+func (m *mounted) listable(ctx context.Context, scope string, authorize func(context.Context) error) bool {
+	if m.allowed(ctx, scope) && pwruntime.Permits(ctx, authorize) {
+		return true
+	}
+	return m.signInLifts(ctx, scope, authorize)
+}
+
+// signInLifts reports whether signing in may let this caller use an
+// operation it is refused now.
+func (m *mounted) signInLifts(ctx context.Context, scope string, authorize func(context.Context) error) bool {
+	if m.options.Challenge == nil || pwruntime.IdentityOf(ctx) == pwruntime.IdentityAccount {
+		return false
+	}
+	_, lifts := pwruntime.SignInRequired(pwruntime.CheckAccess(ctx, scope, authorize))
+	return lifts
+}
+
+// securitySchemes is the hint ChatGPT reads per tool: noauth for what anyone
+// may call, oauth2 with the scope for what needs sign-in. It is judged for a
+// caller with no account, whoever is asking, since it describes the tool.
+func (m *mounted) securitySchemes(ctx context.Context, ops ...*operation) []map[string]any {
+	if m.options.Challenge == nil {
+		return nil
+	}
+	anonymous := pwruntime.WithAuthentication(ctx, pwruntime.Authentication{})
+	open, scopes, signIn := false, []string{}, false
+	for _, op := range ops {
+		if _, lifts := pwruntime.SignInRequired(pwruntime.CheckAccess(anonymous, op.scope, op.authorize)); lifts {
+			signIn = true
+			if op.scope != "" && !slices.Contains(scopes, op.scope) {
+				scopes = append(scopes, op.scope)
+			}
+		} else {
+			open = true
+		}
+	}
+	var schemes []map[string]any
+	if open {
+		schemes = append(schemes, map[string]any{"type": "noauth"})
+	}
+	if signIn {
+		schemes = append(schemes, map[string]any{"type": "oauth2", "scopes": scopes})
+	}
+	return schemes
+}
+
+// withSecuritySchemes puts the hint on a listed tool, at the top level and
+// mirrored in _meta, where clients that read only _meta look.
+func withSecuritySchemes(entry wireTool, schemes []map[string]any) wireTool {
+	if len(schemes) == 0 {
+		return entry
+	}
+	entry.SecuritySchemes = schemes
+	meta := map[string]any{}
+	if len(entry.Meta) > 0 {
+		_ = json.Unmarshal(entry.Meta, &meta)
+	}
+	meta["securitySchemes"] = schemes
+	entry.Meta, _ = json.Marshal(meta)
+	return entry
+}
+
+// refusal is the answer to a caller refused an operation: on an endpoint that
+// answers anonymous callers, a caller with no account is challenged to sign
+// in; otherwise as refuseScope says.
+func (m *mounted) refusal(ctx context.Context, scope, name string) *Error {
+	if m.options.Challenge != nil && pwruntime.IdentityOf(ctx) != pwruntime.IdentityAccount {
+		return m.options.Challenge(scope)
+	}
+	return m.refuseScope(scope, name)
+}
+
 func (m *mounted) allowed(ctx context.Context, scope string) bool {
 	return scope == "" || m.options.Authorize == nil || m.options.Authorize(ctx, scope)
 }
@@ -218,11 +300,12 @@ func isHost(call *Call) bool {
 	return ok
 }
 
-// members returns the operations of an exposed tool that this caller may use.
+// members returns the operations of an exposed tool that this caller may use,
+// or may after signing in (listable).
 func (m *mounted) members(ctx context.Context, exposed pwruntime.ExposedTool) []*operation {
 	var visible []*operation
 	for _, name := range exposed.Members {
-		if op := m.operations[name]; m.permitted(ctx, op) {
+		if op := m.operations[name]; m.listable(ctx, op.scope, op.authorize) {
 			visible = append(visible, op)
 		}
 	}
@@ -263,7 +346,10 @@ type wireTool struct {
 	InputSchema  json.RawMessage `json:"inputSchema"`
 	OutputSchema json.RawMessage `json:"outputSchema,omitempty"`
 	Annotations  wireAnnotations `json:"annotations"`
-	Meta         json.RawMessage `json:"_meta,omitempty"`
+	// SecuritySchemes says whether the tool needs sign-in (ChatGPT's
+	// per-tool hint), on an endpoint that answers anonymous callers.
+	SecuritySchemes []map[string]any `json:"securitySchemes,omitempty"`
+	Meta            json.RawMessage  `json:"_meta,omitempty"`
 }
 
 func (op *operation) wire(meta json.RawMessage) wireTool {
@@ -343,9 +429,9 @@ func (m *mounted) listTools(ctx context.Context, call *Call) (json.RawMessage, e
 		if exposed.Bundled() {
 			entry := bundleWire(exposed, members)
 			entry.Meta = m.bundleMeta(exposed.Name, members, host)
-			tools = append(tools, entry)
+			tools = append(tools, withSecuritySchemes(entry, m.securitySchemes(ctx, members...)))
 		} else {
-			tools = append(tools, members[0].wire(m.toolMeta(members[0], host, false)))
+			tools = append(tools, withSecuritySchemes(members[0].wire(m.toolMeta(members[0], host, false)), m.securitySchemes(ctx, members[0])))
 		}
 		if !exposed.Bundled() {
 			listed[exposed.Name] = true
@@ -358,7 +444,7 @@ func (m *mounted) listTools(ctx context.Context, call *Call) (json.RawMessage, e
 	if host {
 		for _, name := range sortedOperationNames(m.operations) {
 			op := m.operations[name]
-			if listed[name] || !m.permitted(ctx, op) || (op.showsPage && m.renderer() == nil) {
+			if listed[name] || !m.listable(ctx, op.scope, op.authorize) || (op.showsPage && m.renderer() == nil) {
 				continue
 			}
 			tools = append(tools, op.wire(m.toolMeta(op, host, true)))
@@ -417,6 +503,8 @@ func (m *mounted) callTool(ctx context.Context, call *Call) (json.RawMessage, er
 	if exposed, ok := m.exposedByName[params.Name]; ok {
 		members := m.members(ctx, exposed)
 		if len(members) == 0 {
+			// Nothing here this caller may use even after signing in, which
+			// is what members includes: refused as before, not challenged.
 			return nil, m.refuseScope(m.operations[exposed.Members[0]].scope, params.Name)
 		}
 		if !exposed.Bundled() {
@@ -432,9 +520,12 @@ func (m *mounted) callTool(ctx context.Context, call *Call) (json.RawMessage, er
 	// app-only operation, or a member of a bundle.
 	if op, ok := m.operations[params.Name]; ok && isHost(call) && !(op.showsPage && m.renderer() == nil) {
 		if !m.allowed(ctx, op.scope) {
-			return nil, m.refuseScope(op.scope, params.Name)
+			return nil, m.refusal(ctx, op.scope, params.Name)
 		}
 		if !pwruntime.Permits(ctx, op.authorize) {
+			if m.signInLifts(ctx, op.scope, op.authorize) {
+				return nil, m.options.Challenge(op.scope)
+			}
 			return nil, InvalidParams("unknown tool: " + params.Name)
 		}
 		return m.run(ctx, op, arguments)
@@ -454,7 +545,7 @@ func (m *mounted) runBundled(ctx context.Context, exposed pwruntime.ExposedTool,
 	if m.options.StepUp {
 		for _, name := range exposed.Members {
 			if op := m.operations[name]; actionOf(name) == chosen.Action && !m.allowed(ctx, op.scope) {
-				return nil, insufficientScope(op.scope)
+				return nil, m.refusal(ctx, op.scope, exposed.Name)
 			}
 		}
 	}
@@ -497,6 +588,12 @@ func firstText(result json.RawMessage) string {
 }
 
 func (m *mounted) run(ctx context.Context, op *operation, arguments json.RawMessage) (json.RawMessage, error) {
+	// The scope is checked here, at the one place every call runs through:
+	// a listing may show what signing in would allow, so being listed is not
+	// being allowed. Authorize runs inside the operation itself.
+	if !m.allowed(ctx, op.scope) {
+		return nil, m.refusal(ctx, op.scope, op.name)
+	}
 	setSpanAttributes(ctx, otel.String(attributeOperation, op.name))
 	result, err := m.runOperation(ctx, op, arguments)
 	if err == nil && isToolError(result) {
@@ -522,8 +619,13 @@ func (m *mounted) runOperation(ctx context.Context, op *operation, arguments jso
 		case errors.As(err, &form):
 			return m.formProblemResult(ctx, op, form)
 		case errors.As(err, new(*pwruntime.AuthorizationError)):
-			// Refused by the operation's Authorize, which the listing hid it
-			// for; a caller that named it anyway is told only that it may not.
+			// Refused by the operation's Authorize. A caller with no account
+			// that signing in may admit is challenged, where the endpoint
+			// answers anonymous callers; anyone else is told only that it may
+			// not, as the listing hid the operation from it.
+			if scope, lifts := pwruntime.SignInRequired(err); lifts && m.options.Challenge != nil {
+				return nil, m.options.Challenge(scope)
+			}
 			return toolError("you may not use " + op.name)
 		case errors.As(err, &argumentErr):
 			// An argument the model got wrong is a tool error. The spec keeps
@@ -615,7 +717,7 @@ func (m *mounted) listResources(ctx context.Context, call *Call) (json.RawMessag
 	}
 	for _, resource := range m.set.Resources() {
 		uri, concrete := resource.ConcreteURI()
-		if !concrete || !m.allowed(ctx, resource.Scope) || !pwruntime.Permits(ctx, resource.Authorize) {
+		if !concrete || !m.listable(ctx, resource.Scope, resource.Authorize) {
 			continue
 		}
 		resources = append(resources, wireResource{
@@ -636,7 +738,7 @@ func (m *mounted) listResourceTemplates(ctx context.Context, call *Call) (json.R
 	}
 	templates := []wireResourceTemplate{}
 	for _, resource := range m.set.Resources() {
-		if !m.allowed(ctx, resource.Scope) || !pwruntime.Permits(ctx, resource.Authorize) {
+		if !m.listable(ctx, resource.Scope, resource.Authorize) {
 			continue
 		}
 		templates = append(templates, wireResourceTemplate{
@@ -685,11 +787,15 @@ func (m *mounted) readResource(ctx context.Context, call *Call) (json.RawMessage
 		return nil, InvalidParams("resource not found: " + params.URI)
 	}
 	if err == nil && !m.allowed(ctx, resource.Scope) {
-		return nil, m.refuseScope(resource.Scope, params.URI)
+		return nil, m.refusal(ctx, resource.Scope, params.URI)
 	}
 	// A resource the caller may not read is answered as one that is not
-	// there, as it is left out of the listings.
+	// there, as it is left out of the listings, unless signing in may let
+	// the caller read it.
 	if err == nil && !pwruntime.Permits(ctx, resource.Authorize) {
+		if m.signInLifts(ctx, resource.Scope, resource.Authorize) {
+			return nil, m.options.Challenge(resource.Scope)
+		}
 		return nil, InvalidParams("resource not found: " + params.URI)
 	}
 	if err != nil {
@@ -722,8 +828,11 @@ func (m *mounted) readResource(ctx context.Context, call *Call) (json.RawMessage
 
 // refuseScope is the answer to a capability the caller may not use: 403
 // insufficient_scope on a protected endpoint, and "not found" otherwise.
+//
+// With no scope to ask for, as for an operation its Authorize hid, there is
+// nothing to step up to, and it is answered as not found.
 func (m *mounted) refuseScope(scope, name string) *Error {
-	if m.options.StepUp {
+	if m.options.StepUp && scope != "" {
 		return insufficientScope(scope)
 	}
 	if strings.HasPrefix(name, "https://") || strings.HasPrefix(name, "http://") {

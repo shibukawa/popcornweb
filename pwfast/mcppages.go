@@ -26,6 +26,10 @@ func pageRenderer(next fasthttp.RequestHandler, origin string) pwruntime.PageRen
 	return func(ctx context.Context, path string) (pwruntime.PageDocument, error) {
 		parent, _ := ctx.Value(mcpRequestKey{}).(*fasthttp.RequestCtx)
 		for range maxPageRedirects + 1 {
+			// Beneath the guard, as on the other transport.
+			if pwruntime.PathNeedsSignIn(ctx, path) {
+				return pwruntime.PageDocument{Path: path, Status: fasthttp.StatusUnauthorized}, nil
+			}
 			var request fasthttp.Request
 			request.Header.SetMethod(fasthttp.MethodGet)
 			request.SetRequestURI(origin + path)
