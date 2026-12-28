@@ -745,7 +745,9 @@ MCP クライアント向けの、内蔵の OAuth 2.1 認可サーバーです�
 | `dev.verify_tokens` | `false` | `pw dev` でもトークンを検証する。指定しなければ `pw dev` は loopback からの未検証トークンを通す |
 
 エンドポイントの場所は固定です。`/.well-known/oauth-authorization-server`、
-`/oauth/authorize`、`/oauth/token`、`/oauth/revoke`、`/oauth/jwks.json` です。
+`/oauth/authorize`、`/oauth/token`、`/oauth/revoke`、`/oauth/jwks.json`、そして端末認可グラント
+（RFC 8628）のための `/oauth/device_authorization` と、人が端末のコードを入力するページ
+`/oauth/device` です。
 これらは guard より前で応答するので、セッションのないクライアントもトークンのエンドポイントに
 届きます。同じ理由でデプロイメントの `security.ratelimit` はこれらを数えないので、サーバーが自分で
 制限します。アドレスごとに `requests_per_minute`、プロセス全体ではキャッシュにないクライアントの

@@ -89,10 +89,10 @@ described.
 The document is the first part of Poppy. A Popcorn Web application does not yet
 verify Poppy's signed session header, which identifies an agent's signed-out
 activity, nor offer its approval flow, its shared browser sessions or
-conversations with a site's own agent. The built-in authorization server accepts
-client assertions signed with RS256, while Poppy agents sign with ES256 or PS384, and it has
-no device flow. Check those against the agents you expect before relying on
-sign-in through Poppy.
+conversations with a site's own agent. The built-in authorization server already
+offers what Poppy's sign-in needs: PKCE, Client ID Metadata Documents, client
+assertions signed with ES256 or PS384, the `iss` parameter, revocation, and the
+device grant for an agent the person is not in front of.
 
 ## When not to use it
 
