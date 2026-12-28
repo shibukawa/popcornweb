@@ -38,6 +38,20 @@ A scope is therefore a statement about delegation, not a role. `Scope:
 "users:write"` says an agent needs the person's permission to retire users; it
 does not say the person is allowed to. That is what `Authorize` is for.
 
+### Why a refusal says what would lift it
+
+Every entry also tells a refused caller what to do next, and it decides that by
+one rule. A caller with no account who is refused, because the operation needs a
+scope or because its `Authorize` returned `pw.Unauthorized()`, is asked to sign
+in: a page answers with the site's `401` page, and `GET /_r/` and `POST /_tool/`
+answer `401`. A page that should send such a person straight to the login does
+it through the guard, or an `Authorize` that returns `pw.SeeOther`.
+A signed-in caller whose token lacks the scope gets `403 insufficient_scope`,
+which names the scope to ask for. Any other refusal is final, and answers with
+what `Authorize` returned. A caller with no account counts the same whether
+nothing is known about them or they carry a session that names no account, such
+as a Personal Agent Protocol session: neither holds a scope.
+
 ## `Authorize` on every entry
 
 `Authorize` is a `func(context.Context) error` in a Tool's or a Resource's

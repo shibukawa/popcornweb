@@ -26,7 +26,11 @@ type Authentication struct {
 	// for. A resource that checks it refuses a token meant for another
 	// service, whatever the deployment's verification settings say. It is
 	// empty for a session.
-	Audience        []string
+	Audience []string
+	// Pseudonym is a stable identifier of a caller who has not signed in,
+	// such as a Personal Agent Protocol session's user. It grants nothing (see
+	// IdentityOf).
+	Pseudonym       string
 	AuthenticatedAt time.Time
 	ExpiresAt       time.Time
 }

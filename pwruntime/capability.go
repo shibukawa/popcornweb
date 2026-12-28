@@ -144,14 +144,6 @@ type ArgumentError struct{ Err error }
 func (e *ArgumentError) Error() string { return "invalid arguments: " + e.Err.Error() }
 func (e *ArgumentError) Unwrap() error { return e.Err }
 
-// AuthorizationError is an operation's Authorize refusing the caller. Err is
-// what Authorize returned: a Problem such as Forbidden or Unauthorized
-// answers with its own status, and anything else is a 403.
-type AuthorizationError struct{ Err error }
-
-func (e *AuthorizationError) Error() string { return "not authorized: " + e.Err.Error() }
-func (e *AuthorizationError) Unwrap() error { return e.Err }
-
 // Permits reports whether an operation's Authorize admits the caller. An
 // operation without one admits everybody its scope does.
 func Permits(ctx context.Context, authorize func(context.Context) error) bool {
@@ -212,7 +204,7 @@ func (s *CapabilitySet) RegisterTool(tool Tool) {
 		// forget it.
 		tool.Call = func(ctx context.Context, arguments []byte) (ToolOutcome, error) {
 			if err := authorize(ctx); err != nil {
-				return ToolOutcome{}, &AuthorizationError{Err: err}
+				return ToolOutcome{}, refusedBy(ctx, err)
 			}
 			return call(ctx, arguments)
 		}
@@ -237,7 +229,7 @@ func (s *CapabilitySet) RegisterResource(resource Resource) {
 	if authorize, read := resource.Authorize, resource.Read; authorize != nil {
 		resource.Read = func(ctx context.Context, arguments []byte) ([]byte, error) {
 			if err := authorize(ctx); err != nil {
-				return nil, &AuthorizationError{Err: err}
+				return nil, refusedBy(ctx, err)
 			}
 			return read(ctx, arguments)
 		}
@@ -444,17 +436,5 @@ func (s *CapabilitySet) AuthorizeLoad(ctx context.Context, callee string) error 
 	if !ok {
 		return nil
 	}
-	if !HoldsScope(ctx, resource.Scope) {
-		if !RequestAuthentication(ctx).Authenticated {
-			return Unauthorized()
-		}
-		return &AuthorizationError{Err: Forbidden(Problem{Code: "insufficient_scope", Message: "the token lacks the scope " + resource.Scope})}
-	}
-	if resource.Authorize == nil {
-		return nil
-	}
-	if err := resource.Authorize(ctx); err != nil {
-		return &AuthorizationError{Err: err}
-	}
-	return nil
+	return CheckAccess(ctx, resource.Scope, resource.Authorize)
 }

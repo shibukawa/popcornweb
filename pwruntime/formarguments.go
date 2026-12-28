@@ -71,12 +71,7 @@ func toolProblem(err error) (Problem, bool) {
 	var authorization *AuthorizationError
 	switch {
 	case errors.As(err, &authorization):
-		var problem Problem
-		if errors.As(authorization.Err, &problem) && problem.Status != 0 {
-			return problem, true
-		}
-		return Problem{Status: http.StatusForbidden, Title: http.StatusText(http.StatusForbidden),
-			Code: "forbidden", Cause: err}, true
+		return accessProblem(authorization), true
 	case errors.As(err, &argument):
 		problem := Problem{Status: http.StatusBadRequest, Title: http.StatusText(http.StatusBadRequest),
 			Code: "invalid_arguments", Message: argument.Err.Error(), Cause: err}
@@ -119,11 +114,8 @@ func (s *CapabilitySet) CallFormOperation(ctx context.Context, operations []stri
 	if !ok {
 		return "", NotFound(Problem{Code: "unknown_operation", Message: "the operation " + operation + " is not registered"})
 	}
-	if !HoldsScope(ctx, tool.Scope) {
-		if !RequestAuthentication(ctx).Authenticated {
-			return "", Unauthorized()
-		}
-		return "", Forbidden(Problem{Code: "insufficient_scope", Message: "the token lacks the scope " + tool.Scope})
+	if err := CheckAccess(ctx, tool.Scope, nil); err != nil {
+		return "", err
 	}
 	arguments, err := FormArguments(tool.InputSchema, values)
 	if err != nil {
