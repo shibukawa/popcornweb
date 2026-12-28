@@ -30,9 +30,15 @@ func planPageLoad(ctx context.Context, p PageParams) (planPageOpsLoads, error) {
 	var value planPageOpsLoads
 	var err error
 	in := users.GetInput{ID: p.Id}
-	value.User, err = htmlbind.Load(ctx, "user", "github.com/shibukawa/popcornweb/internal/pagesfixture/resources/users.Get", htmlbind.KeyString("id")+htmlbind.KeyString[string](in.ID), func(ctx context.Context) (users.User, error) {
-		return users.Get(ctx, in)
-	})
+	var invalid []htmlbind.FieldError
+	if in.ID == "" {
+		invalid = append(invalid, htmlbind.InputField("id", "required"))
+	}
+	if err = htmlbind.InvalidLoadInput("user", "github.com/shibukawa/popcornweb/internal/pagesfixture/resources/users.Get", invalid); err == nil {
+		value.User, err = htmlbind.Load(ctx, "user", "github.com/shibukawa/popcornweb/internal/pagesfixture/resources/users.Get", htmlbind.KeyString("id")+htmlbind.KeyString[string](in.ID), func(ctx context.Context) (users.User, error) {
+			return users.Get(ctx, in)
+		})
+	}
 	if err != nil {
 		return planPageOpsLoads{}, err
 	}

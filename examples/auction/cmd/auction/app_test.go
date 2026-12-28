@@ -284,12 +284,14 @@ func TestAuctionInTheBrowser(t *testing.T) {
 		t.Errorf("the closed room is still listed:\n%s", page)
 	}
 
-	// A room that is not there is the Resource's pw.ErrNotFound, and the
-	// route's own decoding refuses an id that is not a number.
+	// A room that is not there is the Resource's pw.ErrNotFound. An id that
+	// breaks rooms.Get's own rule (min=1) is refused before the load runs, as
+	// tools/call refuses it, and the route's decoding refuses one that is not
+	// a number.
 	if status, _ := alice.get("/rooms/99"); status != http.StatusNotFound {
 		t.Errorf("a missing room: %d", status)
 	}
-	if status, _ := alice.get("/rooms/0"); status != http.StatusNotFound {
+	if status, _ := alice.get("/rooms/0"); status != http.StatusBadRequest {
 		t.Errorf("room 0: %d", status)
 	}
 	if status, _ := alice.get("/rooms/abc"); status != http.StatusBadRequest {

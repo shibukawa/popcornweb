@@ -126,7 +126,7 @@ export component Document(children: html?): html {
 ```
 
 ```go
-func AssetURL(name string) *url.URL { return &url.URL{Path: pw.PublicAssetURL(name)} }
+func AssetURL(name string) url.URL { return url.URL{Path: pw.PublicAssetURL(name)} }
 ```
 
 `pw init` scaffolds both halves, so a new project is already cacheable.

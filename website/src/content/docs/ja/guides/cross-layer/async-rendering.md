@@ -288,7 +288,7 @@ export component Document(children: html?): html {
 
 ```go
 // templates/templates.go
-func RuntimeScriptURL() *url.URL { return &url.URL{Path: pw.RuntimeScriptURL()} }
+func RuntimeScriptURL() url.URL { return url.URL{Path: pw.RuntimeScriptURL()} }
 ```
 
 テンプレートがリテラルのパスではなく関数を呼ぶのは、この URL がスクリプト自身の

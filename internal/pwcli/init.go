@@ -1029,7 +1029,7 @@ import (
 // carries a revision derived from the script's own bytes: an upgrade that
 // changes the runtime changes the URL, and a literal would go on pointing at
 // bytes the server no longer serves.
-func RuntimeScriptURL() *url.URL { return &url.URL{Path: pw.RuntimeScriptURL()} }
+func RuntimeScriptURL() url.URL { return url.URL{Path: pw.RuntimeScriptURL()} }
 
 // AssetURL backs the external declaration in document.pw.html.
 //
@@ -1046,7 +1046,7 @@ func RuntimeScriptURL() *url.URL { return &url.URL{Path: pw.RuntimeScriptURL()} 
 // ` + "`img src`" + ` and a TypeScript ` + "`script src`" + ` are rewritten by the build
 // already, into names that carry their own digest, and writing those through
 // this function would hide them from the conversion that does it.
-func AssetURL(name string) *url.URL { return &url.URL{Path: pw.PublicAssetURL(name)} }
+func AssetURL(name string) url.URL { return url.URL{Path: pw.PublicAssetURL(name)} }
 `,
 		"templates/errors.go":   errorRegistrationScaffold(),
 		"templates/400.pw.html": errorTemplate("templates", "Error400", "Bad Request"),
