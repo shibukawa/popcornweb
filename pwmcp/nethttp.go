@@ -62,6 +62,9 @@ func WriteHTTP(w http.ResponseWriter, response Response) {
 	if response.CacheControl != "" {
 		w.Header().Set("Cache-Control", response.CacheControl)
 	}
+	if response.RetryAfter != "" {
+		w.Header().Set("Retry-After", response.RetryAfter)
+	}
 	if response.SessionID != "" {
 		w.Header().Set(HeaderSessionID, response.SessionID)
 	}

@@ -126,7 +126,7 @@ func errorPage(r *http.Request, err error) ErrorPage {
 }
 
 func clearProblemHeaders(header http.Header) {
-	for _, name := range []string{"Cache-Control", "Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"} {
+	for _, name := range []string{"Cache-Control", "Retry-After", "Poppy-Operation", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"} {
 		header.Del(name)
 	}
 }

@@ -121,9 +121,12 @@ func init() {
 type runtime struct {
 	// poppy verifies Personal Agent Protocol Session headers when
 	// server.poppy is on, and is nil otherwise.
-	poppy   *poppySessions
-	config  Config
-	manager *session.Manager
+	poppy *poppySessions
+	// approvals keeps the Operations extension's operations, when poppy is
+	// on and the backend keeps state.
+	approvals pwruntime.ApprovalStore
+	config    Config
+	manager   *session.Manager
 	// sessionClose releases a client the backend opened. A backend that
 	// borrowed the middleware database leaves it nil.
 	sessionClose func(context.Context) error
@@ -374,6 +377,14 @@ func Setup(ctx context.Context) (Step, error) {
 			return nil, err
 		}
 	}
+	if instance.poppy != nil {
+		// Operations a Personal Agent Protocol agent is asked to approve
+		// are kept in the same shared backend, so an approval may come back
+		// to any instance.
+		if instance.approvals, err = openApprovals(schemaCtx, instance); err != nil {
+			return nil, err
+		}
+	}
 	if instance.hint, err = hintJar(config.Assurance.Hint, sessionConfig.Cookie); err != nil {
 		return nil, err
 	}
@@ -403,6 +414,15 @@ func replaceRuntime(instance *runtime) {
 		}
 	}
 	current.runtime = instance
+	if instance != nil && instance.approvals != nil {
+		pwruntime.SetApprovalStore(instance.approvals)
+		// The same store keeps browser joins, so a runtime with one serves
+		// the website side of the protocol.
+		pwruntime.SetPoppyWebsite(&pwruntime.PoppyWebsite{BrowserSessionPath: poppyBrowserSessionPath, OperationsPath: poppyOperationsPath})
+	} else {
+		pwruntime.SetApprovalStore(nil)
+		pwruntime.SetPoppyWebsite(nil)
+	}
 	// A page drawn in-process for an MCP App runs beneath the guard, so it
 	// asks the same rule through pwruntime.
 	if instance != nil && len(instance.include) > 0 {

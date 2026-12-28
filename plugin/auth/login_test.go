@@ -159,6 +159,11 @@ func application() http.Handler {
 		}
 		_, _ = io.WriteString(w, "home:"+user.DisplayName)
 	})
+	mux.HandleFunc("GET /whoami", func(w http.ResponseWriter, r *http.Request) {
+		authentication := pw.RequestAuthentication(r)
+		browser := authentication.Poppy != nil && authentication.Poppy.Browser
+		_, _ = io.WriteString(w, fmt.Sprintf("%s:%v", authentication.Pseudonym, browser))
+	})
 	mux.HandleFunc("GET /mypage", func(w http.ResponseWriter, r *http.Request) {
 		user, _ := User(r.Context())
 		authentication := pw.RequestAuthentication(r)
@@ -422,6 +427,8 @@ func TestOIDCLoginEndToEnd(t *testing.T) {
 	if findCookie(t, jar, app.URL+"/auth/login", "pw_session_reconfirm") != nil {
 		t.Fatal("a completed sign-in left the reconfirm mark")
 	}
+
+	joinBrowserToPoppySession(t, app.URL)
 }
 
 // navigating makes a request look like the one a browser sends to open a page:
@@ -509,13 +516,16 @@ func writeConfig(t *testing.T, issuer, appURL, database string) string {
 [server]
 public.enabled = false
 openapi = "/openapi.json"
+mcp_origin = "%[3]s"
+poppy = true
+poppy_name = "Auth Test"
 
 [middleware.rdb]
 enabled = true
 
 [[middleware.rdb.connections]]
 group = "default"
-dsn = "sqlite://%s"
+dsn = "sqlite://%[1]s"
 connect_timeout = "5s"
 max_open_conns = 1
 max_idle_conns = 1
@@ -536,10 +546,10 @@ post_login_path = "/"
 protection.include = ["/mypage", "/openapi.json", "/apple-touch-icon.png"]
 
 [auth.oidc]
-issuer = "%s"
+issuer = "%[2]s"
 client_id = "example-client"
 client_secret = "example-secret"
-redirect_url = "%s/auth/callback"
+redirect_url = "%[3]s/auth/callback"
 scopes = ["profile", "email"]
 identity_claim = "employee_number"
 admission = "claim"

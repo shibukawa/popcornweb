@@ -220,3 +220,13 @@ func TestAPoppySessionAndATokenMustNameOneClient(t *testing.T) {
 		}
 	}
 }
+
+func TestParseExtensions(t *testing.T) {
+	got := parseExtensions(`"operations";v="3", "browser-control";v="1", example.com/x, "vendor.example/thing";v="2"`)
+	if got["operations"] != "3" || got["browser-control"] != "1" || got["vendor.example/thing"] != "2" || len(got) != 3 {
+		t.Errorf("%v", got)
+	}
+	if len(parseExtensions("")) != 0 {
+		t.Errorf("an empty header declares something")
+	}
+}

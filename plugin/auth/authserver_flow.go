@@ -189,6 +189,12 @@ func (s *authServer) writeConsentPage(x Exchange, client clientDocument, scope, 
 	}
 	var items strings.Builder
 	for _, scope := range strings.Fields(scope) {
+		if scope == poppyBrowserScope {
+			// A website session holds every scope, so this one is the
+			// whole account, and is said so (web.unscoped).
+			items.WriteString("<li><strong>Sign your browser in to this website, with full access to your account there</strong></li>")
+			continue
+		}
 		items.WriteString("<li><code>" + html.EscapeString(scope) + "</code></li>")
 	}
 	if items.Len() == 0 {

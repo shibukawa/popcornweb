@@ -38,6 +38,9 @@ func writeMCPResponse(r *fasthttp.RequestCtx, response pwmcp.Response) {
 	if response.CacheControl != "" {
 		r.Response.Header.Set("Cache-Control", response.CacheControl)
 	}
+	if response.RetryAfter != "" {
+		r.Response.Header.Set("Retry-After", response.RetryAfter)
+	}
 	if response.SessionID != "" {
 		r.Response.Header.Set(pwmcp.HeaderSessionID, response.SessionID)
 	}

@@ -117,13 +117,89 @@ Keep the pseudonym to signed-out state. It is the agent's choice of identifier,
 scoped to that agent, so two agents working for one person have two of them,
 and nothing about the person can be read from it.
 
+## Asking the person to approve
+
+An agent may act while the person is elsewhere. For an operation that should
+not happen without them, such as a refund or a cancellation, mark the tool:
+
+```go
+// tools/orders/cancel.go (excerpt)
+var CancelOptions = pw.ToolOptions{Title: "Cancel an order", Approval: true}
+```
+
+An agent that calls it through a Personal Agent Protocol session is refused, the
+first time, with what the call would do: an operation with the tool's title as
+its summary, the exact arguments as its terms, and ten minutes to approve it. The
+agent shows the person, and calls again with their approval, in `_meta` on MCP or
+in the `Poppy-Approval` header on `POST /_tool/`. The site checks that the
+approval is for those arguments, from the same agent and user, and still valid,
+and then runs the tool at most once. A repeat gets the first outcome, and a call
+that is not what was approved is refused with a new revision, never run. The
+operations are kept in the authentication plugin's state backend, so an approval
+may come back to any instance.
+
+`poppy.json` declares the Operations extension when any tool asks for approval,
+and an agent that does not declare it in `Poppy-Extensions` is refused with
+`extension_required`. Callers that are not Personal Agent Protocol agents are not
+asked: a browser of the person's own and an MCP host already ask a person in
+their own way. A browser the agent joined to its Session is asked, on the
+website, as the next sections describe.
+
+## Sharing the person's browser
+
+Some things are easier in the site's own pages than through its API, and an
+agent may open them in a browser it controls. With `server.poppy` on and the
+authentication plugin keeping sessions, the agent can join that browser to its
+Session, so the website treats it as the agent's user rather than as a stranger.
+`poppy.json` then names `web.browser_session_endpoint`, which is
+`/_poppy/browser-session`, and the join takes three requests: the browser loads
+that page, which carries a one-time code and sets a one-minute cookie; the agent
+authorizes the code from its own side; the browser submits the page's form. The
+code must match the cookie, have been authorized, and not have been used, so a
+code read off the page is no use in another browser.
+
+A join without an access token leaves the browser signed out, with the Session's
+pseudonym, and keeps whatever login the browser already had. A join with a token
+signs the browser in to the token's account, which needs the
+`poppy:browser-sign-in` scope. The built-in authorization server offers that
+scope when `server.poppy` is on. A website session holds every scope, so a
+browser signed in this way can do anything the person can there. The document
+says so with `web.unscoped`, and the consent page says it in words.
+
+Nothing in your pages has to change. A joined browser's requests carry the
+Session as `pwruntime.RequestAuthentication(ctx).Poppy`, with `Browser` set, and
+its pseudonym as for the agent's own requests. The join lasts at most as long as
+the delegation behind the Session, and ends with the browser's session, for
+example when the person signs out.
+
+## Approving on the website
+
+A form in a joined browser that posts to a tool marked `Approval` is asked for
+approval too, but the approval never passes through the browser. The post is
+answered `403` with a `Poppy-Operation` header naming the Session and a
+reference, and your error page shows the message that the action is waiting in
+the person's agent. The agent sends the reference to the operations endpoint,
+`/_poppy/operations`, gets the operation, shows it to the person, and sends
+their approval back. It then has the browser submit the same form again, and
+the site performs the action once, as it would for the agent's own call.
+
+The site recognizes the repeat by what it asks for: the same tool, the same
+arguments, from the same agent and user. A form submitted with other values is
+a new operation. Mark the controls that perform such a step with
+`data-poppy-user-step="interaction"`, or the form with `"submission"`, and the
+agent leaves activating them to the person (the browser-control extension,
+which `poppy.json` declares). The marks are advice to the agent; the approval is
+what the site enforces.
+
 ## What is not covered yet
 
-A Popcorn Web application does not yet offer Poppy's approval flow, its shared
-browser sessions or conversations with a site's own agent. The built-in authorization server already
-offers what Poppy's sign-in needs: PKCE, Client ID Metadata Documents, client
-assertions signed with ES256 or PS384, the `iss` parameter, revocation, and the
-device grant for an agent the person is not in front of.
+A Popcorn Web application does not yet offer conversations with a site's own
+agent, and it does not end a joined browser when the person disconnects the
+agent elsewhere; the browser leaves the Session when its delegation ends or its
+session does. The built-in authorization server already offers what Poppy's
+sign-in needs: PKCE, Client ID Metadata Documents, client assertions signed with
+ES256 or PS384, the `iss` parameter, revocation, and the device grant for an
+agent the person is not in front of.
 
 ## When not to use it
 

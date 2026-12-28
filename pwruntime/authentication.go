@@ -27,6 +27,9 @@ type Authentication struct {
 	// service, whatever the deployment's verification settings say. It is
 	// empty for a session.
 	Audience []string
+	// Poppy is the request's verified Personal Agent Protocol session, or
+	// nil. It is set beside whatever else authenticated the request.
+	Poppy *PoppySession
 	// ClientID is the OAuth client a bearer token was issued to (its
 	// client_id or azp claim), when the token says.
 	ClientID string

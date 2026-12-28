@@ -44,6 +44,13 @@ type ToolOptions struct {
 	// or the browser host calls it. Use it for fine-grained UI operations,
 	// which then cost nothing from a client's tool budget.
 	AppOnly bool
+	// Approval asks for the person's approval before a Personal Agent
+	// Protocol agent runs the tool: the call is refused with what it would do
+	// and its exact arguments, the agent shows that to the person, and calls
+	// again with their approval. It then runs at most once, and a repeat gets
+	// the first outcome. Other callers are unaffected: a browser and an MCP
+	// host ask a person in their own way.
+	Approval bool
 	// PersonalData says the operation shows or changes the person's own
 	// data: their account, contact details, orders, messages. Agents are told
 	// so per scope (the Personal Agent Protocol's scope hints), and so is a
