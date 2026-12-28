@@ -235,3 +235,36 @@ func TestProtectedEndpointGivesASessionEveryScope(t *testing.T) {
 		t.Errorf("a token without the scope was not refused: %d %s", response.Status, response.Body)
 	}
 }
+
+// With server.mcp_anonymous, a protected endpoint answers anonymous callers
+// and challenges only the call that needs sign-in, on /mcp and on the direct
+// entries alike.
+func TestAnEndpointThatAdmitsAnonymousCallers(t *testing.T) {
+	set := bundleSet()
+	set.RegisterResource(pwruntime.Resource{
+		Name: "billing.invoice", URITemplate: "invoices/{id}", Scope: "billing:read",
+		InputSchema: `{"type":"object","properties":{"id":{"type":"integer"}}}`,
+		Read:        func(context.Context, []byte) ([]byte, error) { return []byte(`{}`), nil },
+	})
+	endpoint, err := NewEndpoint(EndpointSettings{
+		Path: "/mcp", Origin: "https://app.example.com", Capabilities: set,
+		AuthorizationServers: []string{"https://auth.example.com"}, Anonymous: true,
+		Info: Implementation{Name: "app", Version: "1"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	anonymous := context.Background()
+	if response, listed := serveAs(t, endpoint, anonymous, MethodToolsList, "", ""); response.Status != 200 || listed.Error != nil {
+		t.Fatalf("tools/list, anonymous: %d %+v", response.Status, listed.Error)
+	}
+	response, _ := serveAs(t, endpoint, anonymous, MethodResourcesRead, "https://app.example.com/_r/invoices/1", `"uri":"https://app.example.com/_r/invoices/1"`)
+	want := `Bearer resource_metadata="https://app.example.com/.well-known/oauth-protected-resource/mcp", scope="billing:read"`
+	if response.Status != 401 || response.WWWAuthenticate != want {
+		t.Errorf("a scoped read, anonymous: %d %q", response.Status, response.WWWAuthenticate)
+	}
+	direct := endpoint.ServeDirect(anonymous, DirectRequest{Method: "GET", Path: "/_r/invoices/1"})
+	if direct.Status != 401 || direct.WWWAuthenticate != want {
+		t.Errorf("GET /_r/ of a scoped resource, anonymous: %d %q", direct.Status, direct.WWWAuthenticate)
+	}
+}

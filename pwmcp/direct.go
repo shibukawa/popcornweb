@@ -78,7 +78,8 @@ func (e *Endpoint) admit(ctx context.Context, public bool) (Response, bool) {
 	}
 	authentication := pwruntime.RequestAuthentication(ctx)
 	if !authentication.Authenticated {
-		if public {
+		if public || e.auth.anonymous {
+			// The operation's own check refuses what needs sign-in.
 			return Response{}, true
 		}
 		return e.auth.challenge(), false
@@ -186,8 +187,13 @@ func directArguments(tool pwruntime.Tool, request DirectRequest) ([]byte, error)
 func (e *Endpoint) refusal(err error) Response {
 	response := problemResponse(err)
 	var denied *pwruntime.AuthorizationError
-	if errors.As(err, &denied) && denied.Reason == pwruntime.DenialScope && e.auth != nil {
-		response.WWWAuthenticate = insufficientScope(denied.Scope).WWWAuthenticate
+	if errors.As(err, &denied) && e.auth != nil {
+		switch denied.Reason {
+		case pwruntime.DenialScope:
+			response.WWWAuthenticate = insufficientScope(denied.Scope).WWWAuthenticate
+		case pwruntime.DenialSignIn:
+			response.WWWAuthenticate = e.auth.challengeValue(denied.Scope)
+		}
 	}
 	return response
 }

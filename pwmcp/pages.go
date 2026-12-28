@@ -455,8 +455,18 @@ func (m *mounted) showPage(ctx context.Context, op *operation, path string) (met
 		}
 		return nil, "", nil
 	}
+	if document.Status == http.StatusUnauthorized && op.showsPage && m.options.Challenge != nil &&
+		pwruntime.IdentityOf(ctx) != pwruntime.IdentityAccount {
+		// The page needs a signed-in caller, and the host can sign the person
+		// in: ask it to, rather than show the site's login inside the chat.
+		return nil, "", m.options.Challenge("")
+	}
 	if document.Status != http.StatusOK && !op.showsPage {
 		return nil, "", nil
+	}
+	if document.HTML == "" {
+		// Refused before anything was drawn, such as by the guard.
+		return nil, "the page " + document.Path + " answered " + strconv.Itoa(document.Status) + " " + http.StatusText(document.Status), nil
 	}
 	meta, _ = json.Marshal(map[string]any{
 		MetaPagePath:   document.Path,

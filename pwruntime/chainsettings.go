@@ -60,6 +60,8 @@ type ChainSettings struct {
 	MCPBundle string
 	// MCPAuthorizationServers makes the endpoint a protected resource.
 	MCPAuthorizationServers []string
+	// MCPAnonymous lets a protected endpoint answer anonymous callers.
+	MCPAnonymous bool
 	// Poppy, PoppyName and PoppyLogoURI publish the Personal Agent Protocol's
 	// discovery documents.
 	Poppy        bool

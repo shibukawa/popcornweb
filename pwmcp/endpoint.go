@@ -37,6 +37,10 @@ type EndpointSettings struct {
 	// Empty serves without authentication, which is a deployment's choice:
 	// an open website may serve one.
 	AuthorizationServers []string
+	// Anonymous is server.mcp_anonymous: a protected endpoint answers callers
+	// that have not signed in, for whatever needs no sign-in, and challenges
+	// only a call that does. It has no effect without AuthorizationServers.
+	Anonymous bool
 	// Development is whether APP_ENV is development. Only there may an
 	// authorization server be named over plain http on loopback, which is how
 	// a local identity provider is reached under pw dev.
@@ -122,6 +126,10 @@ func NewEndpoint(settings EndpointSettings) (*Endpoint, error) {
 	options := MountOptions{ResourceBase: origin + ResourcePath, Bundle: bundle, Authorize: authorize}
 	if auth != nil {
 		options.StepUp = true
+		if settings.Anonymous {
+			auth.anonymous = true
+			options.Challenge = auth.challengeError
+		}
 	}
 	mounted := mount(server, capabilities, options)
 	return &Endpoint{path: settings.Path, origin: origin, server: server, auth: auth, set: capabilities, mounted: mounted}, nil
@@ -215,7 +223,12 @@ func (e *Endpoint) Serve(ctx context.Context, request Request) Response {
 	if e.auth != nil {
 		authentication := pwruntime.RequestAuthentication(ctx)
 		if !authentication.Authenticated {
-			return e.auth.challenge()
+			if !e.auth.anonymous {
+				return e.auth.challenge()
+			}
+			// Answered as an anonymous caller; a call that needs sign-in is
+			// challenged by the operation's own check.
+			return e.server.Serve(ctx, request)
 		}
 		if !e.auth.admitsAudience(authentication) {
 			return e.auth.wrongAudience()

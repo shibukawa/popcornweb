@@ -399,6 +399,13 @@ func replaceRuntime(instance *runtime) {
 		}
 	}
 	current.runtime = instance
+	// A page drawn in-process for an MCP App runs beneath the guard, so it
+	// asks the same rule through pwruntime.
+	if instance != nil && len(instance.include) > 0 {
+		pwruntime.SetPathProtection(instance.protected)
+	} else {
+		pwruntime.SetPathProtection(nil)
+	}
 }
 
 // pruneInterval bounds how often expired records are swept.

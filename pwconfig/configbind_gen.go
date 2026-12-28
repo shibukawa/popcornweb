@@ -49,6 +49,7 @@ func registerServerConfigDefinition0() {
 			"server.mcp_origin",
 			"server.mcp_bundle",
 			"server.mcp_authorization_servers",
+			"server.mcp_anonymous",
 			"server.poppy",
 			"server.poppy_name",
 			"server.poppy_logo_uri",
@@ -81,6 +82,7 @@ func registerServerConfigDefinition0() {
 			"server.mcp_origin":                {{Key: "server.mcp"}},
 			"server.mcp_bundle":                {{Key: "server.mcp"}},
 			"server.mcp_authorization_servers": {{Key: "server.mcp"}},
+			"server.mcp_anonymous":             {{Key: "server.mcp"}},
 			"server.poppy":                     {{Key: "server.mcp"}},
 			"server.poppy_name":                {{Key: "server.poppy"}},
 			"server.poppy_logo_uri":            {{Key: "server.poppy"}},
@@ -119,6 +121,7 @@ func registerServerConfigDefinition0() {
 			{Prefix: "server", Key: "mcp_origin", Help: "absolute origin this deployment is reached at, e.g. https://app.example.com; required with server.mcp"},
 			{Prefix: "server", Key: "mcp_bundle", Help: "how operations become model-facing tools: tier (shared per group and risk) or none"},
 			{Prefix: "server", Key: "mcp_authorization_servers", Help: "issuers of the MCP endpoint's access tokens; naming any requires authentication", Kind: cliparser.KindArray},
+			{Prefix: "server", Key: "mcp_anonymous", Help: "let callers that have not signed in use what needs no sign-in, and ask for sign-in only when an operation needs it", Kind: cliparser.KindBool},
 			{Prefix: "server", Key: "poppy", Help: "publish /.well-known/poppy.json for Personal Agent Protocol clients; the domain is server.mcp_origin's", Kind: cliparser.KindBool},
 			{Prefix: "server", Key: "poppy_name", Help: "organization name shown to a person's agent; required with server.poppy"},
 			{Prefix: "server", Key: "poppy_logo_uri", Help: "HTTPS URL of the organization's logo"},
@@ -150,6 +153,7 @@ func registerServerConfigDefinition0() {
 			{Key: "mcp_origin", Kind: configbind.ScaffoldString, Help: "absolute origin this deployment is reached at, e.g. https://app.example.com; required with server.mcp"},
 			{Key: "mcp_bundle", Kind: configbind.ScaffoldString, Default: "tier", Help: "how operations become model-facing tools: tier (shared per group and risk) or none"},
 			{Key: "mcp_authorization_servers", Kind: configbind.ScaffoldStringSlice, Help: "issuers of the MCP endpoint's access tokens; naming any requires authentication"},
+			{Key: "mcp_anonymous", Kind: configbind.ScaffoldBool, Help: "let callers that have not signed in use what needs no sign-in, and ask for sign-in only when an operation needs it"},
 			{Key: "poppy", Kind: configbind.ScaffoldBool, Help: "publish /.well-known/poppy.json for Personal Agent Protocol clients; the domain is server.mcp_origin's"},
 			{Key: "poppy_name", Kind: configbind.ScaffoldString, Help: "organization name shown to a person's agent; required with server.poppy"},
 			{Key: "poppy_logo_uri", Kind: configbind.ScaffoldString, Help: "HTTPS URL of the organization's logo"},
@@ -282,6 +286,13 @@ func applyServerConfigDefinition0(dst any, o *configbind.Overlay) error {
 	}
 	if v, ok := o.GetMulti("server.mcp_authorization_servers"); ok {
 		p.MCPAuthorizationServers = v
+	}
+	if v, ok := o.GetString("server.mcp_anonymous"); ok {
+		bb, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("configbind: server.mcp_anonymous: %w", err)
+		}
+		p.MCPAnonymous = bb
 	}
 	if v, ok := o.GetString("server.poppy"); ok {
 		bb, err := strconv.ParseBool(v)

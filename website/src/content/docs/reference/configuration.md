@@ -105,6 +105,7 @@ environment variable.
 | `mcp_origin` | *(empty)* | absolute origin this deployment is reached at, e.g. `https://app.example.com`; required with `mcp` |
 | `mcp_bundle` | `"tier"` | how operations become model-facing tools: `tier` or `none` |
 | `mcp_authorization_servers` | `[]` | issuers of the endpoint's access tokens; naming any requires authentication |
+| `mcp_anonymous` | `false` | let callers that have not signed in use what needs no sign-in, and ask for sign-in only when an operation needs it |
 | `poppy` | `false` | publish `/.well-known/poppy.json` for Personal Agent Protocol clients; the domain is `mcp_origin`'s |
 | `poppy_name` | *(empty)* | organization name shown to a person's agent; required with `poppy` |
 | `poppy_logo_uri` | *(empty)* | HTTPS URL of the organization's logo |

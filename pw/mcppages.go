@@ -24,6 +24,11 @@ func pageRenderer(next http.Handler, origin string) pwruntime.PageRenderer {
 	return func(ctx context.Context, path string) (pwruntime.PageDocument, error) {
 		ctx = pwruntime.WithSurface(ctx, pwruntime.SurfaceApp)
 		for range maxPageRedirects + 1 {
+			// The guard runs above the MCP endpoint, so this draw is beneath
+			// it: a protected path is refused here, as the guard would.
+			if pwruntime.PathNeedsSignIn(ctx, path) {
+				return pwruntime.PageDocument{Path: path, Status: http.StatusUnauthorized}, nil
+			}
 			request, err := http.NewRequestWithContext(ctx, http.MethodGet, origin+path, nil)
 			if err != nil {
 				return pwruntime.PageDocument{}, err
