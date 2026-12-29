@@ -16,4 +16,4 @@ import (
 // carries a revision derived from the script's own bytes: an upgrade that
 // changes the runtime changes the URL, and a literal would go on pointing at
 // bytes the server no longer serves.
-func RuntimeScriptURL() *url.URL { return &url.URL{Path: pw.RuntimeScriptURL()} }
+func RuntimeScriptURL() url.URL { return url.URL{Path: pw.RuntimeScriptURL()} }

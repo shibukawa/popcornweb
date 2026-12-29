@@ -118,7 +118,7 @@ export component Document(children: html?): html {
 ```
 
 ```go
-func AssetURL(name string) *url.URL { return &url.URL{Path: pw.PublicAssetURL(name)} }
+func AssetURL(name string) url.URL { return url.URL{Path: pw.PublicAssetURL(name)} }
 ```
 
 `pw init` は両方を書き出すので、新規プロジェクトは最初からキャッシュが効きます。

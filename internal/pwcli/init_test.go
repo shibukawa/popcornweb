@@ -784,7 +784,7 @@ func TestScaffoldDocumentLoadsTheBoundaryRuntime(t *testing.T) {
 	}
 
 	helper := files["templates/templates.go"]
-	if !strings.Contains(helper, "func RuntimeScriptURL() *url.URL") {
+	if !strings.Contains(helper, "func RuntimeScriptURL() url.URL") {
 		t.Errorf("templates.go does not implement the declared external:\n%s", helper)
 	}
 	if _, err := parser.ParseFile(token.NewFileSet(), "templates/templates.go", helper, parser.AllErrors); err != nil {
@@ -814,7 +814,7 @@ func TestScaffoldNamesItsStylesheetThroughAssetURL(t *testing.T) {
 	}
 
 	helper := files["templates/templates.go"]
-	if !strings.Contains(helper, "func AssetURL(name string) *url.URL") {
+	if !strings.Contains(helper, "func AssetURL(name string) url.URL") {
 		t.Errorf("templates.go does not implement the declared external:\n%s", helper)
 	}
 	if _, err := parser.ParseFile(token.NewFileSet(), "templates/templates.go", helper, parser.AllErrors); err != nil {

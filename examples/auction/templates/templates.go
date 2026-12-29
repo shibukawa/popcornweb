@@ -16,7 +16,7 @@ import (
 // carries a revision derived from the script's own bytes: an upgrade that
 // changes the runtime changes the URL, and a literal would go on pointing at
 // bytes the server no longer serves.
-func RuntimeScriptURL() *url.URL { return &url.URL{Path: pw.RuntimeScriptURL()} }
+func RuntimeScriptURL() url.URL { return url.URL{Path: pw.RuntimeScriptURL()} }
 
 // AssetURL backs the external declaration in document.pw.html.
 //
@@ -29,4 +29,4 @@ func RuntimeScriptURL() *url.URL { return &url.URL{Path: pw.RuntimeScriptURL()} 
 // The development loop has no manifest and hands back the plain URL, which
 // revalidates — which is what a loop wants, since the point of an edit there is
 // to see it.
-func AssetURL(name string) *url.URL { return &url.URL{Path: pw.PublicAssetURL(name)} }
+func AssetURL(name string) url.URL { return url.URL{Path: pw.PublicAssetURL(name)} }

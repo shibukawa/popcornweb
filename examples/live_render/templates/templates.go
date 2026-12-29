@@ -15,4 +15,4 @@ import (
 //
 // A url attribute takes a url.URL rather than a string, so a path can never be
 // assembled out of unvalidated text by accident.
-func RuntimeScriptURL() *url.URL { return &url.URL{Path: pwbrowser.RuntimeScriptURL()} }
+func RuntimeScriptURL() url.URL { return url.URL{Path: pwbrowser.RuntimeScriptURL()} }

@@ -298,7 +298,7 @@ export component Document(children: html?): html {
 
 ```go
 // templates/templates.go
-func RuntimeScriptURL() *url.URL { return &url.URL{Path: pw.RuntimeScriptURL()} }
+func RuntimeScriptURL() url.URL { return url.URL{Path: pw.RuntimeScriptURL()} }
 ```
 
 The template calls a function rather than writing a literal path, because that

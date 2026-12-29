@@ -151,7 +151,7 @@ export component Document(children: html?): html {
 ```
 
 ```go
-func RuntimeScriptURL() *url.URL { return &url.URL{Path: pw.RuntimeScriptURL()} }
+func RuntimeScriptURL() url.URL { return url.URL{Path: pw.RuntimeScriptURL()} }
 ```
 
 `pw init` scaffolds both halves.
