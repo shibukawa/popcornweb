@@ -773,6 +773,7 @@ external issuer is involved.
 | `access_token_ttl` | `"10m"` | access token lifetime; at most 1 hour |
 | `refresh_token_ttl` | `"720h"` | refresh token lifetime; each use rotates it |
 | `scopes` | `[]` | scopes offered beyond those the MCP operations declare |
+| `dynamic_registration` | `false` | open `/oauth/register` (RFC 7591) to public clients that cannot publish a Client ID Metadata Document. A registration lives a day until a person approves the client, then a year |
 | `requests_per_minute` | `60` | requests one address may make to `/oauth/authorize`, `/oauth/token`, `/oauth/revoke` and the device endpoints together; no off position. Counted per process |
 | `dev.verify_tokens` | `false` | verify tokens under `pw dev` too; without it, `pw dev` admits an unverified token from loopback |
 

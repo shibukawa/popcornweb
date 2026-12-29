@@ -67,7 +67,7 @@ func (s *authServer) handleDeviceAuthorization(x Exchange) {
 	}
 	document := client.Document
 	if !client.Authenticated {
-		document, err = s.clients.resolve(x.Context(), client.ID)
+		document, err = s.client(x.Context(), client.ID)
 		if err != nil {
 			s.clientError(x)
 			return
@@ -175,7 +175,7 @@ func (s *authServer) showDeviceConsent(x Exchange, account, code string) {
 		s.writeCodeEntryPage(x, "That code is not one we issued, or it has expired. Check it and try again.")
 		return
 	}
-	client, err := s.clients.resolve(x.Context(), request.ClientID)
+	client, err := s.client(x.Context(), request.ClientID)
 	if err != nil {
 		s.writeErrorPage(x, 400, "This application could not be identified", err.Error())
 		return

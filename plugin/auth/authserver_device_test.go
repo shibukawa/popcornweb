@@ -128,7 +128,7 @@ func TestAnExpiredDeviceGrant(t *testing.T) {
 }
 
 func TestMetadataNamesTheDeviceEndpoint(t *testing.T) {
-	metadata, _ := authServerMetadata(asIssuer, nil, nil, false, true)
+	metadata, _ := authServerMetadata(asIssuer, nil, nil, false, true, false)
 	var document struct {
 		Device string   `json:"device_authorization_endpoint"`
 		Grants []string `json:"grant_types_supported"`

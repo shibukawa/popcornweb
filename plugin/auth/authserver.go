@@ -67,8 +67,10 @@ type serverRecord struct {
 	// AuthMethod is how the client authenticates at the token endpoint, from
 	// its metadata when the grant began, so every later token request of the
 	// grant is held to it.
-	AuthMethod string    `json:"auth_method,omitempty"`
-	ExpiresAt  time.Time `json:"expires_at"`
+	AuthMethod string `json:"auth_method,omitempty"`
+	// Client is a registered client's metadata (dynamic registration).
+	Client    *clientDocument `json:"client,omitempty"`
+	ExpiresAt time.Time       `json:"expires_at"`
 }
 
 const (
@@ -163,7 +165,7 @@ func newAuthServer(ctx context.Context, rt *runtime, config Config) (*authServer
 			return nil, err
 		}
 	}
-	s.metadata, err = authServerMetadata(issuer, s.scopeList(), s.resourceList(), s.idjag != nil, s.deviceEnabled())
+	s.metadata, err = authServerMetadata(issuer, s.scopeList(), s.resourceList(), s.idjag != nil, s.deviceEnabled(), s.registrationEnabled())
 	if err != nil {
 		return nil, err
 	}
@@ -183,7 +185,7 @@ var clientAssertionAlgorithms = []string{"RS256", "ES256", "PS384"}
 // protected_resources (RFC 9728 section 4) lists the deployment's own origin,
 // which the Personal Agent Protocol requires of an issuer for every domain it
 // serves, and the resources tokens are issued for, such as the MCP endpoint.
-func authServerMetadata(issuer string, scopes, resources []string, idjag, device bool) ([]byte, error) {
+func authServerMetadata(issuer string, scopes, resources []string, idjag, device, registration bool) ([]byte, error) {
 	grants := []string{"authorization_code", "refresh_token"}
 	if idjag {
 		grants = append(grants, grantJWTBearer)
@@ -207,6 +209,9 @@ func authServerMetadata(issuer string, scopes, resources []string, idjag, device
 		"authorization_response_iss_parameter_supported":   true,
 		"scopes_supported":                                 scopes,
 		"protected_resources":                              protectedResources(issuer, resources),
+	}
+	if registration {
+		metadata["registration_endpoint"] = issuer + registrationPath
 	}
 	if device {
 		metadata["device_authorization_endpoint"] = issuer + deviceAuthorizationPath
@@ -257,8 +262,11 @@ func (s *authServer) handles(rt *runtime, x Exchange, path string) bool {
 		s.writePublicJSON(x, s.metadata)
 	case jwksPath:
 		s.writePublicJSON(x, s.signer.jwks)
-	case authorizePath, tokenPath, revokePath, deviceAuthorizationPath, verificationPath:
+	case authorizePath, tokenPath, revokePath, deviceAuthorizationPath, verificationPath, registrationPath:
 		if (path == deviceAuthorizationPath || path == verificationPath) && !s.deviceEnabled() {
+			return false
+		}
+		if path == registrationPath && !s.registrationEnabled() {
 			return false
 		}
 		if s.limit != nil && !s.limit.admit(x) {
@@ -273,6 +281,8 @@ func (s *authServer) handles(rt *runtime, x Exchange, path string) bool {
 			s.handleDeviceAuthorization(x)
 		case verificationPath:
 			s.handleVerification(x)
+		case registrationPath:
+			s.handleRegistration(x)
 		default:
 			s.handleRevoke(x)
 		}
