@@ -55,7 +55,7 @@ func (s *authServer) authenticateClient(x Exchange) (authenticatedClient, error)
 	if named := x.FormValue("client_id"); clientID == "" || (named != "" && named != clientID) {
 		return authenticatedClient{}, errClientAuthentication
 	}
-	document, err := s.clients.resolve(x.Context(), clientID)
+	document, err := s.client(x.Context(), clientID)
 	if err != nil || document.AuthMethod != authMethodPrivateKeyJWT {
 		return authenticatedClient{}, errClientAuthentication
 	}

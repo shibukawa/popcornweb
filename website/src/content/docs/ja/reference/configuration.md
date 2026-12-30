@@ -741,6 +741,7 @@ MCP クライアント向けの、内蔵の OAuth 2.1 認可サーバーです�
 | `access_token_ttl` | `"10m"` | アクセストークンの有効期間。最大 1 時間 |
 | `refresh_token_ttl` | `"720h"` | リフレッシュトークンの有効期間。使うたびに回転する |
 | `scopes` | `[]` | MCP の操作が宣言するもの以外に提供するスコープ |
+| `dynamic_registration` | `false` | Client ID Metadata Document を公開できない公開クライアントに `/oauth/register`（RFC 7591）を開く。登録は、人がクライアントを承認するまで 1 日、承認後は 1 年有効 |
 | `requests_per_minute` | `60` | 1 つのアドレスが `/oauth/authorize`、`/oauth/token`、`/oauth/revoke` に合わせて送れる 1 分あたりのリクエスト数。無効にはできない。プロセスごとに数える |
 | `dev.verify_tokens` | `false` | `pw dev` でもトークンを検証する。指定しなければ `pw dev` は loopback からの未検証トークンを通す |
 

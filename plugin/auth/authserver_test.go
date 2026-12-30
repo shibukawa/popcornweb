@@ -167,7 +167,7 @@ func (f *serverFixture) exchange(code string) (int, map[string]any) {
 
 func TestMetadataNamesTheEndpointsAndTheRules(t *testing.T) {
 	f := newServerFixture(t)
-	f.server.metadata, _ = authServerMetadata(asIssuer, []string{"users:read"}, nil, false, false)
+	f.server.metadata, _ = authServerMetadata(asIssuer, []string{"users:read"}, nil, false, false, false)
 	var document map[string]any
 	_ = json.Unmarshal(f.server.metadata, &document)
 	for key, want := range map[string]string{
@@ -538,7 +538,7 @@ func TestUserAnswersForABearerCaller(t *testing.T) {
 // the resources it issues tokens for.
 func TestAuthServerMetadataListsProtectedResources(t *testing.T) {
 	metadata, err := authServerMetadata("https://app.example.com", nil,
-		[]string{"https://app.example.com/mcp", "https://app.example.com"}, false, false)
+		[]string{"https://app.example.com/mcp", "https://app.example.com"}, false, false, false)
 	if err != nil {
 		t.Fatal(err)
 	}

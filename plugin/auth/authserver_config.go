@@ -48,9 +48,12 @@ type AuthServerConfig struct {
 	// token and revoke endpoints. It has no off position: it is what stands
 	// between an anonymous caller and the metadata fetches /oauth/authorize
 	// makes. One person connecting a client makes a handful.
-	RequestsPerMinute int         `default:"60" key:"requests_per_minute" dependon:".enabled" help:"requests one address may make to the authorize, token and revoke endpoints in a minute"`
-	IDJAG             IDJAGConfig `key:"id_jag"`
-	Dev               AuthServerDevConfig
+	// DynamicRegistration opens /oauth/register (RFC 7591) to clients that
+	// cannot publish a Client ID Metadata Document.
+	DynamicRegistration bool        `default:"false" key:"dynamic_registration" dependon:".enabled" help:"let public clients register themselves at /oauth/register (RFC 7591)"`
+	RequestsPerMinute   int         `default:"60" key:"requests_per_minute" dependon:".enabled" help:"requests one address may make to the authorize, token and revoke endpoints in a minute"`
+	IDJAG               IDJAGConfig `key:"id_jag"`
+	Dev                 AuthServerDevConfig
 }
 
 // IDJAGConfig is auth.server.id_jag: the one IdP whose identity assertions

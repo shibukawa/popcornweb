@@ -52,6 +52,9 @@ type clientDocument struct {
 	// at an https URL.
 	JWKS    json.RawMessage `json:"jwks"`
 	JWKSURI string          `json:"jwks_uri"`
+	// registered is true for a client that registered itself here, whose ID
+	// names no host.
+	registered bool
 }
 
 // Host is the client ID's host, which the consent page shows a person in

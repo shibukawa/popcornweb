@@ -210,6 +210,18 @@ the address at dial time so DNS rebinding cannot swap it, follows no redirect,
 and bounds the time and size. The consent page shows the client ID's host rather
 than a name the client chose for itself.
 
+**A host that cannot publish one may register itself, if you allow it.** Some
+MCP hosts still expect Dynamic Client Registration (RFC 7591), posting their
+metadata to the server and receiving a client ID. `auth.server.dynamic_registration = true`
+opens `/oauth/register` for them and names it in the metadata. Turn it on when a
+host you need refuses to connect without it, and leave it off otherwise, because
+anyone may register and a registered client proves nothing about itself. Only
+public clients register, and PKCE protects their codes. The consent page names
+the host the client returns the person to, says that its name is not verified,
+and shows the name only as the client's claim. A registration lives a day until
+a person approves the client, then a year, so registrations nobody uses do not
+accumulate, and registrations from every address together are limited per minute.
+
 **PKCE with S256 is required** on every authorization request. A client that
 authenticates with `private_key_jwt` may sign its assertion with RS256, ES256 or
 PS384.

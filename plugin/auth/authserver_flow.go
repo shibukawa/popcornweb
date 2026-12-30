@@ -39,7 +39,7 @@ func (s *authServer) handleAuthorize(rt *runtime, x Exchange) {
 
 func (s *authServer) authorizeRequest(rt *runtime, x Exchange) {
 	clientID, redirectURI := x.Query("client_id"), x.Query("redirect_uri")
-	client, err := s.clients.resolve(x.Context(), clientID)
+	client, err := s.client(x.Context(), clientID)
 	if errors.Is(err, errClientFetchLimited) {
 		x.SetHeader("Retry-After", strconv.Itoa(int(serverLimitWindow.Seconds())))
 		s.writeErrorPage(x, 503, "Too many applications are being identified right now", "Try again in a minute.")
@@ -143,6 +143,7 @@ func (s *authServer) authorizeDecision(rt *runtime, x Exchange) {
 		x.Problem(pwruntime.InternalServerError())
 		return
 	}
+	s.keepRegistration(x.Context(), record.ClientID)
 	record.ExpiresAt = s.now().Add(codeTTL)
 	if err := s.put(x.Context(), recordCode, tokenHash(code), record); err != nil {
 		x.Problem(pwruntime.ServiceUnavailable())
@@ -183,9 +184,20 @@ func (s *authServer) redirectTo(x Exchange, redirectURI string, query url.Values
 // whatever the client chose to call itself (threat model A5). The page may
 // not be framed, so it cannot be clickjacked.
 func (s *authServer) writeConsentPage(x Exchange, client clientDocument, scope, consent, redirectURI string) {
+	host := client.Host()
+	if client.registered {
+		// A registered client's ID names no host, and its name is its own
+		// claim; where it returns the person is what can be checked.
+		if parsed, err := url.Parse(redirectURI); err == nil {
+			host = parsed.Host
+			if host == "" {
+				host = parsed.Scheme + ":"
+			}
+		}
+	}
 	name := client.ClientName
 	if name == "" {
-		name = client.Host()
+		name = host
 	}
 	var items strings.Builder
 	for _, scope := range strings.Fields(scope) {
@@ -206,6 +218,10 @@ func (s *authServer) writeConsentPage(x Exchange, client clientDocument, scope, 
 		// form-action to that redirect too.
 		formTarget += " " + parsed.Scheme + "://" + parsed.Host
 	}
+	unverified := ""
+	if client.registered {
+		unverified = `<p>This application registered itself with this site, so its name is not verified. Allow it only if you started connecting it just now.</p>`
+	}
 	x.SetHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action "+formTarget+"; frame-ancestors 'none'")
 	x.SetHeader("X-Frame-Options", "DENY")
 	x.SetHeader("Cache-Control", "no-store")
@@ -215,7 +231,8 @@ func (s *authServer) writeConsentPage(x Exchange, client clientDocument, scope, 
 		`<style>body{font:16px/1.5 system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem}` +
 		`.host{font-weight:600}button{font:inherit;padding:.5rem 1rem;margin-right:.5rem}</style></head><body>` +
 		`<h1>Allow access?</h1>` +
-		`<p><span class="host">` + html.EscapeString(client.Host()) + `</span> (` + html.EscapeString(name) + `) is asking to act as you.</p>` +
+		`<p><span class="host">` + html.EscapeString(host) + `</span> (` + html.EscapeString(name) + `) is asking to act as you.</p>` +
+		unverified +
 		`<p>It will be able to:</p><ul>` + items.String() + `</ul>` +
 		`<form method="post" action="` + authorizePath + `">` +
 		`<input type="hidden" name="consent" value="` + html.EscapeString(consent) + `">` +

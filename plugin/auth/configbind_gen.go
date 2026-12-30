@@ -57,6 +57,7 @@ func registerConfigDefinition0() {
 			"auth.server.access_token_ttl",
 			"auth.server.refresh_token_ttl",
 			"auth.server.scopes",
+			"auth.server.dynamic_registration",
 			"auth.server.requests_per_minute",
 			"auth.server.id_jag.issuer",
 			"auth.server.id_jag.tenant",
@@ -154,6 +155,7 @@ func registerConfigDefinition0() {
 			"auth.server.enabled":                   "false",
 			"auth.server.access_token_ttl":          "10m",
 			"auth.server.refresh_token_ttl":         "720h",
+			"auth.server.dynamic_registration":      "false",
 			"auth.server.requests_per_minute":       "60",
 			"auth.server.id_jag.discovery":          "oauth",
 			"auth.server.id_jag.auto_provision":     "false",
@@ -224,6 +226,7 @@ func registerConfigDefinition0() {
 			"auth.server.access_token_ttl":              {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.refresh_token_ttl":             {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.scopes":                        {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
+			"auth.server.dynamic_registration":          {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.requests_per_minute":           {{Key: "auth.enabled"}, {Key: "auth.server.enabled"}},
 			"auth.server.id_jag.issuer":                 {{Key: "auth.enabled"}},
 			"auth.server.id_jag.tenant":                 {{Key: "auth.enabled"}},
@@ -350,6 +353,7 @@ func registerConfigDefinition0() {
 			{Prefix: "auth", Key: "server.access_token_ttl", Help: "access token lifetime"},
 			{Prefix: "auth", Key: "server.refresh_token_ttl", Help: "refresh token lifetime; each use rotates it"},
 			{Prefix: "auth", Key: "server.scopes", Help: "scopes a client may request beyond those the MCP operations declare", Kind: cliparser.KindArray},
+			{Prefix: "auth", Key: "server.dynamic_registration", Help: "let public clients register themselves at /oauth/register (RFC 7591)", Kind: cliparser.KindBool},
 			{Prefix: "auth", Key: "server.requests_per_minute", Help: "requests one address may make to the authorize, token and revoke endpoints in a minute"},
 			{Prefix: "auth", Key: "server.id_jag.issuer", Help: "issuer identifier of the IdP whose ID-JAGs are accepted; empty accepts none"},
 			{Prefix: "auth", Key: "server.id_jag.tenant", Help: "tenant claim the assertion must carry; set it for a multi-tenant IdP"},
@@ -464,6 +468,7 @@ func registerConfigDefinition0() {
 			{Key: "server.access_token_ttl", Kind: configbind.ScaffoldDuration, Default: "10m", Help: "access token lifetime"},
 			{Key: "server.refresh_token_ttl", Kind: configbind.ScaffoldDuration, Default: "720h", Help: "refresh token lifetime; each use rotates it"},
 			{Key: "server.scopes", Kind: configbind.ScaffoldStringSlice, Help: "scopes a client may request beyond those the MCP operations declare"},
+			{Key: "server.dynamic_registration", Kind: configbind.ScaffoldBool, Default: "false", Help: "let public clients register themselves at /oauth/register (RFC 7591)"},
 			{Key: "server.requests_per_minute", Kind: configbind.ScaffoldInt, Default: "60", Help: "requests one address may make to the authorize, token and revoke endpoints in a minute"},
 			{Key: "server.id_jag.issuer", Kind: configbind.ScaffoldString, Help: "issuer identifier of the IdP whose ID-JAGs are accepted; empty accepts none"},
 			{Key: "server.id_jag.tenant", Kind: configbind.ScaffoldString, Help: "tenant claim the assertion must carry; set it for a multi-tenant IdP"},
@@ -784,6 +789,15 @@ func applyConfigDefinition0(dst any, o *configbind.Overlay) error {
 	}
 	if v, ok := o.GetMulti("auth.server.scopes"); ok {
 		p.Server.Scopes = v
+	}
+	if v, ok := o.GetString("auth.server.dynamic_registration"); ok {
+		bb, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("configbind: auth.server.dynamic_registration: %w", err)
+		}
+		p.Server.DynamicRegistration = bb
+	} else {
+		p.Server.DynamicRegistration = false
 	}
 	if v, ok := o.GetString("auth.server.requests_per_minute"); ok {
 		n, err := strconv.ParseInt(v, 10, 0)
