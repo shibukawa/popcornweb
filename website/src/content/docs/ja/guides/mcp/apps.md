@@ -70,9 +70,10 @@ document は、呼び出した人の context のまま、アプリケーショ�
 ですからページは、ブラウザのリクエストと同じレイアウト、`context.go`、エラーページ、
 リダイレクトを通ります。このサイト内へのリダイレクトはたどり、最後に応えたページを見せます。
 
-モデルが呼ぶのは、たいてい `rooms.create` ではなく束ねたツールの `rooms.write` です。
-[束ね](/ja/guides/mcp/tools/#リスクの段階と束ね方)はリスクの段階ごとに操作をまとめるから
-です。束ねたツールは、すべてのメンバーがページを持つときにビューを指定し、それを通した
+モデルは `rooms.join` と `rooms.message` を、束ねたツール `rooms.write` 一つを通して
+呼びます。[束ね](/ja/guides/mcp/tools/#リスクの段階と束ね方)は、リスクの段階とスコープが
+同じ操作をまとめるからです。`rooms.create` は代わりに `rooms:host` を要るので、単独の
+ツールのままです。束ねたツールは、すべてのメンバーがページを持つときにビューを指定し、それを通した
 呼び出しは、実際に動いたメンバーのページを運びます。1つでも何も見せないメンバーがあれば、
 束ねたツールはビューを指定しません。空の iframe を開くホストは邪魔になるだけだからです。
 ディレクトリの操作すべてにページを指定するか、例外の操作を別のディレクトリに移します。
@@ -181,7 +182,7 @@ app 専用のツール `popcornweb.page.render` を通してリンク先のペ�
 
 ```go
 host := pwtest.NewAgent(t, exchange, "/mcp").AsHost()
-created := host.Call("rooms.write", `{"action":"create","args":{"title":"Lamp","subject":"Lamp","starting_amount":"5"}}`)
+created := host.Call("rooms.create", `{"title":"Lamp","subject":"Lamp","starting_amount":"5"}`)
 if created.Page != "/rooms/1" || !strings.Contains(created.PageHTML, "Lamp") {
 	t.Fatalf("%+v", created)
 }
