@@ -1,6 +1,6 @@
 # 設計: ページのサインイン要否と、未サインインで読めるサイト
 
-Status: Draft (2026-12-31)
+Status: Draft (2026-12-31, 改訂: トップは必ず公開、401 のページ、Poppy を既定で有効)
 関連: [設計 §5](./mcp-first-architecture.md)、[脅威モデル](./mcp-auth-threat-model.md)、[ガイド: Personal Agents](../../website/src/content/docs/guides/mcp/personal-agents.md)
 
 ## 1. きっかけ
@@ -22,7 +22,9 @@ Muse (個人のエージェント) がオークション例のサイトを訪れ
 
 - ページのサインイン要否は、ページ自身が宣言する。宣言は三つのどれか。
 - 宣言と、ページが読み込む操作の要否が食い違うことは、生成時に検出する。
-- 入口にあたるページが丸ごとサインイン必須なのは、`pw check` で警告する。
+- トップ (`/`) は丸ごとサインイン必須にできない。Google Drive のように使うにはサインインが必ず要るサービスでも、トップはサービスの説明とサインインの入口を出せる。
+- サインイン必須のページも、未サインインの人をいきなりログインへ送らない。そのページが何かと、サインインの入口を見せる (401 のページ)。
+- Poppy は常に有効を基本にする。検査は Poppy の有無で変えない。
 - ページのための `auth.protection.include` はやめる。後方互換は作らない。
 - 開発用 IdP は、アプリと同じオリジンの `/_pw/idp/` に載せる。
 
@@ -34,13 +36,18 @@ Muse (個人のエージェント) がオークション例のサイトを訪れ
 | --- | --- | --- |
 | `pw.SignInNone` (既定) | そのまま描く。サインインの要るものは読まない | 規約、ヘルプ、公開の一覧 |
 | `pw.SignInOptional` | 描く。サインインの要る読み込みは「無い」ものとして扱い、テンプレートが未サインインのときの表示を持つ | トップ、部屋の一覧、部屋の詳細 |
-| `pw.SignInRequired` | 描かない。ブラウザはログインへ送り (`next` 付き)、それ以外には 401 | 入札の履歴、支払い情報、アカウント設定 |
+| `pw.SignInRequired` | 中身は描かない。401 で、そのページが何かとサインインの入口を見せる | 入札の履歴、支払い情報、アカウント設定 |
 
 `pw.SignInRequired` は、Tool と同じく `Scope` と `Authorize` も取れる。本人のものだけ、のような条件はここに書く。サインイン済みで `Scope` か `Authorize` が拒んだときは 403 である。
 
 ```go
 // pages/me/bids/page.go
-var Access = pw.PageAccess{SignIn: pw.SignInRequired, Scope: "account:read"}
+var Access = pw.PageAccess{
+	SignIn:      pw.SignInRequired,
+	Scope:       "account:read",
+	Title:       "Your bids",
+	Description: "Every bid you placed, and whether it is winning.",
+}
 ```
 
 ```go
@@ -56,7 +63,10 @@ var Access = pw.PageAccess{SignIn: pw.SignInOptional}
 
 ### 3.3 実行時の動き
 
-- `SignInRequired`: 描く前、`load` より前に判定する。未サインインのとき、ブラウザ (`Accept` が HTML) にはログインへの 303 を返す。それ以外には 401 を返し、`WWW-Authenticate` で保護リソースのメタデータを示す。MCP と同じ形なので、エージェントはここからサインインに進める。
+- `SignInRequired`: 描く前、`load` より前に判定する。未サインインのときは、どの呼び出し元にも 401 を返し、`WWW-Authenticate` で保護リソースのメタデータを示す。MCP と同じ形なので、エージェントはここからサインインに進める。
+  - ブラウザ (`Accept` が HTML) には、既存の状態ページ `templates/401.pw.html` を描く。ページの宣言の `Title` と `Description` (`pw.PageAccess` に持たせる) と、ログインへのリンク (`next` 付き) を渡す。いきなり 303 で送らないのは、人にもエージェントにも、どこに来たのか、なぜサインインが要るのかを見せるためである。
+  - エージェントや JSON の呼び出し元には、同じ内容を `application/problem+json` で返す。
+  - 雛形の `401.pw.html` は、この形 (説明とサインインのボタン) にする。
 - `SignInOptional`: サインインの要る `load` が「サインインすれば通る」理由で拒まれたら (`pwruntime.SignInRequired` が真)、その `load` は「無い」になる。それ以外の失敗 (404、403、サーバーの誤り) は、今までどおりページの失敗である。
 - `SignInNone`: 今の `load` と同じ。サインインの要るものを読むことは、生成時に拒む (§4)。
 - MCP Apps のホストに描くとき (トークンの下) も同じ判定を使う。トークンは、宣言の `Scope` を持っていなければならない。
@@ -97,12 +107,12 @@ load viewer? = me.Get()
 
 | ID | 条件 | 重さ |
 | --- | --- | --- |
-| 新規 | `server.poppy` が有効で、`/` が `SignInRequired` | 警告。未サインインの訪問者とエージェントには何も見えない |
-| 新規 | `server.poppy` が有効で、`SignInRequired` でないページが一つもない | 警告 |
+| 新規 | `/` が `SignInRequired` | エラー (`pw generate` でも)。トップはサービスの説明とサインインの入口を出す |
+| 新規 | `SignInRequired` の宣言に `Title` がない | 警告。401 のページに、何のページかを出せない |
 | 新規 | `auth.protection.include` のパスが、ページのルートに一致する | エラー。ページの `Access` で宣言する |
 | 新規 | `SignInOptional` のページだけが読む Resource で、`Authorize` も `Scope` もサインインを要さないのに `Public` でない | 注記。`Public` にすれば、エージェントにも MCP で読める |
 
-最後の一つは、MCP の側との釣り合いのためである。ページで未サインインに見せているものは、エージェントにも同じように読めるべきである。
+Poppy の有無で検査を変えない。Poppy は常に有効を基本にするからである (§7.5)。最後の一つは、MCP の側との釣り合いのためである。ページで未サインインに見せているものは、エージェントにも同じように読めるべきである。
 
 ## 6. `auth.protection` の扱い
 
@@ -119,6 +129,13 @@ load viewer? = me.Get()
 - `dev.idp.issuer` (#55) は削除する。`dev.idp.port` は、ループバックで待ち受けるポートとして残す。
 - 本番には関係しない。本番の人のサインインは実際の IdP (Google など) に向かい、エージェント向けの OAuth は、組み込みの認可サーバーとしてアプリのオリジンで動いている。
 
+## 7.5 Poppy を既定で有効にする
+
+- `server.mcp` があれば、`server.poppy` は既定で有効にする。無効にするのは明示したときだけである。
+- `server.poppy_name` が空なら、MCP エンドポイントの名前 (アプリの名前) を使う。`pw check` は、組織の表示名を設定するよう注記を出す。今のように起動を止めると、MCP を使うすべてのアプリが止まってしまう。
+- `pw init` の雛形は、`poppy_name` をプロジェクト名で埋める。
+- Poppy の他の必須条件 (`https` の `mcp_origin`。開発中は localhost の http も可) は、MCP がもともと求めているものと同じである。
+
 ## 8. オークション例
 
 - `/` と `/rooms/{id}` は `SignInOptional` にする。`rooms.list`、`rooms.get`、ルールは `Public` にし、`rooms:read` は外す。
@@ -132,12 +149,13 @@ load viewer? = me.Get()
 - 入口 (トップ、一覧、詳細) は `SignInOptional` にする。未サインインの人には、何ができるかと、サインインの入口を見せる。
 - 本人のデータだけのページ (履歴、支払い、設定) は `SignInRequired` にする。一部だけ隠すより、ページごと守るほうが漏れにくい。
 - ページで未サインインに見せるものは、Resource を `Public` にする。エージェントにも同じものが読める。
-- 迷ったら `SignInRequired` から始めてよい。生成とチェックが、入口を閉じたままにはさせない。
+- 迷ったら `SignInRequired` から始めてよい。トップだけは生成が許さないので、入口が閉じたままになることはない。
+- サインインが必ず要るサービスでも、トップは `SignInNone` か `SignInOptional` にして、サービスの説明とサインインの入口を出す。サインイン済みの人には、トップをそのままアプリの画面にしてもよい (`SignInOptional`)。
 
 ## 10. 進め方
 
 1. tinybind への依頼文 (§3.4)
-2. フレームワークの PR (1): `pw.PageAccess`、実行時の判定、生成時の検査 (§4 のうち `SignInNone` と `SignInRequired`)、`pw check` (§5)、`auth.protection` の扱い (§6)、ドキュメント
+2. フレームワークの PR (1): `pw.PageAccess`、実行時の判定と 401 のページ、生成時の検査 (§4 のうち `SignInNone` と `SignInRequired`)、`pw check` (§5)、`auth.protection` の扱い (§6)、Poppy を既定で有効に (§7.5)、ドキュメント
 3. フレームワークの PR (2): 開発用 IdP を同じオリジンに (§7)
 4. tinybind の対応のあと: `SignInOptional` の「無い」の受け取りと、その検査
 5. 例の PR (§8)
