@@ -1,6 +1,6 @@
 # 設計: ページのサインイン要否と、未サインインで読めるサイト
 
-Status: Draft (2026-12-31, 改訂: トップは必ず公開、401 のページ、Poppy を既定で有効)
+Status: Draft (2026-12-31, 改訂: トップは必ず公開、401 のページ、MCP と Poppy を常に有効)
 関連: [設計 §5](./mcp-first-architecture.md)、[脅威モデル](./mcp-auth-threat-model.md)、[ガイド: Personal Agents](../../website/src/content/docs/guides/mcp/personal-agents.md)
 
 ## 1. きっかけ
@@ -24,7 +24,7 @@ Muse (個人のエージェント) がオークション例のサイトを訪れ
 - 宣言と、ページが読み込む操作の要否が食い違うことは、生成時に検出する。
 - トップ (`/`) は丸ごとサインイン必須にできない。Google Drive のように使うにはサインインが必ず要るサービスでも、トップはサービスの説明とサインインの入口を出せる。
 - サインイン必須のページも、未サインインの人をいきなりログインへ送らない。そのページが何かと、サインインの入口を見せる (401 のページ)。
-- Poppy は常に有効を基本にする。検査は Poppy の有無で変えない。
+- MCP と Poppy は常に有効にする (§7.5)。検査は Poppy の有無で変えない。
 - ページのための `auth.protection.include` はやめる。後方互換は作らない。
 - 開発用 IdP は、アプリと同じオリジンの `/_pw/idp/` に載せる。
 
@@ -112,7 +112,7 @@ load viewer? = me.Get()
 | 新規 | `auth.protection.include` のパスが、ページのルートに一致する | エラー。ページの `Access` で宣言する |
 | 新規 | `SignInOptional` のページだけが読む Resource で、`Authorize` も `Scope` もサインインを要さないのに `Public` でない | 注記。`Public` にすれば、エージェントにも MCP で読める |
 
-Poppy の有無で検査を変えない。Poppy は常に有効を基本にするからである (§7.5)。最後の一つは、MCP の側との釣り合いのためである。ページで未サインインに見せているものは、エージェントにも同じように読めるべきである。
+Poppy の有無で検査を変えない。Poppy は常に有効だからである (§7.5)。最後の一つは、MCP の側との釣り合いのためである。ページで未サインインに見せているものは、エージェントにも同じように読めるべきである。
 
 ## 6. `auth.protection` の扱い
 
@@ -123,18 +123,24 @@ Poppy の有無で検査を変えない。Poppy は常に有効を基本にす�
 ## 7. 開発用 IdP を同じオリジンに載せる
 
 - `pw dev` は、開発用 IdP を今までどおりループバックで動かす。アプリは開発ビルド (`pwdev` タグ) で、`/_pw/idp/` をその IdP へ転送する。`/_pw/test/` と同じ予約された名前空間である。
-- 発行者 (issuer) は `<アプリの公開オリジン>/_pw/idp` にする。公開オリジンは、`server.mcp_origin` があればそれ、なければ `http://localhost:<port>` である。
+- 発行者 (issuer) は `<アプリの公開オリジン>/_pw/idp` にする。公開オリジンは `server.origin` である (§7.5)。
 - 開発用 IdP は、自分のオリジン上のリダイレクト先を受け付ける。そのため、トンネル越しの確認のために固定のクライアントを足す必要はなくなる。
 - アプリ自身が IdP を呼ぶ通信 (トークンの交換、JWKS) は、開発ビルドではループバックへ向ける。公開オリジンを経由して自分に戻る遠回りをしないためである。
 - `dev.idp.issuer` (#55) は削除する。`dev.idp.port` は、ループバックで待ち受けるポートとして残す。
 - 本番には関係しない。本番の人のサインインは実際の IdP (Google など) に向かい、エージェント向けの OAuth は、組み込みの認可サーバーとしてアプリのオリジンで動いている。
 
-## 7.5 Poppy を既定で有効にする
+## 7.5 MCP と Poppy を常に有効にする
 
-- `server.mcp` があれば、`server.poppy` は既定で有効にする。無効にするのは明示したときだけである。
-- `server.poppy_name` が空なら、MCP エンドポイントの名前 (アプリの名前) を使う。`pw check` は、組織の表示名を設定するよう注記を出す。今のように起動を止めると、MCP を使うすべてのアプリが止まってしまう。
-- `pw init` の雛形は、`poppy_name` をプロジェクト名で埋める。
-- Poppy の他の必須条件 (`https` の `mcp_origin`。開発中は localhost の http も可) は、MCP がもともと求めているものと同じである。
+AI と人の両方を第一の利用者とするので、MCP エンドポイントと Poppy の文書は、どのアプリでも常に出す。切る設定は置かない。
+
+- `server.mcp` は、エンドポイントのパスだけを決める。既定は `/mcp` で、空にはできない。
+- `server.poppy` は削除する。`/.well-known/poppy.json` は常に出す。`poppy_name`、`poppy_logo_uri`、`poppy_openapi` は残す。
+- `server.mcp_origin` は `server.origin` に改名する。MCP だけでなく、Poppy、OpenAPI、Resource の URI、開発用 IdP の発行者 (§7) のすべてが使う、サイトの公開オリジンだからである。
+  - 開発 (`dev`) では、空なら `http://localhost:<port>` を使う。
+  - それ以外では必須とする。空なら起動を拒み、`pw check` もエラーにする。リクエストから推測しないのは今までどおりである (DNS リバインディングへの守り)。
+- `server.poppy_name` が空なら、アプリの名前を使う。`pw check` は、組織の表示名を設定するよう注記を出す。`pw init` の雛形は、プロジェクト名で埋める。
+- Resource も Tool もないアプリでも、エンドポイントは空の一覧を返す。`pw check` は、エージェントに見せる操作がないことを注記する。
+- 影響: MCP を使っていなかった例 (`helloworld`、`todo` など) と、テストの土台 (fixture) は、すべて `origin` を持つようになる。Origin の検査が全アプリにかかるので、別のオリジンからのリクエストを前提にしていたテストは直す。
 
 ## 8. オークション例
 
@@ -155,12 +161,13 @@ Poppy の有無で検査を変えない。Poppy は常に有効を基本にす�
 ## 10. 進め方
 
 1. tinybind への依頼文 (§3.4)
-2. フレームワークの PR (1): `pw.PageAccess`、実行時の判定と 401 のページ、生成時の検査 (§4 のうち `SignInNone` と `SignInRequired`)、`pw check` (§5)、`auth.protection` の扱い (§6)、Poppy を既定で有効に (§7.5)、ドキュメント
-3. フレームワークの PR (2): 開発用 IdP を同じオリジンに (§7)
-4. tinybind の対応のあと: `SignInOptional` の「無い」の受け取りと、その検査
-5. 例の PR (§8)
+2. フレームワークの PR (1): MCP と Poppy を常に有効に、`server.origin` (§7.5)。影響が広いので単独の PR にする
+3. フレームワークの PR (2): `pw.PageAccess`、実行時の判定と 401 のページ、生成時の検査 (§4 のうち `SignInNone` と `SignInRequired`)、`pw check` (§5)、`auth.protection` の扱い (§6)、ドキュメント
+4. フレームワークの PR (3): 開発用 IdP を同じオリジンに (§7)
+5. tinybind の対応のあと: `SignInOptional` の「無い」の受け取りと、その検査
+6. 例の PR (§8)
 
-順番の理由は、`SignInOptional` だけが tinybind を待つからである。tinybind を待つ間に (2) と (3) を進め、例は最後にまとめて直す。tinybind の対応が先に出たら、4 を 2 に入れる。
+`SignInOptional` だけが tinybind を待つ。待つ間に 2 から 4 を進め、例は最後にまとめて直す。tinybind の対応が先に出たら、5 を 3 に入れる。
 
 ## 11. 決めていないこと
 
