@@ -74,9 +74,10 @@ context, so the page goes through the same layouts, `context.go`, error pages
 and redirects a browser's request does. A redirect to a path on this site is
 followed, and the page that answers is the one shown.
 
-The model usually calls a bundle, `rooms.write`, rather than `rooms.create`,
-because [bundling](/guides/mcp/tools/#risk-tiers-and-bundling) groups operations
-by risk tier. A bundle names a view when every member names a page, and a call
+The model calls `rooms.join` and `rooms.message` through one bundle,
+`rooms.write`, because [bundling](/guides/mcp/tools/#risk-tiers-and-bundling)
+groups operations of one risk tier and one scope. `rooms.create` needs
+`rooms:host` instead, so it stays a tool of its own. A bundle names a view when every member names a page, and a call
 through it carries the page of the member that ran. If one member shows nothing,
 the bundle names no view, because a host that opened an empty iframe would only
 be in the way. Give the whole directory pages, or move the odd operation out.
@@ -192,7 +193,7 @@ a host would show:
 
 ```go
 host := pwtest.NewAgent(t, exchange, "/mcp").AsHost()
-created := host.Call("rooms.write", `{"action":"create","args":{"title":"Lamp","subject":"Lamp","starting_amount":"5"}}`)
+created := host.Call("rooms.create", `{"title":"Lamp","subject":"Lamp","starting_amount":"5"}`)
 if created.Page != "/rooms/1" || !strings.Contains(created.PageHTML, "Lamp") {
 	t.Fatalf("%+v", created)
 }

@@ -29,7 +29,7 @@ type Viewer struct {
 const GetURI = "me"
 
 // GetOptions: only a signed-in caller has a "me".
-var GetOptions = pw.ResourceOptions{Title: "Signed-in account", Authorize: viewer.SignedIn}
+var GetOptions = pw.ResourceOptions{Title: "Signed-in account", Scope: "account:read", PersonalData: true, Authorize: viewer.SignedIn}
 
 // Get returns the signed-in account: its ID, display name and email.
 func Get(ctx context.Context, in GetInput) (Viewer, error) {

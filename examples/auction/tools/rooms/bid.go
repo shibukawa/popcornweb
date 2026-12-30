@@ -21,8 +21,10 @@ type BidInput struct {
 }
 
 // BidOptions: a bid adds to the room's history and loses nothing, but it
-// commits the caller, so it is not idempotent.
-var BidOptions = pw.ToolOptions{Title: "Bid in an auction room", Effect: pw.EffectAdditive, ClosedWorld: true, Authorize: viewer.SignedIn, Page: "/rooms/{roomId}"}
+// commits the caller, so it is not idempotent. It cannot be taken back
+// either, so a personal agent asks the person to approve each one, and its
+// own scope keeps it out of the bundle the other room tools share.
+var BidOptions = pw.ToolOptions{Title: "Bid in an auction room", Scope: "rooms:bid", Approval: true, Effect: pw.EffectAdditive, ClosedWorld: true, Authorize: viewer.SignedIn, Page: "/rooms/{roomId}"}
 
 // Bid places a bid in an open room the caller joined. The bid has to exceed
 // the room's current amount, which rooms.get reports.

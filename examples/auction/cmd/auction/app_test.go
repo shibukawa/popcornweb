@@ -464,11 +464,15 @@ func TestAHostShowsTheRoomPage(t *testing.T) {
 	for _, tool := range host.Tools() {
 		tools[tool.Name] = tool
 	}
-	// The model calls the bundle rooms.write, as TestAgentOverMCP lists it.
-	if view := tools["rooms.write"].View; !strings.HasPrefix(view, "ui://") || !strings.HasSuffix(view, "/view/rooms.write") {
-		t.Fatalf("rooms.write names no view: %+v", tools["rooms.write"])
+	// rooms.create is a tool of its own: its scope, rooms:host, keeps it out
+	// of the rooms.write bundle that join and message share.
+	if view := tools["rooms.create"].View; !strings.HasPrefix(view, "ui://") || !strings.HasSuffix(view, "/view/rooms.create") {
+		t.Fatalf("rooms.create names no view: %+v", tools["rooms.create"])
 	}
-	created := host.Call("rooms.write", `{"action":"create","args":{"title":"Shown to a host","subject":"Lamp","starting_amount":"5"}}`)
+	if view := tools["rooms.write"].View; !strings.HasSuffix(view, "/view/rooms.write") {
+		t.Errorf("the rooms.write bundle names no view: %+v", tools["rooms.write"])
+	}
+	created := host.Call("rooms.create", `{"title":"Shown to a host","subject":"Lamp","starting_amount":"5"}`)
 	if created.IsError || created.Page != "/rooms/1" || !strings.Contains(created.PageHTML, "Shown to a host") {
 		t.Fatalf("rooms.create: %+v", created)
 	}

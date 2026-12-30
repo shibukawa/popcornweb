@@ -60,7 +60,7 @@ const ListURI = "rooms"
 
 // ListOptions: what a room shows depends on who asks, so only a signed-in
 // caller reads it.
-var ListOptions = pw.ResourceOptions{Title: "Open auction rooms", Authorize: viewer.SignedIn}
+var ListOptions = pw.ResourceOptions{Title: "Open auction rooms", Scope: "rooms:read", Authorize: viewer.SignedIn}
 
 // List returns every open auction room, newest first, marked with whether the
 // caller hosts or joined each one.
