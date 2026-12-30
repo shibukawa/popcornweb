@@ -103,6 +103,7 @@ Popcorn Web は次の順に読みます。
 | `poppy` | `false` | Personal Agent Protocol のクライアント向けに `/.well-known/poppy.json` を配信する。ドメインは `mcp_origin` のもの |
 | `poppy_name` | *(空)* | 人のエージェントに見せる組織名。`poppy` と一緒に必須 |
 | `poppy_logo_uri` | *(空)* | 組織のロゴの HTTPS の URL |
+| `poppy_openapi` | `false` | `poppy.json` に `openapi` も載せる。MCP エンドポイントだけですべての操作を記述している |
 | `public.enabled` | `true` | 埋め込み静的アセットを配信する |
 | `public.mount` | `"/public"` | そのマウント先 |
 | `public.read_local` | `false` | 埋め込みツリーではなくディスクから読む |

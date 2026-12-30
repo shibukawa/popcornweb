@@ -34,6 +34,7 @@ func ChainSettings(server ServerConfig, security SecurityConfig, middleware Midd
 		MCPAnonymous:            server.MCPAnonymous,
 		Poppy:                   server.Poppy,
 		PoppyName:               server.PoppyName,
+		PoppyOpenAPI:            server.PoppyOpenAPI,
 		PoppyLogoURI:            server.PoppyLogoURI,
 		CSRF:                    security.CSRF.ExcludingFrameworkEndpoints(server.MCP),
 		Public:                  server.Public,

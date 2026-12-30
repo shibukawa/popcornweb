@@ -32,7 +32,7 @@ func bundleSet() *pwruntime.CapabilitySet {
 	set.RegisterTool(pwruntime.Tool{Name: "users.invite", Description: "Invites a user.\nSends mail.", InputSchema: nameSchema,
 		Annotations: pwruntime.Annotations{Idempotent: true, OpenWorld: true}, Call: echo("invited")})
 	set.RegisterTool(pwruntime.Tool{Name: "users.update", Description: "Updates a user.", InputSchema: nameSchema,
-		Annotations: pwruntime.Annotations{Idempotent: true}, Scope: "users:admin", Call: echo("updated")})
+		Annotations: pwruntime.Annotations{Idempotent: true}, Call: echo("updated")})
 	set.RegisterTool(pwruntime.Tool{Name: "users.retire", Description: "Retires a user.", InputSchema: nameSchema,
 		Annotations: pwruntime.Annotations{Destructive: true, OpenWorld: true}, Call: echo("retired")})
 	read := func(name, template string) pwruntime.Resource {
@@ -192,18 +192,31 @@ func TestABundlesMembersAreOfferedToHostsByName(t *testing.T) {
 	}
 }
 
-// A caller without a member's scope sees the same bundle with fewer actions,
-// so a tool's name does not depend on who asks.
-func TestScopesNarrowABundleWithoutRenamingIt(t *testing.T) {
-	s := bundledServer(t, true, scopes())
-	tools := listedTools(t, request(t, s, MethodToolsList, "", false))
-	schema := string(tools["users.write"]["inputSchema"])
-	if !strings.Contains(schema, `"enum":["invite"]`) || strings.Contains(schema, "update") {
-		t.Errorf("users.write for a caller without users:admin:\n%s", schema)
+// Operations that need different scopes, or that ask for approval, do not
+// share a tool: an agent grants scopes and approves calls per tool, so a
+// bundle would let one grant or one approval cover another operation.
+func TestScopesAndApprovalSplitABundle(t *testing.T) {
+	set := bundleSet()
+	call := func(context.Context, []byte) (pwruntime.ToolOutcome, error) { return pwruntime.ToolOutcome{}, nil }
+	for _, tool := range []pwruntime.Tool{
+		{Name: "users.promote", Scope: "users:admin", Annotations: pwruntime.Annotations{Idempotent: true}},
+		{Name: "users.demote", Scope: "users:admin", Annotations: pwruntime.Annotations{Idempotent: true}},
+		{Name: "users.charge", Approval: true},
+	} {
+		tool.InputSchema, tool.Call = `{"type":"object"}`, call
+		set.RegisterTool(tool)
 	}
-	text, isError := toolResultText(t, request(t, s, MethodToolsCall, `"name":"users.write","arguments":{"action":"update","args":{"name":"x"}}`, false))
-	if !isError || !strings.Contains(text, "action must be one of: invite") {
-		t.Errorf("calling the hidden action: %q", text)
+	s := NewServer(Implementation{Name: "app", Version: "1"}, WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))))
+	Mount(s, set, MountOptions{ResourceBase: resourceBase, Bundle: true})
+	tools := listedTools(t, request(t, s, MethodToolsList, "", false))
+	if got := keys(tools); got != "users.charge,users.read,users.retire,users.write,users.write.users_admin" {
+		t.Fatalf("tools %s", got)
+	}
+	if schema := string(tools["users.write.users_admin"]["inputSchema"]); !strings.Contains(schema, `"enum":["demote","promote"]`) {
+		t.Errorf("the users:admin bundle:\n%s", schema)
+	}
+	if schema := string(tools["users.write"]["inputSchema"]); strings.Contains(schema, "promote") || strings.Contains(schema, "charge") {
+		t.Errorf("the unscoped bundle:\n%s", schema)
 	}
 }
 

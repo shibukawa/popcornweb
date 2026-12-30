@@ -62,6 +62,9 @@ const (
 	// alongside PW0428.
 	LoopbackPairing     = "PW0436"
 	DynamicOIDCRedirect = "PW0437"
+	// A Personal Agent Protocol agent is granted scopes, so an operation that
+	// needs sign-in and names none is granted to every token for the site.
+	PoppyUnscopedOperation = "PW0439"
 )
 
 func init() {
@@ -349,6 +352,18 @@ func init() {
 			Severity: Error, DevSeverity: Note, Scope: Deployed,
 			Inputs: Config, Phase: Doctor,
 			Remedy: "set auth.oidc.redirect_url, or auth.oauth.redirect_url under oauth_only, to the absolute URL registered with the deployed provider",
+		},
+		Check{
+			// An agent asks the person for scopes and shows them what it is
+			// granted. An operation without one is callable with any token,
+			// so the consent the person gave did not cover it by name. A
+			// warning rather than an error: a site whose agents may do
+			// everything is a choice, and the consent page says so.
+			ID: PoppyUnscopedOperation, Group: GroupConfig,
+			Title:    "operations that need sign-in name no scope while server.poppy is on",
+			Severity: Warning, DevSeverity: Warning, Scope: Every,
+			Inputs: Config | ProjectFiles, Phase: Doctor,
+			Remedy: "give each Tool, and each Resource that is not Public, a Scope in its Options, so an agent's grant names what it may do",
 		},
 	)
 }

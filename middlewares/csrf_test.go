@@ -303,3 +303,22 @@ func TestCSRFLetsABearerRequestThrough(t *testing.T) {
 		}
 	}
 }
+
+// A Personal Agent Protocol agent that has not signed in sends a Session
+// header and no Authorization; a page on another site cannot add it either.
+func TestCSRFLetsAPoppySessionRequestThrough(t *testing.T) {
+	csrf, err := CSRF(enabledCSRF(), session.CookieOptions{Path: "/"}, http.SameSiteLaxMode, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := csrf(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }))
+	for header, want := range map[string]int{"eyJhbGciOiJFUzI1NiJ9.e30.sig": http.StatusNoContent, " ": http.StatusForbidden} {
+		request := httptest.NewRequest(http.MethodPost, "/_tool/notes.ping", nil)
+		request.Header.Set("Poppy-Session", header)
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		if recorder.Code != want {
+			t.Errorf("Poppy-Session %q: %d, want %d", header, recorder.Code, want)
+		}
+	}
+}

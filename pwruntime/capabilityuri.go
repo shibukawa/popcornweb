@@ -365,3 +365,22 @@ func ValidateURITemplate(template string) error {
 	_, err := parseURITemplate(template)
 	return err
 }
+
+// PathTemplate splits the Resource's URI template into its path, written in
+// the {name} form OpenAPI uses as well, and the names in its trailing query
+// block. It is how the OpenAPI document describes GET /_r/.
+func (r Resource) PathTemplate() (path string, query []string) {
+	t := r.template
+	if len(t.parts) == 0 && len(t.query) == 0 {
+		t, _ = parseURITemplate(r.URITemplate)
+	}
+	var b strings.Builder
+	for _, part := range t.parts {
+		if part.variable != "" {
+			b.WriteString("{" + part.variable + "}")
+		} else {
+			b.WriteString(part.literal)
+		}
+	}
+	return b.String(), append([]string(nil), t.query...)
+}

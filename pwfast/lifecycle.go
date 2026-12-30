@@ -325,7 +325,7 @@ func Middlewares(handler fasthttp.RequestHandler, options RuntimeOptions) (fasth
 	}
 	poppy, err := pwpoppy.New(pwpoppy.Settings{
 		Enabled: settings.Poppy, Origin: settings.MCPOrigin, Name: settings.PoppyName, LogoURI: settings.PoppyLogoURI,
-		MCPPath: settings.MCP, OpenAPIPath: settings.OpenAPI,
+		MCPPath: settings.MCP, OpenAPIPath: settings.OpenAPI, OfferOpenAPI: settings.PoppyOpenAPI,
 		AuthorizationServers: settings.MCPAuthorizationServers, Development: pwconfig.Development(),
 	})
 	if err != nil {
@@ -545,14 +545,18 @@ func DocumentationEndpoints(openAPIPath, docKind, docPath string,
 				// pwruntime.OpenAPIDocumentOrigin gives, and identically on
 				// both transports because the value is declared once there.
 				r.Response.Header.Set(pwruntime.OpenAPIDocumentOrigin.Name, pwruntime.OpenAPIDocumentOrigin.Value)
-				if string(r.Method()) == fasthttp.MethodHead {
-					// The document is assembled either way, because its length
-					// is the answer a HEAD is asking for.
+				// The document is assembled even for a HEAD, because its
+				// length is the answer a HEAD is asking for. With an MCP
+				// endpoint, the Resources and Tools are described beside the
+				// handlers.
+				if mcp != nil {
+					serveOpenAPIWithDirectEntries(r, mcp)
+				} else {
 					OpenAPIJSON(r)
-					r.Response.ResetBody()
-					return
 				}
-				OpenAPIJSON(r)
+				if string(r.Method()) == fasthttp.MethodHead {
+					r.Response.ResetBody()
+				}
 			case hasPage && docPath != "" && path == docPath:
 				if !operationalMethod(r) {
 					return

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -653,6 +654,66 @@ func TestModesWithoutAProviderSkipTheProviderAdvisories(t *testing.T) {
 			if _, reported := findings[code]; reported {
 				t.Errorf("%s fired under %s, which has no provider section", code, mode)
 			}
+		}
+	}
+}
+
+// With server.poppy and sign-in on, an operation without a scope is granted to
+// every agent's token, and pw check names it.
+func TestPoppyUnscopedOperationsAreReported(t *testing.T) {
+	tool := func(scope string) string {
+		return `package rooms
+
+import (
+	"context"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
+
+type BidInput struct {
+	Amount int ` + "`json:\"amount\"`" + `
+}
+
+type Bid struct {
+	Amount int ` + "`json:\"amount\"`" + `
+}
+
+var BidOptions = pw.ToolOptions{Effect: pw.EffectAdditive, Scope: "` + scope + `"}
+
+// Bid places a bid.
+func Bid(_ context.Context, in BidInput) (Bid, error) { return Bid{Amount: in.Amount}, nil }
+`
+	}
+	config := `[server]
+mcp = "/mcp"
+mcp_origin = "https://app.example.com"
+mcp_authorization_servers = ["https://app.example.com"]
+poppy = true
+poppy_name = "Example"
+`
+	for _, testCase := range []struct {
+		scope string
+		want  bool
+	}{{"", true}, {"rooms:bid", false}} {
+		root := diagnosedProject(t, map[string]string{
+			"config.dev.toml":    config,
+			"tools/rooms/bid.go": tool(testCase.scope),
+		})
+		manifest := filepath.Join(root, "popcornweb.toml")
+		project, err := os.ReadFile(manifest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		project = regexp.MustCompile(`(?m)^tools = .*$`).ReplaceAll(project, []byte(`tools = ["tools"]`))
+		if err := os.WriteFile(manifest, project, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		finding, reported := findingsFor(diagnoseFor(t, root, doctorOptions{Envs: []string{"dev"}}), "dev")[pwcheck.PoppyUnscopedOperation]
+		if reported != testCase.want {
+			t.Errorf("scope %q: reported %v (%s), want %v", testCase.scope, reported, finding.Message, testCase.want)
+		}
+		if reported && !strings.Contains(finding.Message, "rooms.bid") {
+			t.Errorf("the finding does not name the operation: %s", finding.Message)
 		}
 	}
 }

@@ -37,11 +37,18 @@ poppy_logo_uri = "https://shop.example.com/logo.png"
 ```
 
 `https://shop.example.com/.well-known/poppy.json` then answers with the
-organization and its domain, taken from `mcp_origin`, the MCP endpoint and the
-OpenAPI document as the site's APIs, and, when the site signs people in, the
-authorization server and every OAuth scope its operations declare. The document
-is public and served above any guard, because an agent reads it before it holds
-a credential.
+organization and its domain, taken from `mcp_origin`, the MCP endpoint as the
+site's API, and, when the site signs people in, the authorization server and
+every OAuth scope its operations declare. The document is public and served
+above any guard, because an agent reads it before it holds a credential.
+
+The OpenAPI document is not listed beside the MCP endpoint unless
+`server.poppy_openapi` is on. Both describe the same operations, so an agent
+that read both would spend its context on them twice. Turn it on for agents that
+speak only OpenAPI. They find every Resource there as `GET /_r/<template>` and
+every Tool a model may call as `POST /_tool/<name>`, with the schemas, the scope
+each needs, and `x-popcornweb-approval` on the ones that ask for approval. A
+site with no MCP endpoint lists its OpenAPI document either way.
 
 ## What each scope is said to allow
 
@@ -70,6 +77,14 @@ Mark every operation that shows or changes a person's own account, contact
 details, orders or messages. An agent tells the person what they are about to
 grant from this, and a missing mark understates it.
 
+An operation that needs sign-in and names no scope is in none of these
+descriptions, yet any token for the site may call it, whatever scopes the person
+granted. The consent page says so in a line of its own, the startup log lists
+such operations when `server.poppy` and sign-in are on, and `pw check` reports
+them as [PW0439](/appendix/diagnostics/#pw0439-operations-that-need-sign-in-name-no-scope-while-serverpoppy-is-on).
+Give every Tool, and every Resource that is not `Public`, a `Scope`, so what an
+agent is granted is what the person was shown.
+
 ## Sign-in
 
 When `server.mcp_authorization_servers` names an issuer, the document names it,
@@ -97,6 +112,11 @@ and the request. A header that does not verify is answered `400` with
 `Poppy-Version` and `Poppy-Extensions` it sent: a wrong `aud`, an `htu` that is
 not this URL, a delegation the agent's keys do not verify. That record is where
 to start when an agent cannot connect.
+
+A request that carries `Poppy-Session` is not checked for a CSRF token. The
+header is one a page cannot make a browser send to another site, and the session
+inside it is signed for that one request, so it does the job the token does for a
+form.
 
 A verified session identifies the agent's user without signing anyone in. The
 caller is pseudonymous: `pwruntime.IdentityOf(ctx)` is
