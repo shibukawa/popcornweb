@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -59,6 +60,18 @@ var (
 	errPoppyVersion = errors.New("version_unsupported")
 	errPoppySession = errors.New("invalid_session")
 )
+
+// poppyRefusal is a Session that did not verify, with why. The agent is told
+// only invalid_session; the reason is logged, because an interoperability
+// failure is otherwise invisible from both sides.
+type poppyRefusal struct{ reason string }
+
+func (e *poppyRefusal) Error() string        { return errPoppySession.Error() }
+func (e *poppyRefusal) Is(target error) bool { return target == errPoppySession }
+
+func refused(format string, args ...any) error {
+	return &poppyRefusal{reason: fmt.Sprintf(format, args...)}
+}
 
 // poppySessions verifies Session headers for one deployment.
 type poppySessions struct {
@@ -116,7 +129,7 @@ func (p *poppySessions) verify(x Exchange) (poppySession, bool, error) {
 	}
 	session, err := p.verifySession(x, header)
 	if err != nil {
-		return poppySession{}, true, errPoppySession
+		return poppySession{}, true, err
 	}
 	session.Extensions = parseExtensions(x.Header(headerPoppyExtensions))
 	return session, true, nil
@@ -126,7 +139,7 @@ func (p *poppySessions) verifySession(x Exchange, compact string) (poppySession,
 	parse := jwt.ParseOptions{MaxTokenBytes: 16384}
 	token, err := jwt.Parse(compact, parse)
 	if err != nil || token.Header.Type != poppySessionType || token.Header.Algorithm != "ES256" {
-		return poppySession{}, errPoppySession
+		return poppySession{}, refused("the Session JWT does not parse, or is not typ %s with ES256", poppySessionType)
 	}
 	var header struct {
 		Delegation string `json:"poppy_dlg"`
@@ -134,7 +147,7 @@ func (p *poppySessions) verifySession(x Exchange, compact string) (poppySession,
 	if json.Unmarshal(token.Header.Raw, &header) != nil || header.Delegation == "" {
 		// A Session JWT signed directly with a published key, with no
 		// delegation, is refused (section 5.2).
-		return poppySession{}, errPoppySession
+		return poppySession{}, refused("the Session JWT carries no poppy_dlg delegation")
 	}
 	clientID := token.Claims.Issuer
 	delegated, err := p.verifyDelegation(x.Context(), header.Delegation, clientID)
@@ -142,41 +155,41 @@ func (p *poppySessions) verifySession(x Exchange, compact string) (poppySession,
 		return poppySession{}, err
 	}
 	if token.Header.KeyID != delegated.KeyID {
-		return poppySession{}, errPoppySession
+		return poppySession{}, refused("the Session JWT kid %q is not the delegated key %q", token.Header.KeyID, delegated.KeyID)
 	}
 	claims, err := jwt.Verify(token, jwt.KeyResolverFunc(func(jwt.Header) (jwt.VerificationKey, error) { return delegated.Key, nil }),
 		jwt.VerifyOptions{AllowedAlgorithms: []string{"ES256"}, Issuer: clientID, TokenType: poppySessionType,
 			AllowMissingExpiration: true, AllowFutureIssuedAt: true, Clock: p.now})
 	if err != nil {
-		return poppySession{}, errPoppySession
+		return poppySession{}, refused("the Session JWT does not verify against the delegated key: %v", err)
 	}
 	// aud is a single string, compared character for character.
 	if len(claims.Audience) != 1 || claims.Audience[0] != p.audience {
-		return poppySession{}, errPoppySession
+		return poppySession{}, refused("aud is %v, want %q", claims.Audience, p.audience)
 	}
 	session := poppySession{ClientID: clientID, UserID: claims.Subject, ExpiresAt: delegated.ExpiresAt}
 	session.SessionID = rawString(claims.Raw, "sid")
 	session.AgentID = rawString(claims.Raw, "agent_id")
 	if session.SessionID == "" || session.UserID == "" || claims.ID == "" || claims.IssuedAt == nil {
-		return poppySession{}, errPoppySession
+		return poppySession{}, refused("sid, sub, jti and iat are all required")
 	}
 	if issued := time.Unix(*claims.IssuedAt, 0); issued.Sub(p.now()).Abs() > poppyIATWindow {
-		return poppySession{}, errPoppySession
+		return poppySession{}, refused("iat is %s from now, beyond %s", time.Unix(*claims.IssuedAt, 0).Sub(p.now()).Round(time.Second), poppyIATWindow)
 	}
 	// The JWT is bound to this request, as a DPoP proof is: its method, and
 	// its URL without query or fragment.
 	if rawString(claims.Raw, "htm") != x.Method() || rawString(claims.Raw, "htu") != p.origin+x.Path() {
-		return poppySession{}, errPoppySession
+		return poppySession{}, refused("htm %q htu %q, want %q %q", rawString(claims.Raw, "htm"), rawString(claims.Raw, "htu"), x.Method(), p.origin+x.Path())
 	}
 	// With an access token, ath is its hash; without one, ath is absent.
 	_, hasHash := claims.Raw["ath"]
 	if token := presentedAccessToken(x); token != "" {
 		digest := sha256.Sum256([]byte(token))
 		if rawString(claims.Raw, "ath") != base64.RawURLEncoding.EncodeToString(digest[:]) {
-			return poppySession{}, errPoppySession
+			return poppySession{}, refused("ath is not the hash of the access token")
 		}
 	} else if hasHash {
-		return poppySession{}, errPoppySession
+		return poppySession{}, refused("ath is present without an access token")
 	}
 	return session, nil
 }
@@ -190,48 +203,48 @@ type delegatedKey struct {
 
 func (p *poppySessions) verifyDelegation(ctx context.Context, compact, clientID string) (delegatedKey, error) {
 	if clientID == "" {
-		return delegatedKey{}, errPoppySession
+		return delegatedKey{}, refused("the Session JWT names no iss")
 	}
 	document, err := p.clients.resolve(ctx, clientID)
 	if err != nil {
-		return delegatedKey{}, errPoppySession
+		return delegatedKey{}, refused("the client metadata of %q could not be resolved: %v", clientID, err)
 	}
 	keys, err := p.clients.keys(ctx, document)
 	if err != nil {
-		return delegatedKey{}, errPoppySession
+		return delegatedKey{}, refused("the keys in the client metadata of %q could not be read: %v", clientID, err)
 	}
 	claims, err := jwt.ParseAndVerify(compact, jwt.KeyResolverFunc(keys.ResolveKey), jwt.ParseOptions{MaxTokenBytes: 8192},
 		jwt.VerifyOptions{AllowedAlgorithms: []string{"ES256", "PS384"}, Issuer: clientID, TokenType: poppyDelegationType, Clock: p.now})
 	if err != nil || claims.IssuedAt == nil || claims.ExpiresAt == nil {
-		return delegatedKey{}, errPoppySession
+		return delegatedKey{}, refused("the delegation does not verify against the client's keys, or lacks iat or exp: %v", err)
 	}
 	if time.Unix(*claims.ExpiresAt, 0).Sub(time.Unix(*claims.IssuedAt, 0)) > poppyDelegationMaxLifetime {
-		return delegatedKey{}, errPoppySession
+		return delegatedKey{}, refused("the delegation lives longer than %s", poppyDelegationMaxLifetime)
 	}
 	var confirmation struct {
 		JWK map[string]any `json:"jwk"`
 	}
 	if raw, ok := claims.Raw["cnf"]; !ok || json.Unmarshal(raw, &confirmation) != nil || confirmation.JWK == nil {
-		return delegatedKey{}, errPoppySession
+		return delegatedKey{}, refused("the delegation carries no cnf.jwk")
 	}
 	jwk := confirmation.JWK
 	if jwk["kty"] != "EC" || jwk["crv"] != "P-256" || jwk["d"] != nil {
-		return delegatedKey{}, errPoppySession
+		return delegatedKey{}, refused("the delegated key is not a public P-256 EC key")
 	}
 	x, _ := jwk["x"].(string)
 	y, _ := jwk["y"].(string)
 	thumbprint := ecThumbprint(x, y)
 	set, err := json.Marshal(map[string]any{"keys": []map[string]string{{"kty": "EC", "crv": "P-256", "alg": "ES256", "kid": thumbprint, "x": x, "y": y}}})
 	if err != nil {
-		return delegatedKey{}, errPoppySession
+		return delegatedKey{}, refused("the delegated key could not be read: %v", err)
 	}
 	parsed, err := jwt.ParseJWKS(set, jwt.JWKSOptions{MaxKeys: 1})
 	if err != nil {
-		return delegatedKey{}, errPoppySession
+		return delegatedKey{}, refused("the delegated key could not be read: %v", err)
 	}
 	key, err := parsed.ResolveKey(jwt.Header{Algorithm: "ES256", KeyID: thumbprint})
 	if err != nil {
-		return delegatedKey{}, errPoppySession
+		return delegatedKey{}, refused("the delegated key could not be read: %v", err)
 	}
 	return delegatedKey{KeyID: thumbprint, Key: key, ExpiresAt: time.Unix(*claims.ExpiresAt, 0)}, nil
 }
@@ -272,6 +285,18 @@ func rawString(raw map[string]json.RawMessage, key string) string {
 // protocol's error code, not 401, so a client keeps a token that is still
 // good (section 5.3).
 func refusePoppy(x Exchange, err error) {
+	reason := "the Poppy-Version is missing or of another major version"
+	var refusal *poppyRefusal
+	if errors.As(err, &refusal) {
+		reason = refusal.reason
+	} else if errors.Is(err, errPoppySession) {
+		reason = "the Session does not belong with the request's other credentials"
+	}
+	logger(x).Log(x.Context(), pwruntime.LevelInfo, "Poppy-Session refused",
+		pwruntime.String("error", err.Error()), pwruntime.String("reason", reason),
+		pwruntime.String("poppy_version", x.Header(headerPoppyVersion)),
+		pwruntime.String("poppy_extensions", x.Header(headerPoppyExtensions)),
+		pwruntime.String("path", x.Path()))
 	x.SetHeader("Content-Type", "application/json")
 	x.SetHeader("Cache-Control", "no-store")
 	x.Write(400, []byte(`{"error":`+strconv.Quote(err.Error())+`}`))
@@ -281,6 +306,11 @@ func refusePoppy(x Exchange, err error) {
 // credentials recorded: the pseudonym on an account, or a pseudonymous caller
 // when there is no account.
 func recordPoppySession(x Exchange, session poppySession) {
+	logger(x).Log(x.Context(), pwruntime.LevelDebug, "Poppy-Session verified",
+		pwruntime.String("client_id", session.ClientID), pwruntime.String("sid", session.SessionID),
+		pwruntime.String("agent_id", session.AgentID),
+		pwruntime.String("poppy_version", x.Header(headerPoppyVersion)),
+		pwruntime.String("poppy_extensions", x.Header(headerPoppyExtensions)))
 	current := pwruntime.RequestAuthentication(x.Context())
 	current.Pseudonym = session.pseudonym()
 	current.Poppy = &pwruntime.PoppySession{ClientID: session.ClientID, UserID: session.UserID,

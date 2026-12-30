@@ -2,6 +2,7 @@ package pwcli
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -89,6 +90,10 @@ type idpConfig struct {
 	Enabled bool
 	Config  string
 	Port    int
+	// Issuer is the URL the provider is reached at when that is not its own
+	// listener, such as a tunnel that lets a browser on another machine sign
+	// in. Empty is the listener's address.
+	Issuer string
 }
 
 // otelConfig selects the telemetry viewer `pw dev` runs beside the application.
@@ -400,7 +405,7 @@ func loadProjectConfig(root string) (projectConfig, error) {
 		"generate.api.cbor.enabled", "generate.api.cbor.reject_floats", "generate.api.cbor.sorted_keys",
 		"dev.watch.includes", "dev.watch.excludes",
 		"seed.auto",
-		"dev.idp.enabled", "dev.idp.config", "dev.idp.port",
+		"dev.idp.enabled", "dev.idp.config", "dev.idp.port", "dev.idp.issuer",
 		"dev.otel.enabled", "dev.otel.port", "dev.otel.max",
 		"dev.logs.enabled", "dev.logs.directory",
 		"dev.console.enabled", "dev.console.port", "dev.console.assets.enabled",
@@ -530,6 +535,21 @@ func loadProjectConfig(root string) (projectConfig, error) {
 			return projectConfig{}, fmt.Errorf("popcornweb.toml: dev.idp.port must be between 0 and 65535")
 		}
 		config.IdP.Port = int(port)
+	}
+	if config.IdP.Issuer, err = optionalScalar(document, "dev.idp.issuer"); err != nil {
+		return projectConfig{}, err
+	}
+	if config.IdP.Issuer != "" {
+		issuer, parseErr := url.Parse(config.IdP.Issuer)
+		if parseErr != nil || (issuer.Scheme != "https" && issuer.Scheme != "http") || issuer.Host == "" ||
+			(issuer.Path != "" && issuer.Path != "/") || issuer.RawQuery != "" || issuer.Fragment != "" {
+			return projectConfig{}, fmt.Errorf("popcornweb.toml: dev.idp.issuer must be a scheme and a host, such as https://dev.example.ts.net:8443")
+		}
+		config.IdP.Issuer = strings.TrimSuffix(config.IdP.Issuer, "/")
+		if config.IdP.Port == 0 {
+			// A tunnel forwards to a port it was told; a free port would move.
+			return projectConfig{}, fmt.Errorf("popcornweb.toml: dev.idp.issuer needs a fixed dev.idp.port for the tunnel to forward to")
+		}
 	}
 	config.Otel.Enabled = true
 	if value, ok := document.Get("dev.otel.enabled"); ok {

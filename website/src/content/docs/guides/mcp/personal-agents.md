@@ -93,7 +93,10 @@ verifies it: the delegation against the keys the agent publishes in its client
 metadata, the JWT against the key it delegates, and the claims against the site
 and the request. A header that does not verify is answered `400` with
 `invalid_session`, or `version_unsupported` for a missing or incompatible
-`Poppy-Version`.
+`Poppy-Version`. The agent is told only that, and the log records why, with the
+`Poppy-Version` and `Poppy-Extensions` it sent: a wrong `aud`, an `htu` that is
+not this URL, a delegation the agent's keys do not verify. That record is where
+to start when an agent cannot connect.
 
 A verified session identifies the agent's user without signing anyone in. The
 caller is pseudonymous: `pwruntime.IdentityOf(ctx)` is

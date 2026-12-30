@@ -308,3 +308,36 @@ func TestDisabledStorybookRegistersNoPane(t *testing.T) {
 		}
 	}
 }
+
+// A registration left in a directory that is no longer a template directory
+// is removed too, and a file of the same name pw did not write is kept, as is
+// one in a nested module.
+func TestStrayStorybookRegistrationsAreRemoved(t *testing.T) {
+	root, config := storybookProject(t)
+	write := func(path, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	generated := "//go:build pwdev\n\n" + storybookMarker + "\n\npackage old\n"
+	stray := filepath.Join(root, "internal", "old", storybookFileName)
+	write(stray, generated)
+	foreign := filepath.Join(root, "internal", "mine", storybookFileName)
+	write(foreign, "package mine\n")
+	nested := filepath.Join(root, "tools", "sub", storybookFileName)
+	write(filepath.Join(root, "tools", "sub", "go.mod"), "module sub\n")
+	write(nested, generated)
+
+	changes, err := planStorybook(root, config, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	removed := removals(changes)
+	if !removed[stray] || removed[foreign] || removed[nested] {
+		t.Errorf("stray %v, foreign %v, nested %v", removed[stray], removed[foreign], removed[nested])
+	}
+}

@@ -42,6 +42,11 @@ func startDevIdentityProvider(ctx context.Context, root string, config projectCo
 		return nil, err
 	}
 	address := "127.0.0.1:" + strconv.Itoa(config.IdP.Port)
+	// Behind a tunnel the provider still listens on loopback, and names the
+	// URL the browser and the application reach it at.
+	if config.IdP.Issuer != "" {
+		roster.Issuer = config.IdP.Issuer
+	}
 	server, err := devidp.Start(ctx, address, roster, devidp.Options{
 		Logf: func(format string, args ...any) { fmt.Fprintf(stdout, format+"\n", args...) },
 	})

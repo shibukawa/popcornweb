@@ -85,7 +85,10 @@ Poppy は文書を信頼する前に、これを確かめます。
 ユーザー ID を示します。`server.poppy` が有効なら、認証のプラグインがこれを検証します。委任を
 エージェントがクライアントのメタデータで公開している鍵で、JWT を委任された鍵で、claim をサイトと
 リクエストに照らして確かめます。検証に通らないヘッダには `400` と `invalid_session` を、
-`Poppy-Version` がないか互換でないときは `version_unsupported` を返します。
+`Poppy-Version` がないか互換でないときは `version_unsupported` を返します。エージェントに
+伝えるのはそれだけで、理由はログに残します。送られてきた `Poppy-Version` と `Poppy-Extensions`
+も一緒にです。`aud` の誤り、この URL でない `htu`、エージェントの鍵で検証できない委任などです。
+エージェントが接続できないときは、まずこの記録を見てください。
 
 検証に通ったセッションは、誰もサインインさせずに、エージェントのユーザーを識別します。呼び出し元は
 仮名です。`pwruntime.IdentityOf(ctx)` は `pwruntime.IdentityPseudonymous` で、スコープは持たず、

@@ -230,3 +230,14 @@ func TestParseExtensions(t *testing.T) {
 		t.Errorf("an empty header declares something")
 	}
 }
+
+// A refusal tells the agent only invalid_session, and keeps why for the log.
+func TestAPoppyRefusalSaysWhy(t *testing.T) {
+	agent := newPoppyAgent(t)
+	_, _, err := poppyVerifier().verify(poppyRequest(agent.session(func(_, _, c map[string]any) { c["aud"] = "https://other.example" }), "1.0", ""))
+	var refusal *poppyRefusal
+	if !errors.Is(err, errPoppySession) || err.Error() != "invalid_session" || !errors.As(err, &refusal) ||
+		refusal.reason != `aud is [https://other.example], want "`+poppySite+`"` {
+		t.Errorf("%v %+v", err, refusal)
+	}
+}

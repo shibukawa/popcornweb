@@ -5,6 +5,7 @@ import (
 	"github.com/shibukawa/popcornweb/storage"
 	"io"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -132,6 +133,7 @@ func buildRuntimeHandler(handler http.Handler, server ServerConfig, security Sec
 	mcp, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{
 		Path: server.MCP, Origin: server.MCPOrigin, Bundle: server.MCPBundle, Info: pwmcp.ProgramInfo(),
 		AuthorizationServers: server.MCPAuthorizationServers, Anonymous: server.MCPAnonymous, Development: pwconfig.Development(),
+		Logger: slog.New(pwruntime.ContextSlogHandler()),
 	})
 	if err != nil {
 		return nil, err

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"net"
 	"net/http"
 	"strings"
@@ -312,6 +313,7 @@ func Middlewares(handler fasthttp.RequestHandler, options RuntimeOptions) (fasth
 	mcp, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{
 		Path: settings.MCP, Origin: settings.MCPOrigin, Bundle: settings.MCPBundle, Info: pwmcp.ProgramInfo(),
 		AuthorizationServers: settings.MCPAuthorizationServers, Anonymous: settings.MCPAnonymous, Development: pwconfig.Development(),
+		Logger: slog.New(pwruntime.ContextSlogHandler()),
 	})
 	if err != nil {
 		return nil, err

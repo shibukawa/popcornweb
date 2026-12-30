@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -45,6 +46,8 @@ type EndpointSettings struct {
 	// authorization server be named over plain http on loopback, which is how
 	// a local identity provider is reached under pw dev.
 	Development bool
+	// Logger receives the endpoint's log records; nil is slog.Default.
+	Logger *slog.Logger
 }
 
 // ResourcePath is where Resources are addressed beneath the origin. It is
@@ -117,7 +120,11 @@ func NewEndpoint(settings EndpointSettings) (*Endpoint, error) {
 			return nil, err
 		}
 	}
-	server := NewServer(info)
+	var serverOptions []Option
+	if settings.Logger != nil {
+		serverOptions = append(serverOptions, WithLogger(settings.Logger))
+	}
+	server := NewServer(info, serverOptions...)
 	auth := newAuthorization(origin, settings.Path, settings.AuthorizationServers, capabilities, info)
 	// Every endpoint checks scopes, by the one rule every entry shares: an
 	// operation with a scope needs a caller that holds it, and an anonymous
