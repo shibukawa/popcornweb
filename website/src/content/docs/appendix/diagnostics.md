@@ -467,6 +467,13 @@ Three things go wrong here: wiring the binary does not actually carry, values th
 - **Reads**: project files
 - **Fix**: leave the value empty in .env.example and put it in .env or .env.{env}, which git ignores
 
+### PW0439: operations that need sign-in name no scope while server.poppy is on
+
+- **Severity**: warning
+- **Applies to**: every environment
+- **Reads**: merged configuration, project files
+- **Fix**: give each Tool, and each Resource that is not Public, a Scope in its Options, so an agent's grant names what it may do
+
 ## Production readiness (PW05xx)
 
 The pre-launch checklist as something that runs. Silent while the diagnosed environment is `dev`.

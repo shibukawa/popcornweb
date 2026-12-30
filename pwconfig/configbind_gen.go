@@ -53,6 +53,7 @@ func registerServerConfigDefinition0() {
 			"server.poppy",
 			"server.poppy_name",
 			"server.poppy_logo_uri",
+			"server.poppy_openapi",
 			"server.public.enabled",
 			"server.public.mount",
 			"server.public.read_local",
@@ -86,6 +87,7 @@ func registerServerConfigDefinition0() {
 			"server.poppy":                     {{Key: "server.mcp"}},
 			"server.poppy_name":                {{Key: "server.poppy"}},
 			"server.poppy_logo_uri":            {{Key: "server.poppy"}},
+			"server.poppy_openapi":             {{Key: "server.poppy"}},
 			"server.public.mount":              {{Key: "server.public.enabled"}},
 			"server.public.read_local":         {{Key: "server.public.enabled"}},
 			"server.public.local_root":         {{Key: "server.public.enabled"}},
@@ -125,6 +127,7 @@ func registerServerConfigDefinition0() {
 			{Prefix: "server", Key: "poppy", Help: "publish /.well-known/poppy.json for Personal Agent Protocol clients; the domain is server.mcp_origin's", Kind: cliparser.KindBool},
 			{Prefix: "server", Key: "poppy_name", Help: "organization name shown to a person's agent; required with server.poppy"},
 			{Prefix: "server", Key: "poppy_logo_uri", Help: "HTTPS URL of the organization's logo"},
+			{Prefix: "server", Key: "poppy_openapi", Help: "also offer server.openapi to agents in poppy.json; the MCP endpoint alone describes every operation", Kind: cliparser.KindBool},
 			{Prefix: "server", Key: "public.enabled", Kind: cliparser.KindBool},
 			{Prefix: "server", Key: "public.mount"},
 			{Prefix: "server", Key: "public.read_local", Kind: cliparser.KindBool},
@@ -157,6 +160,7 @@ func registerServerConfigDefinition0() {
 			{Key: "poppy", Kind: configbind.ScaffoldBool, Help: "publish /.well-known/poppy.json for Personal Agent Protocol clients; the domain is server.mcp_origin's"},
 			{Key: "poppy_name", Kind: configbind.ScaffoldString, Help: "organization name shown to a person's agent; required with server.poppy"},
 			{Key: "poppy_logo_uri", Kind: configbind.ScaffoldString, Help: "HTTPS URL of the organization's logo"},
+			{Key: "poppy_openapi", Kind: configbind.ScaffoldBool, Help: "also offer server.openapi to agents in poppy.json; the MCP endpoint alone describes every operation"},
 			{Key: "public.enabled", Kind: configbind.ScaffoldBool, Default: "true"},
 			{Key: "public.mount", Kind: configbind.ScaffoldString, Default: "/public"},
 			{Key: "public.read_local", Kind: configbind.ScaffoldBool, Default: "false"},
@@ -306,6 +310,13 @@ func applyServerConfigDefinition0(dst any, o *configbind.Overlay) error {
 	}
 	if v, ok := o.GetString("server.poppy_logo_uri"); ok {
 		p.PoppyLogoURI = v
+	}
+	if v, ok := o.GetString("server.poppy_openapi"); ok {
+		bb, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("configbind: server.poppy_openapi: %w", err)
+		}
+		p.PoppyOpenAPI = bb
 	}
 	if v, ok := o.GetString("server.public.enabled"); ok {
 		bb, err := strconv.ParseBool(v)

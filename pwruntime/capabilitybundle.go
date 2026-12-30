@@ -16,7 +16,15 @@ import (
 //
 // The tier is what keeps that safe. A host asks a person before a destructive
 // call, decided per tool, so two operations share a tool only when the host
-// would treat them the same way.
+// would treat them the same way. Two more things are decided per tool, so
+// they split a bundle too:
+//
+//   - The scope. A token's scopes are what an agent is granted, and a bundle
+//     whose members need different scopes would be a tool the agent can call
+//     only some of the time. Operations share a tool only with the same scope.
+//   - Approval. An agent that lets the person approve per tool would approve
+//     a bundle once and then make every member's call unasked, so an
+//     operation that asks for approval is always its own tool.
 //
 // The rule lives here, below its two readers: the MCP endpoint builds the
 // list from it per request, and pw generate counts the budget from it. They
@@ -51,11 +59,17 @@ type OperationRef struct {
 	Name    string
 	Tier    ToolTier
 	AppOnly bool
+	// Scope is the OAuth scope the operation needs, empty for none.
+	Scope string
+	// Approval says the operation asks for the person's approval, which
+	// keeps it out of every bundle.
+	Approval bool
 }
 
 // ExposedTool is one tool a model sees. A tool with one member is that
 // operation, under its own name. A tool with several is a bundle, named
-// <group>.<tier>, whose action argument picks the member.
+// <group>.<tier> (with the scope after it when the group's operations of that
+// tier need different scopes), whose action argument picks the member.
 type ExposedTool struct {
 	Name    string
 	Tier    ToolTier
@@ -85,12 +99,18 @@ func BundleName(group string, tier ToolTier) string {
 
 // ExposeTools decides the tools a model sees. App-only operations are left
 // out, because a model never sees them. With bundle false, every operation is
-// its own tool. With bundle true, a group's operations of one tier share a
-// tool once there are two or more of them. A single operation keeps its own
-// name and schema, because a bundle of one would only make its call harder
-// to write.
+// its own tool. With bundle true, a group's operations of one tier and one
+// scope share a tool once there are two or more of them, and an operation
+// that asks for approval stays alone. A single operation keeps its own name
+// and schema, because a bundle of one would only make its call harder to
+// write.
 func ExposeTools(operations []OperationRef, bundle bool) []ExposedTool {
 	type key struct {
+		group string
+		tier  ToolTier
+		scope string
+	}
+	type tierKey struct {
 		group string
 		tier  ToolTier
 	}
@@ -100,18 +120,29 @@ func ExposeTools(operations []OperationRef, bundle bool) []ExposedTool {
 		if operation.AppOnly {
 			continue
 		}
-		if !bundle {
+		if !bundle || operation.Approval {
 			exposed = append(exposed, ExposedTool{Name: operation.Name, Tier: operation.Tier, Members: []string{operation.Name}})
 			continue
 		}
-		k := key{GroupOf(operation.Name), operation.Tier}
+		k := key{GroupOf(operation.Name), operation.Tier, operation.Scope}
 		groups[k] = append(groups[k], operation.Name)
+	}
+	// How many bundles each group and tier became, which decides whether a
+	// bundle's name needs its scope to tell it from its neighbour.
+	bundles := map[tierKey]int{}
+	for k, members := range groups {
+		if len(members) > 1 {
+			bundles[tierKey{k.group, k.tier}]++
+		}
 	}
 	for k, members := range groups {
 		sort.Strings(members)
 		name := members[0]
 		if len(members) > 1 {
 			name = BundleName(k.group, k.tier)
+			if k.scope != "" && bundles[tierKey{k.group, k.tier}] > 1 {
+				name += "." + scopeNamePart(k.scope)
+			}
 		}
 		exposed = append(exposed, ExposedTool{Name: name, Tier: k.tier, Members: members})
 	}
@@ -119,14 +150,29 @@ func ExposeTools(operations []OperationRef, bundle bool) []ExposedTool {
 	return exposed
 }
 
+// scopeNamePart is a scope written as a tool-name segment: MCP tool names
+// allow letters, digits, "_", "-" and ".", and a scope is often "rooms:bid".
+func scopeNamePart(scope string) string {
+	var b strings.Builder
+	for _, r := range scope {
+		if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	return b.String()
+}
+
 // ResourceTwinRef is the OperationRef of a Resource's twin tool.
 func ResourceTwinRef(resource Resource) OperationRef {
-	return OperationRef{Name: resource.Name, Tier: TierRead}
+	return OperationRef{Name: resource.Name, Tier: TierRead, Scope: resource.Scope}
 }
 
 // ToolRef is the OperationRef of a Tool.
 func ToolRef(tool Tool) OperationRef {
-	return OperationRef{Name: tool.Name, Tier: TierOf(tool.Annotations), AppOnly: tool.Visibility == VisibleToAppOnly}
+	return OperationRef{Name: tool.Name, Tier: TierOf(tool.Annotations), AppOnly: tool.Visibility == VisibleToAppOnly,
+		Scope: tool.Scope, Approval: tool.Approval}
 }
 
 // ExposureConflict reports an operation whose name is also a bundle name or a

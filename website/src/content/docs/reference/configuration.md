@@ -109,6 +109,7 @@ environment variable.
 | `poppy` | `false` | publish `/.well-known/poppy.json` for Personal Agent Protocol clients; the domain is `mcp_origin`'s |
 | `poppy_name` | *(empty)* | organization name shown to a person's agent; required with `poppy` |
 | `poppy_logo_uri` | *(empty)* | HTTPS URL of the organization's logo |
+| `poppy_openapi` | `false` | also list `openapi` in `poppy.json`; the MCP endpoint alone already describes every operation |
 | `public.enabled` | `true` | serve the embedded static assets |
 | `public.mount` | `"/public"` | where they are mounted |
 | `public.read_local` | `false` | read from disk instead of the embedded tree |

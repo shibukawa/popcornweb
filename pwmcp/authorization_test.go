@@ -11,7 +11,14 @@ import (
 
 func protectedEndpoint(t *testing.T) *Endpoint {
 	t.Helper()
-	set := bundleSet() // users.update needs users:admin; the rest need nothing
+	set := bundleSet()
+	// users.promote needs users:admin; the rest need nothing. Its scope keeps
+	// it out of the users.write bundle, so it is a tool of its own.
+	set.RegisterTool(pwruntime.Tool{Name: "users.promote", Scope: "users:admin", InputSchema: `{"type":"object"}`,
+		Annotations: pwruntime.Annotations{Idempotent: true},
+		Call: func(context.Context, []byte) (pwruntime.ToolOutcome, error) {
+			return pwruntime.ToolOutcome{Text: "promoted"}, nil
+		}})
 	set.RegisterResource(pwruntime.Resource{
 		Name: "billing.invoice", URITemplate: "invoices/{id}", Scope: "billing:read",
 		InputSchema: `{"type":"object","properties":{"id":{"type":"integer"}}}`,
@@ -133,9 +140,9 @@ func TestProtectedEndpointChallengesAnonymousCallers(t *testing.T) {
 func TestProtectedEndpointChecksScopes(t *testing.T) {
 	endpoint := protectedEndpoint(t)
 
-	// Without users:admin, the write bundle offers invite only.
+	// Without users:admin, users.promote is not listed.
 	_, listed := serveAs(t, endpoint, signedIn(), MethodToolsList, "", "")
-	if strings.Contains(string(listed.Result["tools"]), `"update"`) {
+	if strings.Contains(string(listed.Result["tools"]), `users.promote`) {
 		t.Errorf("an action outside the caller's scopes was listed: %s", listed.Result["tools"])
 	}
 	_, allowed := serveAs(t, endpoint, signedIn(), MethodToolsCall, "users.write",
@@ -148,7 +155,7 @@ func TestProtectedEndpointChecksScopes(t *testing.T) {
 	for _, testCase := range []struct {
 		name, method, target, params, scope string
 	}{
-		{"a bundled action", MethodToolsCall, "users.write", `"name":"users.write","arguments":{"action":"update","args":{"name":"x"}}`, "users:admin"},
+		{"a scoped tool", MethodToolsCall, "users.promote", `"name":"users.promote","arguments":{}`, "users:admin"},
 		{"a resource read", MethodResourcesRead, "https://app.example.com/_r/invoices/1", `"uri":"https://app.example.com/_r/invoices/1"`, "billing:read"},
 		{"a twin tool", MethodToolsCall, "billing.invoice", `"name":"billing.invoice","arguments":{"id":1}`, "billing:read"},
 	} {
@@ -164,8 +171,8 @@ func TestProtectedEndpointChecksScopes(t *testing.T) {
 	}
 
 	// With the scope, the same calls go through.
-	response, got := serveAs(t, endpoint, signedIn("users:admin"), MethodToolsCall, "users.write",
-		`"name":"users.write","arguments":{"action":"update","args":{"name":"x"}}`)
+	response, got := serveAs(t, endpoint, signedIn("users:admin"), MethodToolsCall, "users.promote",
+		`"name":"users.promote","arguments":{}`)
 	if response.Status != 200 || got.Error != nil {
 		t.Errorf("with the scope: %d %+v", response.Status, got.Error)
 	}

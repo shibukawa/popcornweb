@@ -187,6 +187,13 @@ adds an item with:
 
 The tier is what makes sharing safe. A host decides per tool whether to ask a
 person first, so a destructive operation is never bundled with a safe one. A
+Two more things are decided per tool, so they split a bundle as well. An agent
+is granted scopes, so operations share a tool only when they need the same
+scope. When a group's operations of one tier need different scopes, each scope
+gets its own bundle, named with the scope after the tier (`rooms.write.rooms_bid`
+for `rooms:bid`). And an operation with `Approval: true` is always its own tool:
+an agent that lets the person approve per tool would otherwise approve a bundle
+once and make every member's call unasked. A
 bundle's other hints are its most cautious member's: it is idempotent only if
 every member is, and open-world if any member is. The
 bundle's description lists each action with the first line of its doc comment,

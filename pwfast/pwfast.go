@@ -2,6 +2,7 @@ package pwfast
 
 import (
 	"errors"
+	"github.com/shibukawa/popcornweb/pwmcp"
 	"net/http"
 	"strconv"
 	"strings"
@@ -108,6 +109,19 @@ func WriteStatus[T any](r *fasthttp.RequestCtx, status int, value T) {
 // cost buys correctness against a fragment registered after the first read.
 func OpenAPIJSON(r *fasthttp.RequestCtx) {
 	document, err := httpbind.AssembleOpenAPI()
+	if err != nil {
+		WriteProblem(r, InternalServerError(err))
+		return
+	}
+	r.Response.Header.SetContentType("application/json; charset=utf-8")
+	r.SetStatusCode(fasthttp.StatusOK)
+	_, _ = r.Write(document)
+}
+
+// serveOpenAPIWithDirectEntries serves the document with the MCP endpoint's
+// Resources and Tools added (pwmcp.Endpoint.OpenAPIDocument).
+func serveOpenAPIWithDirectEntries(r *fasthttp.RequestCtx, mcp *pwmcp.Endpoint) {
+	document, err := mcp.OpenAPIDocument()
 	if err != nil {
 		WriteProblem(r, InternalServerError(err))
 		return

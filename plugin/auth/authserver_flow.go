@@ -183,6 +183,28 @@ func (s *authServer) redirectTo(x Exchange, redirectURI string, query url.Values
 // is shown, but its host is shown first and always, because a name is
 // whatever the client chose to call itself (threat model A5). The page may
 // not be framed, so it cannot be clickjacked.
+// unscopedAccess is the consent line for what every token can do. An
+// operation that needs the person signed in but names no scope is callable
+// with any token for this site, whatever scopes it carries, so the page says
+// so instead of "Know who you are", which undersold it.
+const unscopedAccess = "<li>Use everything on this site that needs you signed in but asks for no particular permission</li>"
+
+// consentItems lists what a grant of these scopes allows, for the consent
+// pages.
+func consentItems(scope string) string {
+	var items strings.Builder
+	for _, scope := range strings.Fields(scope) {
+		if scope == poppyBrowserScope {
+			// A website session holds every scope, so this one is the
+			// whole account, and is said so (web.unscoped).
+			return "<li><strong>Sign your browser in to this website, with full access to your account there</strong></li>"
+		}
+		items.WriteString("<li><code>" + html.EscapeString(scope) + "</code></li>")
+	}
+	items.WriteString(unscopedAccess)
+	return items.String()
+}
+
 func (s *authServer) writeConsentPage(x Exchange, client clientDocument, scope, consent, redirectURI string) {
 	host := client.Host()
 	if client.registered {
@@ -199,19 +221,7 @@ func (s *authServer) writeConsentPage(x Exchange, client clientDocument, scope, 
 	if name == "" {
 		name = host
 	}
-	var items strings.Builder
-	for _, scope := range strings.Fields(scope) {
-		if scope == poppyBrowserScope {
-			// A website session holds every scope, so this one is the
-			// whole account, and is said so (web.unscoped).
-			items.WriteString("<li><strong>Sign your browser in to this website, with full access to your account there</strong></li>")
-			continue
-		}
-		items.WriteString("<li><code>" + html.EscapeString(scope) + "</code></li>")
-	}
-	if items.Len() == 0 {
-		items.WriteString("<li>Know who you are</li>")
-	}
+	items := consentItems(scope)
 	formTarget := "'self'"
 	if parsed, err := url.Parse(redirectURI); err == nil && parsed.Host != "" {
 		// The decision redirects to the client, and a browser applies
@@ -233,7 +243,7 @@ func (s *authServer) writeConsentPage(x Exchange, client clientDocument, scope, 
 		`<h1>Allow access?</h1>` +
 		`<p><span class="host">` + html.EscapeString(host) + `</span> (` + html.EscapeString(name) + `) is asking to act as you.</p>` +
 		unverified +
-		`<p>It will be able to:</p><ul>` + items.String() + `</ul>` +
+		`<p>It will be able to:</p><ul>` + items + `</ul>` +
 		`<form method="post" action="` + authorizePath + `">` +
 		`<input type="hidden" name="consent" value="` + html.EscapeString(consent) + `">` +
 		`<button type="submit" name="decision" value="approve">Allow</button>` +

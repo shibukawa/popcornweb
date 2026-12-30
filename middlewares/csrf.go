@@ -85,7 +85,7 @@ func CSRF(config CSRFConfig, cookie session.CookieOptions, sameSite http.SameSit
 				next.ServeHTTP(w, r)
 				return
 			}
-			if pwruntime.CSRFHeaderCredential(r.Header.Get("Authorization")) {
+			if pwruntime.CSRFHeaderCredential(r.Header.Get("Authorization")) || pwruntime.CSRFPoppySession(r.Header.Get("Poppy-Session")) {
 				next.ServeHTTP(w, r)
 				return
 			}

@@ -35,10 +35,18 @@ poppy_logo_uri = "https://shop.example.com/logo.png"
 ```
 
 すると `https://shop.example.com/.well-known/poppy.json` が、組織とそのドメイン
-（`mcp_origin` から取ります）、サイトの API としての MCP エンドポイントと OpenAPI の文書、
-そしてサイトが人をサインインさせるなら、認可サーバーと操作が宣言するすべての OAuth スコープを
-返します。文書は公開されていて、どの guard よりも上で配信します。エージェントは、資格情報を
-持つ前にこれを読むからです。
+（`mcp_origin` から取ります）、サイトの API としての MCP エンドポイント、そしてサイトが人を
+サインインさせるなら、認可サーバーと操作が宣言するすべての OAuth スコープを返します。文書は
+公開されていて、どの guard よりも上で配信します。エージェントは、資格情報を持つ前にこれを
+読むからです。
+
+OpenAPI の文書は、`server.poppy_openapi` を有効にしない限り MCP エンドポイントと並べて
+載せません。どちらも同じ操作を記述するので、両方を読んだエージェントはコンテキストを二重に
+使ってしまいます。OpenAPI しか話さないエージェントのために有効にしてください。そこには
+すべての Resource が `GET /_r/<template>` として、モデルが呼べるすべての Tool が
+`POST /_tool/<name>` として、スキーマ、必要なスコープ、承認を求める操作には
+`x-popcornweb-approval` とともに載っています。MCP エンドポイントのないサイトは、どちらに
+しても OpenAPI の文書を載せます。
 
 ## 各スコープで何ができると伝えるか
 
@@ -66,6 +74,13 @@ var ListOptions = pw.ResourceOptions{Title: "Your orders", Scope: "orders:read",
 ください。エージェントはこれを見て、人がこれから何を許すのかを伝えます。印が欠けると、
 実際より軽く伝わってしまいます。
 
+サインインが要るのにスコープを名指ししない操作は、これらの説明のどこにも出てきません。
+それでも、人がどのスコープを許したかにかかわらず、サイトのどのトークンでも呼べます。同意画面は
+そのことを独立した一行で伝え、`server.poppy` とサインインが有効なら起動時のログがそうした操作を
+並べ、`pw check` は [PW0439](/ja/appendix/diagnostics/#pw0439-operations-that-need-sign-in-name-no-scope-while-serverpoppy-is-on)
+として報告します。すべての Tool と、`Public` でないすべての Resource に `Scope` を付けて
+ください。そうすれば、エージェントが許されるものと人に見せたものが一致します。
+
 ## サインイン
 
 `server.mcp_authorization_servers` が発行者を指定していると、文書はそれを名指しし、
@@ -89,6 +104,10 @@ Poppy は文書を信頼する前に、これを確かめます。
 伝えるのはそれだけで、理由はログに残します。送られてきた `Poppy-Version` と `Poppy-Extensions`
 も一緒にです。`aud` の誤り、この URL でない `htu`、エージェントの鍵で検証できない委任などです。
 エージェントが接続できないときは、まずこの記録を見てください。
+
+`Poppy-Session` を運ぶリクエストには、CSRF トークンを確かめません。このヘッダーはページが
+ブラウザーに別のサイトへ送らせられないもので、その中のセッションはそのリクエスト一つのために
+署名されています。フォームでトークンが果たす役目を、これが果たします。
 
 検証に通ったセッションは、誰もサインインさせずに、エージェントのユーザーを識別します。呼び出し元は
 仮名です。`pwruntime.IdentityOf(ctx)` は `pwruntime.IdentityPseudonymous` で、スコープは持たず、

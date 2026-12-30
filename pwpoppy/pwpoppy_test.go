@@ -68,8 +68,9 @@ func TestTheDocumentDescribesTheSite(t *testing.T) {
 		document.Organization.Domain != "shop.example.com" || document.Organization.LogoURI != "https://shop.example.com/logo.png" {
 		t.Errorf("organization: %+v", document)
 	}
-	if len(document.APIs) != 2 || document.APIs[0].Type != "mcp" || document.APIs[0].URL != "https://shop.example.com/mcp" ||
-		document.APIs[1].Type != "openapi" || document.APIs[1].URL != "https://shop.example.com/openapi.json" {
+	// The MCP endpoint alone: the OpenAPI document describes the same
+	// operations, and is offered only when asked for.
+	if len(document.APIs) != 1 || document.APIs[0].Type != "mcp" || document.APIs[0].URL != "https://shop.example.com/mcp" {
 		t.Errorf("apis: %+v", document.APIs)
 	}
 	if document.Auth.Issuer != "https://shop.example.com" {
@@ -227,5 +228,17 @@ func TestAWebsiteThatJoinsBrowsers(t *testing.T) {
 	}
 	if len(s.AuthorizationServers) > 0 && document.Auth.Scopes[BrowserSignInScope] == "" {
 		t.Errorf("scopes = %v", document.Auth.Scopes)
+	}
+}
+
+func TestTheOpenAPIDocumentIsOfferedWhenAsked(t *testing.T) {
+	s := settings()
+	s.OfferOpenAPI = true
+	discovery, err := New(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body := string(discovery.Serve(http.MethodGet, DocumentPath).Body); !strings.Contains(body, `"type":"openapi","url":"https://shop.example.com/openapi.json"`) {
+		t.Errorf("%s", body)
 	}
 }

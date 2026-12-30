@@ -115,6 +115,10 @@ type ServerConfig struct {
 	PoppyName string `key:"poppy_name" dependon:".poppy" help:"organization name shown to a person's agent; required with server.poppy"`
 	// PoppyLogoURI is the organization's logo, an HTTPS URL.
 	PoppyLogoURI string `key:"poppy_logo_uri" dependon:".poppy" help:"HTTPS URL of the organization's logo"`
+	// PoppyOpenAPI lists the OpenAPI document in poppy.json beside the MCP
+	// endpoint. It is off because both describe the same operations, and an
+	// agent offered two descriptions may read both.
+	PoppyOpenAPI bool `key:"poppy_openapi" dependon:".poppy" help:"also offer server.openapi to agents in poppy.json; the MCP endpoint alone describes every operation"`
 	// Public serves the application's embedded static assets.
 	Public PublicConfig `help:"framework-owned static asset endpoint"`
 }

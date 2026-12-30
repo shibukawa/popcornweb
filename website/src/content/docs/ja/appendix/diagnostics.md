@@ -466,6 +466,13 @@ sidebar:
 - **読むもの**: プロジェクトのファイル
 - **直し方**: leave the value empty in .env.example and put it in .env or .env.{env}, which git ignores
 
+### PW0439: operations that need sign-in name no scope while server.poppy is on
+
+- **深刻度**: warning
+- **対象**: すべての環境
+- **読むもの**: マージ済み設定、プロジェクトのファイル
+- **直し方**: give each Tool, and each Resource that is not Public, a Scope in its Options, so an agent's grant names what it may do
+
 ## 本番前チェック (PW05xx)
 
 公開前のチェックリストを、読むものではなく走らせるものにしたもの。診断対象が `dev` のあいだは何も言いません。

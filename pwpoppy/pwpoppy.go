@@ -28,6 +28,7 @@ package pwpoppy
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
 	"net/http"
 	"net/url"
@@ -65,6 +66,11 @@ type Settings struct {
 	// point at here.
 	MCPPath     string
 	OpenAPIPath string
+	// OfferOpenAPI lists the OpenAPI document beside the MCP endpoint
+	// (server.poppy_openapi). Without it the document is offered only when
+	// there is no MCP endpoint: both describe the same operations, and an
+	// agent offered two may read both.
+	OfferOpenAPI bool
 	// AuthorizationServers is server.mcp_authorization_servers. With none,
 	// the documents offer no sign-in.
 	AuthorizationServers []string
@@ -194,7 +200,7 @@ func New(settings Settings) (*Discovery, error) {
 	document := map[string]any{
 		"protocol_version": ProtocolVersion,
 		"organization":     organization(settings.Name, settings.LogoURI, parsed),
-		"apis":             apis(origin, settings.MCPPath, settings.OpenAPIPath),
+		"apis":             apis(origin, settings.MCPPath, openAPIOffered(settings)),
 	}
 	if auth := authSection(settings.AuthorizationServers, scopes); auth != nil {
 		document["auth"] = auth
@@ -204,6 +210,12 @@ func New(settings Settings) (*Discovery, error) {
 		if tool.Approval {
 			approvals = true
 			break
+		}
+	}
+	if len(settings.AuthorizationServers) > 0 {
+		if unscoped := UnscopedOperations(set); len(unscoped) > 0 {
+			slog.Default().Warn("operations need sign-in and name no scope, so any agent's token for this site may call them; give them a Scope (pw check PW0439)",
+				"operations", strings.Join(unscoped, ", "))
 		}
 	}
 	discovery := &Discovery{base: document, origin: origin, approvals: approvals, signIn: len(settings.AuthorizationServers) > 0}
@@ -230,6 +242,26 @@ func New(settings Settings) (*Discovery, error) {
 		}
 	}
 	return discovery, nil
+}
+
+// UnscopedOperations lists the operations an agent's grant covers without
+// naming them: each Tool, and each Resource that is not Public, with no
+// Scope. A token for the site may call them whatever scopes it was given,
+// which is what the consent page tells the person as well.
+func UnscopedOperations(set *pwruntime.CapabilitySet) []string {
+	var names []string
+	for _, tool := range set.Tools() {
+		if tool.Scope == "" {
+			names = append(names, tool.Name)
+		}
+	}
+	for _, resource := range set.Resources() {
+		if resource.Scope == "" && !resource.Public {
+			names = append(names, resource.Name)
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 // Handles reports whether a path is one of the documents, so a transport can
@@ -278,6 +310,14 @@ func organization(name, logo string, origin *url.URL) map[string]any {
 		section["logo_uri"] = logo
 	}
 	return section
+}
+
+// openAPIOffered is the OpenAPI path poppy.json lists, or "".
+func openAPIOffered(settings Settings) string {
+	if settings.MCPPath != "" && !settings.OfferOpenAPI {
+		return ""
+	}
+	return settings.OpenAPIPath
 }
 
 func apis(origin, mcpPath, openAPIPath string) []map[string]string {

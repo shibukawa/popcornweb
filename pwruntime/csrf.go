@@ -223,6 +223,14 @@ func CSRFHeaderCredential(authorization string) bool {
 	return found && strings.EqualFold(scheme, "Bearer") && strings.TrimSpace(token) != ""
 }
 
+// CSRFPoppySession reports a request carrying a Personal Agent Protocol
+// Session header, which the cross-site check also lets through, for the same
+// reason: a page on another site cannot add the header without a preflight,
+// so the agent that signed it sent the request. An agent that has not signed
+// in carries no Authorization header and no session to bind a token to. A
+// header that does not verify is refused by the authentication that follows.
+func CSRFPoppySession(header string) bool { return strings.TrimSpace(header) != "" }
+
 // CSRFSafeMethod reports whether a method is one the cross-site check lets
 // through — GET, HEAD, and OPTIONS, the set HTTP defines as not changing
 // state. TRACE is deliberately absent: nothing in this framework routes it,

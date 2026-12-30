@@ -155,7 +155,7 @@ func buildRuntimeHandler(handler http.Handler, server ServerConfig, security Sec
 	}
 	poppy, err := pwpoppy.New(pwpoppy.Settings{
 		Enabled: server.Poppy, Origin: server.MCPOrigin, Name: server.PoppyName, LogoURI: server.PoppyLogoURI,
-		MCPPath: server.MCP, OpenAPIPath: server.OpenAPI,
+		MCPPath: server.MCP, OpenAPIPath: server.OpenAPI, OfferOpenAPI: server.PoppyOpenAPI,
 		AuthorizationServers: server.MCPAuthorizationServers, Development: pwconfig.Development(),
 	})
 	if err != nil {
@@ -299,10 +299,15 @@ func documentationEndpoints(next http.Handler, config ServerConfig, catalog pwru
 			// property of the document rather than a decision a deployment
 			// should have to make about a description it already published.
 			w.Header().Set(pwruntime.OpenAPIDocumentOrigin.Name, pwruntime.OpenAPIDocumentOrigin.Value)
+			serve := OpenAPIJSON
+			if mcp != nil {
+				// The Resources and Tools are described beside the handlers.
+				serve = mcp.ServeOpenAPI
+			}
 			if r.Method == http.MethodHead {
-				OpenAPIJSON(headResponseWriter{ResponseWriter: w}, r)
+				serve(headResponseWriter{ResponseWriter: w}, r)
 			} else {
-				OpenAPIJSON(w, r)
+				serve(w, r)
 			}
 			return
 		case apiDoc != nil && r.URL.Path == config.APIDocPath:

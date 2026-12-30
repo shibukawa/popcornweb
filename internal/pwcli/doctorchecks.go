@@ -18,6 +18,7 @@ import (
 	"github.com/shibukawa/popcornweb/internal/dotenv"
 	"github.com/shibukawa/popcornweb/internal/pwcheck"
 	"github.com/shibukawa/popcornweb/internal/pwenv"
+	"github.com/shibukawa/popcornweb/internal/pwgen"
 	"github.com/shibukawa/popcornweb/internal/pwmigrate"
 	"github.com/shibukawa/popcornweb/plugin/auth"
 )
@@ -489,6 +490,46 @@ func (r *checkRun) checkEnvironmentValues() {
 		r.report(pwcheck.TelemetryDisabled, "observability.otel.enabled is false", "observability.otel.enabled")
 	}
 	r.checkAPICatalog()
+	r.checkPoppyScopes()
+}
+
+// checkPoppyScopes reports the operations an agent's grant would cover
+// without naming them: with server.poppy and sign-in on, a Tool or a
+// non-public Resource that has no Scope is callable with any token for the
+// site. The runtime logs the same list at startup (pwpoppy.New).
+func (r *checkRun) checkPoppyScopes() {
+	if !r.Config.enabled("server.poppy") || len(configList(r.Config.raw("server.mcp_authorization_servers"))) == 0 {
+		return
+	}
+	directories, err := capabilityPackages(r.Root, r.State.config.Generate)
+	if err != nil {
+		return
+	}
+	var unscoped []string
+	for _, directory := range directories {
+		purposes := directoryPurposes(r.Root, r.State.config.Generate, directory)
+		kind, ok := purposes.capabilityKind()
+		if !ok {
+			continue
+		}
+		capabilities, err := pwgen.ScanCapabilities(directory, kind, purposes.capabilityPrefix)
+		if err != nil {
+			continue
+		}
+		for _, c := range capabilities {
+			if c.Scope == "" && !(c.Kind == pwgen.KindResource && c.Public) {
+				unscoped = append(unscoped, c.ID)
+			}
+		}
+	}
+	if len(unscoped) == 0 {
+		return
+	}
+	sortStrings(unscoped)
+	r.report(pwcheck.PoppyUnscopedOperation,
+		fmt.Sprintf("%d operations need sign-in and name no scope, so any agent's token may call them: %s",
+			len(unscoped), strings.Join(unscoped, ", ")),
+		"server.poppy")
 }
 
 // checkAPICatalog reports the two ways the RFC 9727 endpoint is turned on and

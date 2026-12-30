@@ -313,18 +313,12 @@ func (s *authServer) writeDeviceConsentPage(x Exchange, client clientDocument, s
 	if name == "" {
 		name = client.Host()
 	}
-	var items strings.Builder
-	for _, scope := range strings.Fields(scope) {
-		items.WriteString("<li><code>" + html.EscapeString(scope) + "</code></li>")
-	}
-	if items.Len() == 0 {
-		items.WriteString("<li>Know who you are</li>")
-	}
+	items := consentItems(scope)
 	s.writeDevicePage(x, "Allow access?",
 		`<h1>Allow access?</h1>`+
 			`<p><span class="host">`+html.EscapeString(client.Host())+`</span> (`+html.EscapeString(name)+`) is asking to act as you.</p>`+
 			`<p>Only allow it if you started this on your own device or agent.</p>`+
-			`<p>It will be able to:</p><ul>`+items.String()+`</ul>`+
+			`<p>It will be able to:</p><ul>`+items+`</ul>`+
 			`<form method="post" action="`+verificationPath+`">`+
 			`<input type="hidden" name="consent" value="`+html.EscapeString(consent)+`">`+
 			`<button type="submit" name="decision" value="approve">Allow</button>`+

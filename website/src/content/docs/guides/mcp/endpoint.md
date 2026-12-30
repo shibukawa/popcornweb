@@ -75,7 +75,9 @@ Resource URIs are built from it. A Resource's URI is
 `<mcp_origin>/_r/<template>`, such as `http://127.0.0.1:8082/_r/todos`, and an
 MCP resource URI is only meaningful as an absolute one. Because the same URI is
 also a URL that `GET` answers, `https://` in a resource URI keeps its promise
-that the client can fetch it directly.
+that the client can fetch it directly. With `server.openapi` set, the OpenAPI
+document describes these entries too, every Resource under `GET /_r/` and every
+Tool a model may call under `POST /_tool/`, beside the handlers.
 
 It is also the one browser `Origin` the endpoint admits. A request whose
 `Origin` header names any other origin is refused with `403` before the protocol
