@@ -134,11 +134,13 @@ Poppy の有無で検査を変えない。Poppy は常に有効だからであ�
 AI と人の両方を第一の利用者とするので、MCP エンドポイントと Poppy の文書は、どのアプリでも常に出す。切る設定は置かない。
 
 - `server.mcp` は、エンドポイントのパスだけを決める。既定は `/mcp` で、空にはできない。
-- `server.poppy` は削除する。`/.well-known/poppy.json` は常に出す。`poppy_name`、`poppy_logo_uri`、`poppy_openapi` は残す。
+- `server.poppy` は削除する。`/.well-known/poppy.json` は常に出す。
+- Poppy の設定は `server` から出して、独立した `[poppy]` の節にする。残すのは `poppy.name` と `poppy.logo_uri` だけである。
+- `server.poppy_openapi` は削除する。このフレームワークはアプリを Tool と Resource で組み立てるので、エージェントへの入口は MCP エンドポイント一つである。`poppy.json` の `apis` には MCP だけを載せる。`server.openapi` の文書は、手書きのハンドラーと、OpenAPI で読みたいクライアントのために残すが、エージェントには案内しない。
 - `server.mcp_origin` は `server.origin` に改名する。MCP だけでなく、Poppy、OpenAPI、Resource の URI、開発用 IdP の発行者 (§7) のすべてが使う、サイトの公開オリジンだからである。
   - 開発 (`dev`) では、空なら `http://localhost:<port>` を使う。
   - それ以外では必須とする。空なら起動を拒み、`pw check` もエラーにする。リクエストから推測しないのは今までどおりである (DNS リバインディングへの守り)。
-- `server.poppy_name` が空なら、アプリの名前を使う。`pw check` は、組織の表示名を設定するよう注記を出す。`pw init` の雛形は、プロジェクト名で埋める。
+- `poppy.name` が空なら、アプリの名前を使う。`pw check` は、組織の表示名を設定するよう注記を出す。`pw init` の雛形は、プロジェクト名で埋める。
 - Resource も Tool もないアプリでも、エンドポイントは空の一覧を返す。`pw check` は、エージェントに見せる操作がないことを注記する。
 - 影響: MCP を使っていなかった例 (`helloworld`、`todo` など) と、テストの土台 (fixture) は、すべて `origin` を持つようになる。Origin の検査が全アプリにかかるので、別のオリジンからのリクエストを前提にしていたテストは直す。
 
