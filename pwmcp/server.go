@@ -204,8 +204,11 @@ func (s *Server) Serve(ctx context.Context, request Request) Response {
 		return errorResponse(envelope.ID, metaErr)
 	}
 	if !supported(meta.ProtocolVersion) {
+		s.logger.InfoContext(ctx, "MCP request of an unsupported protocol version",
+			"method", envelope.Method, "protocol_version", meta.ProtocolVersion)
 		return errorResponse(envelope.ID, unsupportedVersion(meta.ProtocolVersion))
 	}
+	s.logRequest(ctx, envelope.Method, meta)
 	if err := checkHeaders(header, envelope.Method, envelope.Params, meta.ProtocolVersion); err != nil {
 		return errorResponse(envelope.ID, err)
 	}
@@ -440,4 +443,15 @@ func errorResponse(id json.RawMessage, failure *Error) Response {
 		status = 200
 	}
 	return Response{Status: status, ContentType: "application/json", Body: body, WWWAuthenticate: failure.WWWAuthenticate}
+}
+
+// logRequest records, at debug level, which client sent a request of the
+// stateless revision and on which version, since no handshake records it.
+func (s *Server) logRequest(ctx context.Context, method string, meta RequestMeta) {
+	client := Implementation{}
+	if meta.ClientInfo != nil {
+		client = *meta.ClientInfo
+	}
+	s.logger.DebugContext(ctx, "MCP request", "method", method, "protocol_version", meta.ProtocolVersion,
+		"client_name", client.Name, "client_version", client.Version)
 }

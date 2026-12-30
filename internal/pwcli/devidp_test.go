@@ -195,3 +195,40 @@ func TestRejectDevelopmentImportsIgnoresAnUnlistableGraph(t *testing.T) {
 		t.Fatalf("expected the build to report its own diagnostics, got %v", err)
 	}
 }
+
+// Behind a tunnel the provider names the tunnel's URL, while it listens on
+// loopback at the fixed port the tunnel forwards to.
+func TestDevIdentityProviderNamesAnIssuerBehindATunnel(t *testing.T) {
+	root := writeProject(t, map[string]string{
+		"popcornweb.toml": idpProject + "port = 18391\nissuer = \"https://dev.example.ts.net:8443/\"\n",
+		"devidp.toml":     idpRoster,
+	})
+	config, err := loadProjectConfig(root)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if config.IdP.Issuer != "https://dev.example.ts.net:8443" {
+		t.Fatalf("issuer = %q", config.IdP.Issuer)
+	}
+	idp, err := startDevIdentityProvider(t.Context(), root, config, &bytes.Buffer{})
+	if err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	defer idp.close()
+	if idp.server.Issuer() != "https://dev.example.ts.net:8443" {
+		t.Errorf("provider issuer = %q", idp.server.Issuer())
+	}
+}
+
+func TestLoadProjectConfigRejectsAnIdPIssuerItCannotServe(t *testing.T) {
+	for name, extra := range map[string]string{
+		"a path":        "port = 18391\nissuer = \"https://dev.example.ts.net/idp\"\n",
+		"no scheme":     "port = 18391\nissuer = \"dev.example.ts.net\"\n",
+		"no fixed port": "issuer = \"https://dev.example.ts.net\"\n",
+	} {
+		root := writeProject(t, map[string]string{"popcornweb.toml": idpProject + extra})
+		if _, err := loadProjectConfig(root); err == nil || !strings.Contains(err.Error(), "dev.idp.issuer") {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+}

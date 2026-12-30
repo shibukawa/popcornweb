@@ -99,7 +99,7 @@ func decodeSession(id string) legacySession {
 // read and checked already.
 func (s *Server) serveLegacy(ctx context.Context, header func(string) string, id json.RawMessage, method string, params json.RawMessage) Response {
 	if method == MethodInitialize {
-		return s.initialize(id, params)
+		return s.initialize(ctx, id, params)
 	}
 	session := decodeSession(header(HeaderSessionID))
 	version := headerValue(header, HeaderProtocolVersion)
@@ -137,10 +137,11 @@ func (s *Server) serveLegacy(ctx context.Context, header func(string) string, id
 
 // initialize answers the 2025 handshake, and returns the session ID that
 // carries what the client declared.
-func (s *Server) initialize(id json.RawMessage, params json.RawMessage) Response {
+func (s *Server) initialize(ctx context.Context, id json.RawMessage, params json.RawMessage) Response {
 	var request struct {
 		ProtocolVersion string             `json:"protocolVersion"`
 		Capabilities    ClientCapabilities `json:"capabilities"`
+		ClientInfo      Implementation     `json:"clientInfo"`
 	}
 	if len(params) > 0 && json.Unmarshal(params, &request) != nil {
 		return errorResponse(id, invalidParams("params must be an initialize request"))
@@ -149,6 +150,11 @@ func (s *Server) initialize(id json.RawMessage, params json.RawMessage) Response
 	if slices.Contains(legacyVersions, request.ProtocolVersion) {
 		version = request.ProtocolVersion
 	}
+	// Which client connected, and on what terms, is what an interoperability
+	// problem is first diagnosed from.
+	s.logger.InfoContext(ctx, "MCP client initialized",
+		"client_name", request.ClientInfo.Name, "client_version", request.ClientInfo.Version,
+		"requested_version", request.ProtocolVersion, "protocol_version", version)
 	result, err := json.Marshal(struct {
 		ProtocolVersion string             `json:"protocolVersion"`
 		Capabilities    ServerCapabilities `json:"capabilities"`
