@@ -72,9 +72,9 @@ var Access = pw.PageAccess{SignIn: pw.SignInOptional}
 - MCP Apps のホストに描くとき (トークンの下) も同じ判定を使う。トークンは、宣言の `Scope` を持っていなければならない。
 - Poppy の仮名のセッション (`IdentityPseudonymous`) は、未サインインとして扱う。`SignInOptional` のページは、未サインインの版を描く。
 
-### 3.4 「無い」を書くテンプレートの手段 (tinybind への依頼)
+### 3.4 「無い」を書くテンプレートの手段
 
-今の `load` は、失敗するとページ全体を失敗させる。`SignInOptional` には、失敗を「無い」に変えられる `load` が要る。たとえば次のような形である (構文は tinybind 側の判断に任せる)。
+tinybind v0.6.8 で入った (依頼: `docs/tinybind-go-optional-load-request.md`)。
 
 ```text
 load viewer? = me.Get()
@@ -82,12 +82,14 @@ load viewer? = me.Get()
 {if viewer}
   <p>{viewer.DisplayName}</p>
 {else}
-  <a href="/auth/login">Sign in to bid</a>
+  <a href="/auth/login?next=/">Sign in to bid</a>
 {/if}
 ```
 
-- 「無い」にするかどうかは、フレームワークの load hook が決める。tinybind は、hook が返した「無い」を受け取り、テンプレートでは値の有無として見せるだけでよい。
-- 依頼文は `docs/tinybind-go-optional-load-request.md` に書く。tinybind の対応までは、`SignInOptional` のページはサインインの要る `load` を持てない (生成時のエラー)。代わりに、ページの外部関数 (`external`) が未サインインを判断する、という回避策を書いておく。
+- `load name? = ...` の値は `Out?` 型で、`{if viewer}` の中でだけ読める (絞り込み)。
+- 「無い」にする失敗は、フレームワークが `htmlbind.WithAbsentLoad` で決める。pw の規則は「サインインすれば読める」(`pwruntime.SignInRequired`) である。load hook の拒否にも、Resource の関数が自分で返したエラーにも効く。
+- `SignInOptional` のページだけがこの規則を入れる。他のページでは、`?` の load も普通の load と同じく失敗する。
+- 生成の報告には `LoadRef.Optional` (その load が「無い」になれるか) と `ActionRef.Guards` (フォームを囲む有無の分岐) が載る。§4 の検査はこれを使う。
 
 ## 4. 生成時の検査 (`pw generate`)
 
@@ -96,12 +98,12 @@ load viewer? = me.Get()
 | ページの宣言 | 要るかもしれない `load` があるとき |
 | --- | --- |
 | `SignInNone` | エラー。`SignInOptional` にして未サインインの表示を書くか、`SignInRequired` にするかを求める |
-| `SignInOptional` | その `load` が「無い」を受け取る形 (§3.4) でなければエラー |
+| `SignInOptional` | その `load` が `?` (§3.4) でなければエラー |
 | `SignInRequired` | 問題なし |
 
 これで、うっかり全部をサインイン必須にすることも、うっかり未サインインで壊れることも、生成の段階で止まる。
 
-ページのフォームが、サインインの要る Tool を名指ししている場合も見る。`SignInOptional` のページで、そのフォームが「値がある」側の分岐の外にあれば注記を出す。未サインインの人が押すと、Tool が 401 で拒むからである。
+ページのフォームが、サインインの要る Tool を名指ししている場合も見る。`SignInOptional` のページで、そのフォームの `Guards` が空 (有無の分岐の外) なら注記を出す。未サインインの人が押すと、Tool が 401 で拒むからである。
 
 ## 5. `pw check` の検査
 
@@ -162,17 +164,13 @@ AI と人の両方を第一の利用者とするので、MCP エンドポイン�
 
 ## 10. 進め方
 
-1. tinybind への依頼文 (§3.4)
-2. フレームワークの PR (1): MCP と Poppy を常に有効に、`server.origin` (§7.5)。影響が広いので単独の PR にする
-3. フレームワークの PR (2): `pw.PageAccess`、実行時の判定と 401 のページ、生成時の検査 (§4 のうち `SignInNone` と `SignInRequired`)、`pw check` (§5)、`auth.protection` の扱い (§6)、ドキュメント
+1. tinybind v0.6.8 への更新 (#59)
+2. フレームワークの PR (1): MCP と Poppy を常に有効に、`server.origin`、`[poppy]` (§7.5)。影響が広いので単独の PR にする
+3. フレームワークの PR (2): `pw.PageAccess` の三つの種類、実行時の判定と 401 のページ、`WithAbsentLoad`、生成時の検査 (§4)、`pw check` (§5)、`auth.protection` の扱い (§6)、ドキュメント
 4. フレームワークの PR (3): 開発用 IdP を同じオリジンに (§7)
-5. tinybind の対応のあと: `SignInOptional` の「無い」の受け取りと、その検査
-6. 例の PR (§8)
-
-`SignInOptional` だけが tinybind を待つ。待つ間に 2 から 4 を進め、例は最後にまとめて直す。tinybind の対応が先に出たら、5 を 3 に入れる。
+5. 例の PR (§8)
 
 ## 11. 決めていないこと
 
 - ディレクトリ単位の宣言の置き場所 (§3.2)
-- `SignInOptional` のテンプレートの構文 (§3.4。tinybind の判断)
 - 静的に読めない `Authorize` (未サインインを許すもの) を、検査でどう扱うか。今は控えめに、要るかもしれない側に入れる。誤検出が多ければ、`Authorize` の宣言に「未サインインも許す」の印を足す
