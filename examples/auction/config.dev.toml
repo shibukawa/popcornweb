@@ -78,13 +78,9 @@ post_login_path = "/"
 # the bytes has no basis to make that statement.
 session.ttl = "12h"
 session.idle_timeout = "1h"
-# Opt in per path; everything else stays public. This is the pages' sign-in
-# requirement: an anonymous visitor to the lobby or a room is sent to the login
-# before the page runs, so no page carries a check of its own. MCP, /_r/ and
-# /_tool/ are not listed: the operations behind them refuse an anonymous caller
-# themselves (internal/viewer), whichever way they are reached.
-protection.include = ["/", "/rooms", "/rooms/**"]
-protection.unauthenticated = "redirect"
+# No auth.protection: the pages declare who they are drawn for in their
+# page.go (pw.PageAccess), and the tools refuse a signed-out caller themselves
+# (internal/viewer), whichever way they are reached.
 
 [auth.oidc]
 # pw dev runs the development identity provider and injects AUTH_OIDC_ISSUER,

@@ -1,15 +1,14 @@
 // Package viewer answers who is asking, for the resources/ and tools/ trees.
 //
-// Every operation in this application acts for a signed-in person: the rooms
-// they see are marked with whether they host or joined each one, and every
-// change is recorded against their account. So every Resource and Tool
-// declares SignedIn as its Authorize, and reads the account with Account.
+// Anyone may look at the rooms, signed in or not. Every change is recorded
+// against an account, so every Tool declares SignedIn as its Authorize and
+// reads the account with Account. The rooms a signed-in person reads are
+// marked with whether they host or joined each one, which AccountID supplies,
+// and which a signed-out reader sees unmarked.
 //
-// The browser's sign-in requirement is configuration ([auth]
-// protection.include), which sends a visitor to the login before a page runs.
-// That covers the page paths only. MCP, GET /_r/ and POST /_tool/ reach the
-// same functions without passing a protected path, which is why the operations
-// declare the requirement as well.
+// The pages declare the same split in their page.go: the lobby and a room are
+// pw.SignInOptional, and draw a sign-in link where a signed-out visitor would
+// otherwise see a form a tool would refuse them.
 package viewer
 
 import (
@@ -37,4 +36,14 @@ func Account(ctx context.Context) (auth.SessionData, error) {
 		return auth.SessionData{}, pw.Unauthorized()
 	}
 	return user, nil
+}
+
+// AccountID is the signed-in caller's account, or empty for anyone else. A
+// Resource anyone may read uses it to mark what is the caller's own.
+func AccountID(ctx context.Context) string {
+	user, ok := auth.User(ctx)
+	if !ok {
+		return ""
+	}
+	return user.AccountID
 }

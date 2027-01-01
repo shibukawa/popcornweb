@@ -75,19 +75,17 @@ type Event struct {
 // GetURI is the Resource's address, not a page URL.
 const GetURI = "rooms/{id}"
 
-// GetOptions: what a room shows depends on who asks, so only a signed-in
-// caller reads it.
-var GetOptions = pw.ResourceOptions{Title: "Auction room", Scope: "rooms:read", Authorize: viewer.SignedIn}
+// GetOptions: anyone may read it, signed in or not, so a visitor and an agent
+// see the rooms before they sign in. It is not Public all the same: what it
+// answers marks the caller's own rooms, so no shared cache may keep it.
+var GetOptions = pw.ResourceOptions{Title: "Auction room"}
 
 // Get returns one auction room, open or closed: the item, the current bid,
 // the winner once closed, whether the caller hosts or joined it, and every bid
 // and host comment so far.
 func Get(ctx context.Context, in GetInput) (Room, error) {
-	user, err := viewer.Account(ctx)
-	if err != nil {
-		return Room{}, err
-	}
-	row, err := queries.GetAuctionRoom(ctx, in.ID, user.AccountID)
+	accountID := viewer.AccountID(ctx)
+	row, err := queries.GetAuctionRoom(ctx, in.ID, accountID)
 	if err != nil {
 		return Room{}, err
 	}

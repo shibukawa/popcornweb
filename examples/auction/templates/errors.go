@@ -1,6 +1,10 @@
 package templates
 
-import "github.com/shibukawa/popcornweb/pw"
+import (
+	"net/url"
+
+	"github.com/shibukawa/popcornweb/pw"
+)
 
 // The framework renders one of these when a request fails and the client would
 // rather have a page than a problem document. It also renders one in place of a
@@ -20,8 +24,15 @@ func init() {
 			return Error400(Error400Params{Status: problem.Status, Title: problem.Title,
 				Detail: problem.Message, Code: problem.Code, Fields: fields})
 		case 401:
+			// A page that needs an account answers with its own title and
+			// description, and where to sign in.
+			signIn, err := url.Parse(problem.SignInURL)
+			if err != nil || problem.SignInURL == "" {
+				signIn = &url.URL{}
+			}
 			return Error401(Error401Params{Status: problem.Status, Title: problem.Title,
-				Detail: problem.Message, Code: problem.Code, Fields: fields})
+				Detail: problem.Message, Code: problem.Code, Fields: fields,
+				SignIn: *signIn, CanSignIn: problem.SignInURL != ""})
 		case 403:
 			return Error403(Error403Params{Status: problem.Status, Title: problem.Title,
 				Detail: problem.Message, Code: problem.Code, Fields: fields})

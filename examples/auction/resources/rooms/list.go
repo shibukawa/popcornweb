@@ -58,20 +58,18 @@ type RoomSummary struct {
 // ListURI is the Resource's address, not a page URL.
 const ListURI = "rooms"
 
-// ListOptions: what a room shows depends on who asks, so only a signed-in
-// caller reads it.
-var ListOptions = pw.ResourceOptions{Title: "Open auction rooms", Scope: "rooms:read", Authorize: viewer.SignedIn}
+// ListOptions: anyone may read it, signed in or not, so a visitor and an agent
+// see the rooms before they sign in. It is not Public all the same: what it
+// answers marks the caller's own rooms, so no shared cache may keep it.
+var ListOptions = pw.ResourceOptions{Title: "Open auction rooms"}
 
 // List returns every open auction room, newest first, marked with whether the
 // caller hosts or joined each one.
 func List(ctx context.Context, in ListInput) (RoomList, error) {
 	_ = in
-	user, err := viewer.Account(ctx)
-	if err != nil {
-		return RoomList{}, err
-	}
+	accountID := viewer.AccountID(ctx)
 	list := RoomList{Rooms: make([]RoomSummary, 0, 16)}
-	for row, err := range queries.ListOpenRooms(ctx, user.AccountID) {
+	for row, err := range queries.ListOpenRooms(ctx, accountID) {
 		if err != nil {
 			return RoomList{}, err
 		}

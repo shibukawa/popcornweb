@@ -1,6 +1,7 @@
 // Package pages is the lobby at /. The page reads the Resources me.get and,
 // through its live feed, rooms.list, and posts its forms to the tools
 // rooms.create and rooms.join. It holds no data and no handler of its own.
+// Anyone may see it; the forms are for a signed-in person.
 package pages
 
 import (
@@ -12,7 +13,13 @@ import (
 
 	"auction/internal/lobby"
 	"auction/resources/rooms"
+
+	"github.com/shibukawa/popcornweb/pw"
 )
+
+// Access: the lobby is the top page, so it answers everyone. A signed-out
+// visitor sees the open rooms and a way to sign in where the forms would be.
+var Access = pw.PageAccess{SignIn: pw.SignInOptional}
 
 // WatchRooms is the lobby's live feed. It reads the Resource rooms.list, the
 // same function an MCP client reads, once now and again each time a tool

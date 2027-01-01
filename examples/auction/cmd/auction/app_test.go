@@ -31,8 +31,8 @@ import (
 // handlers mux, the account resolver installed, a SQLite database migrated
 // from migrations/, and a real OIDC sign-in against the development identity
 // provider pw dev runs, with the roster in devidp.toml. Nobody is signed in by
-// a shortcut, so the path protection, the account provisioning at sign-in and
-// the session are the ones a deployment has.
+// a shortcut, so the sign-in, the account provisioning at sign-in and the
+// session are the ones a deployment has.
 func TestMain(m *testing.M) {
 	// Configuration comes from the test, not from a file next to it.
 	pw.SetConfigLoadOptions(configbind.LoadOptions{
@@ -82,8 +82,6 @@ func app(t *testing.T) *testutil.Server {
 			settings.Backend = "rdb"
 			settings.Mode = "oidc_only"
 			settings.PostLoginPath = "/"
-			settings.Protection.Include = []string{"/", "/rooms", "/rooms/**"}
-			settings.Protection.Unauthenticated = "redirect"
 			settings.OIDC.Scopes = []string{"profile", "email"}
 			settings.OIDC.IdentityClaim = "sub"
 			settings.OIDC.Admission = "authenticated"
@@ -119,8 +117,8 @@ type browser struct {
 	csrf   string
 }
 
-// signIn opens the lobby as one of devidp.toml's users. The protected path
-// sends the browser through the identity provider, which signs in the
+// signIn follows the lobby's sign-in link as one of devidp.toml's users. The
+// login sends the browser through the identity provider, which signs in the
 // pre-selected user and returns it to the lobby.
 func signIn(t *testing.T, server *testutil.Server, user string) *browser {
 	t.Helper()
@@ -130,7 +128,7 @@ func signIn(t *testing.T, server *testutil.Server, user string) *browser {
 		t.Fatal(err)
 	}
 	b := &browser{t: t, base: server.URL, client: &http.Client{Jar: jar}}
-	if status, page := b.get("/"); status != http.StatusOK || !strings.Contains(page, "AUCTION ROOM") {
+	if status, page := b.get("/auth/login?next=/"); status != http.StatusOK || !strings.Contains(page, "AUCTION ROOM") || !strings.Contains(page, "Log out") {
 		t.Fatalf("%s signing in: %d\n%s", user, status, page)
 	}
 	return b
@@ -359,34 +357,41 @@ func live(t *testing.T, b *browser, path string) func() string {
 	}
 }
 
-// Nobody signed in reaches no data. A page sends the visitor to the login;
-// the JSON entry, which is not a protected path, is refused by the
-// Resource's own Authorize.
+// Anyone may look. A signed-out visitor sees the open rooms and a way to sign
+// in where the forms would be, on the lobby and in a room alike, and reads the
+// same rooms over GET /_r/. What is the caller's own stays behind sign-in.
 func TestAnonymousVisitor(t *testing.T) {
 	server := app(t)
-	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	request, err := http.NewRequest(http.MethodGet, server.URL+"/rooms/1", nil)
-	if err != nil {
-		t.Fatal(err)
+	alice := signIn(t, server, "alice")
+	alice.submit("/", "rooms.create", url.Values{"title": {"Open house"}, "subject": {"Clock"}, "starting_amount": {"3"}})
+
+	visitor := &browser{t: t, base: server.URL, client: &http.Client{}}
+	status, page := visitor.get("/")
+	if status != http.StatusOK || !strings.Contains(page, "Open house") || !strings.Contains(page, `href="/auth/login?next=/"`) {
+		t.Fatalf("the lobby for a signed-out visitor: %d\n%s", status, page)
 	}
-	request.Header.Set("Accept", "text/html")
-	response, err := client.Do(request)
-	if err != nil {
-		t.Fatal(err)
+	if strings.Contains(page, "rooms.create") || strings.Contains(page, "rooms.join") || strings.Contains(page, "Log out") {
+		t.Errorf("a signed-out visitor was shown a form only an account can use:\n%s", page)
 	}
-	response.Body.Close()
-	if response.StatusCode != http.StatusSeeOther && response.StatusCode != http.StatusFound ||
-		!strings.Contains(response.Header.Get("Location"), "/auth/login") {
-		t.Errorf("an anonymous room page: %d %s", response.StatusCode, response.Header.Get("Location"))
+	status, page = visitor.get("/rooms/1")
+	if status != http.StatusOK || !strings.Contains(page, "Clock") || !strings.Contains(page, "Sign in to bid") ||
+		!strings.Contains(page, `href="/auth/login?next=%2Frooms%2F1"`) {
+		t.Fatalf("a room for a signed-out visitor: %d\n%s", status, page)
 	}
-	for _, path := range []string{"/_r/rooms", "/_r/me"} {
-		response, err := client.Get(server.URL + path)
+	if strings.Contains(page, "rooms.bid") || strings.Contains(page, "rooms.join") {
+		t.Errorf("a signed-out visitor was shown a form only an account can use:\n%s", page)
+	}
+	if status, _ := visitor.get("/rooms/99"); status != http.StatusNotFound {
+		t.Errorf("a room that does not exist: %d", status)
+	}
+	for path, want := range map[string]int{"/_r/rooms": http.StatusOK, "/_r/rooms/1": http.StatusOK, "/_r/me": http.StatusUnauthorized} {
+		response, err := visitor.client.Get(server.URL + path)
 		if err != nil {
 			t.Fatal(err)
 		}
 		response.Body.Close()
-		if response.StatusCode != http.StatusUnauthorized {
-			t.Errorf("anonymous GET %s: %d", path, response.StatusCode)
+		if response.StatusCode != want {
+			t.Errorf("anonymous GET %s: %d, want %d", path, response.StatusCode, want)
 		}
 	}
 }
