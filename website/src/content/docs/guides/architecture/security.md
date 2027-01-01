@@ -339,7 +339,11 @@ Without a login there is no session to bind a token to, and `pw init` writes no
 `[security]` section at all.
 
 **Path protection** is the same shape. `protection.include = []` means every
-path is public, and a project opts routes in rather than out.
+path is public, and a project opts routes in rather than out. The list is for
+hand-written handlers. A page in the discovered tree declares who it is drawn
+for in its own `page.go`, and a page with no declaration is drawn the same for
+everyone; see
+[Who a page is drawn for](/guides/cross-layer/discovered-routing/#who-a-page-is-drawn-for).
 
 **HSTS** is off until a deployment is certain about its certificate, because
 turning it on is hard to undo in a browser that already cached it.

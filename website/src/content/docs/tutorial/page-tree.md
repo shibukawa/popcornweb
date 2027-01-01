@@ -18,7 +18,7 @@ Thirty minutes. Section 2 is the only one that touches much code.
 From chapter 3: memos in a table with an `author` column, `queries/memos.pw.sql`
 with `ListMemos` and `CreateMemo`, the Resource `memos.list` and the Tool
 `memos.add` reading the caller with `pw.RequestAuthenticationContext`, the page
-`pages/page.pw.html`, and `protection.include = ["/"]`.
+`pages/page.pw.html` with `pages/page.go` declaring it `pw.SignInOptional`.
 :::
 
 ## 1. A directory is a route
@@ -83,30 +83,49 @@ an agent connected over MCP still sees exactly those two operations.
 
 ### Keep strangers out
 
-`memos.list` refuses an anonymous caller, but a refusal is a `401` page, not a
-login. Sending an anonymous reader to sign in is the guard's job. Add the new
-path in `config.dev.toml`:
+The home page is drawn for everyone and shows a signed-out visitor a link. The
+archive is nothing but the reader's own memos, so there is nothing to show
+someone with no account, and hiding parts of it would only leak what the parts
+around them say. Declare it in `pages/archive/page.go`:
 
-```toml
-# config.dev.toml, in [auth]
-protection.include = ["/", "/archive"]
-protection.unauthenticated = "redirect"
+```go
+// pages/archive/page.go
+package archive
+
+import "github.com/shibukawa/popcornweb/pw"
+
+// Access: the archive is only the reader's own memos.
+var Access = pw.PageAccess{
+	SignIn:      pw.SignInRequired,
+	Title:       "Your memo archive",
+	Description: "Every memo you wrote, with a count that keeps itself current.",
+}
 ```
 
-That covers the page and its `POST` alike, because both are `/archive`.
+That covers the page and its `POST` alike, because both are `/archive`, and it
+is checked before anything on the page is loaded.
 
 Visit `/archive` signed in, and the list is there. Add a memo from the archive
-form and it appears at the top of both pages. Sign out and visit again, and you
-land on the provider's login screen.
+form and it appears at the top of both pages. Sign out and visit again, and the
+answer is a `401` rather than a redirect: `templates/401.pw.html`, which
+`pw init` wrote, showing the declaration's title and description and a **Sign
+in to continue** link that returns to `/archive` afterwards. A client that asks
+for JSON gets the same refusal as a problem document with
+`"code": "sign_in_required"` and a `sign_in_url`, so an agent learns where it
+is and why before it is sent anywhere.
+
+Write the `Title`. `pw check` warns about a `SignInRequired` page without one,
+because the `401` page names the page by it.
 
 ### Why a page has no Go of its own
 
-A page in this tree is a template and, at most, pure Go helpers beside it. If
-you write a `page.go` that declares `func Load`, the way a handler would,
-generation stops and says where each of its jobs went:
+A page in this tree is a template and, at most, pure Go helpers and its
+`Access` declaration beside it. If you write a `page.go` that declares
+`func Load`, the way a handler would, generation stops and says where each of
+its jobs went:
 
 ```
-pages/archive/page.go declares Load, which pages no longer have: read data with a load of a resources/ function, change it with a tools/ operation named in server-action, and require sign-in with auth.protection.include
+pages/archive/page.go declares Load, which pages no longer have: read data with a load of a resources/ function, change it with a tools/ operation named in server-action, and require sign-in with var Access = pw.PageAccess{SignIn: pw.SignInRequired}
 ```
 
 The point of the split is that an agent can do what a person can. Everything the

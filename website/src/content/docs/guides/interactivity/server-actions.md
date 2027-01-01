@@ -208,7 +208,9 @@ operation ID in the form's `server-action`. A page package's own
 `func Load(w, r)` is refused the same way, because pages no longer have one:
 its reads become a [`load`](/reference/template-syntax/#load--reading-a-resource)
 of a `resources/` function, its changes a tool, and its sign-in check
-`auth.protection.include`.
+a `var Access = pw.PageAccess{SignIn: pw.SignInRequired}` declaration in the
+same `page.go`; see
+[Who a page is drawn for](/guides/cross-layer/discovered-routing/#who-a-page-is-drawn-for).
 
 ## When the check is off
 

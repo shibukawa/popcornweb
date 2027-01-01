@@ -129,7 +129,7 @@ pages/files/rest__/page.pw.html   → GET /files/{rest...}
 | --- | --- |
 | データを読む | プロジェクトの `resources/` ツリーにある関数を `load` で呼ぶ |
 | データを変える | フォームの `server-action` が名指しする `tools/` のオペレーション |
-| サインインを求める | `auth.protection.include` と `protection.unauthenticated` |
+| サインインを求める | ページの `page.go` の `var Access = pw.PageAccess{...}`。[ページを誰のために描くか](#ページを誰のために描くか)を参照 |
 | 誰が読めるか・操作できるかの規則 | オペレーションの `pw.ResourceOptions` / `pw.ToolOptions` の `Authorize` |
 
 データを取るページは `resources/` ツリーのパッケージを import して
@@ -162,13 +162,14 @@ Resource にも出ていないデータをテンプレートに読ませてし�
 `pw init` がちょうどその形を書きます。`resources/account/get.go` が `Viewer` を返し、
 ルートのページが `load viewer = account.Get()` を宣言します。
 
-テンプレートの隣の `page.go` は任意で、置くのはそうした補助関数とライブのソースだけです。
+テンプレートの隣の `page.go` は任意で、置くのはそうした補助関数とライブのソース、そしてページの
+`Access` の宣言だけです。
 かつてページには、レスポンスを自分で組み立てる `func Load(w http.ResponseWriter,
 r *http.Request)` という入口がありました。それは無くなり、まだ `Load` を宣言している
 `page.go` は、上の表と同じ行き先を告げて生成が止まります。
 
 ```
-pages/users/id_/page.go declares Load, which pages no longer have: read data with a load of a resources/ function, change it with a tools/ operation named in server-action, and require sign-in with auth.protection.include
+pages/users/id_/page.go declares Load, which pages no longer have: read data with a load of a resources/ function, change it with a tools/ operation named in server-action, and require sign-in with var Access = pw.PageAccess{SignIn: pw.SignInRequired}
 ```
 
 本当にレスポンスを自分で持たなければならないもの、たとえばファイルを流す、Webhook に答える、
@@ -272,12 +273,12 @@ func Get(ctx context.Context, in GetInput) (User, error) {
 
 リダイレクトはリソースの答えではありません。同じリソースを読む MCP クライアントには
 辿る先が無いからです。そしてページにはそれを書く自分の Go が無いので、リダイレクトには
-ページ単位の置き場所がそもそもありません。ページがふつう欲しがるもの、つまり匿名の読み手を
-サインインへ送るリダイレクトは `auth.protection` から来ます。パスを `protection.include` に
-並べて `protection.unauthenticated = "redirect"` にすれば、ページやその load が動く前に
-ガードがリダイレクトします。匿名の呼び出しに答えてはいけない Resource は、それでも
-`pw.Unauthorized()` か `Authorize` の規則で自分でも拒みます。ガードが守るのは列挙したパス
-だけだからです。
+ページ単位の置き場所がそもそもありません。ページがふつう欲しがりそうなもの、つまり匿名の
+読み手をサインインへ送ることも、リダイレクトではありません。`pw.SignInRequired` と宣言した
+ページは、自分が何であるかとログインへのリンクを添えて `401` で答えます。
+[ページを誰のために描くか](#ページを誰のために描くか)で説明します。匿名の呼び出しに答えては
+いけない Resource は、それでも `Authorize` の規則か `Scope` で自分でも拒みます。
+エージェントはどのページも開かずにそれを読むからです。
 
 データではない理由で一部の訪問者を別の場所へ送りたいページ、たとえば初期設定を終えていない
 人を案内するページは、`Authorize` がリダイレクトを返すリソースを `load` します。load は何も
@@ -300,6 +301,159 @@ MCP クライアントにはこのリソースが拒否され、一覧にも出�
 終了したオークションからロビーへ、のようにレコードで決まるリダイレクトは、やはりリソースの答えでは
 ありません。終了した状態を見せてください。廃止したアドレスは、リダイレクトを書く登録型のルートです。
 [リダイレクト](/ja/guides/frontend/responses/#リダイレクト)を参照してください。
+
+## ページを誰のために描くか
+
+誰にでも同じページもあれば、訪問者よりサインインした人に多くを見せるページもあり、一人の人の
+データだけでできたページもあります。どれなのかはページが自分の `page.go` に `Access` という
+変数で書き、フレームワークはページの何かを読み込むより前にそれを適用します。前提として
+ログインが要ります。設定は[認証](/ja/guides/backend/authentication/)にあります。
+
+```go
+// pages/me/bids/page.go
+package bids
+
+import "github.com/shibukawa/popcornweb/pw"
+
+// Access: the page is only the signed-in person's own bids.
+var Access = pw.PageAccess{
+	SignIn:      pw.SignInRequired,
+	Title:       "Your bids",
+	Description: "Every bid you placed, and whether it is winning.",
+}
+```
+
+何も宣言しないページは `pw.SignInNone` で、誰にでも同じに描かれます。このページは
+アカウントが要るかもしれないもの、つまり `Public` ではなく `Scope` か `Authorize` を宣言した
+Resource を読めません。読んでいれば `pw generate` が拒否し、ほかの2つのどちらかを選ぶよう
+告げます。
+
+### 両方のために描く
+
+`pw.SignInOptional` は、サインインしている人にもしていない人にも描くページです。アカウントが
+要るものは、`?` を付けた optional な load で読みます。
+
+```go
+// pages/page.go
+package pages
+
+import "github.com/shibukawa/popcornweb/pw"
+
+var Access = pw.PageAccess{SignIn: pw.SignInOptional}
+```
+
+```html
+package pages
+
+import "example.com/app/resources/me"
+import "example.com/app/resources/rooms"
+
+load viewer? = me.Get()
+load list = rooms.List()
+
+export component Page(): html {
+<header>
+  {if viewer}
+    <p>{viewer.DisplayName}</p>
+  {else}
+    <a href="/auth/login?next=/">Sign in</a>
+  {/if}
+</header>
+<ul>{for room in list.Rooms}<li>{room.Title}</li>{/for}</ul>
+{if viewer}
+  <form server-action="rooms.create">
+    <input name="title" required/>
+    <button type="submit">Open a room</button>
+  </form>
+{/if}
+}
+```
+
+optional な load は、拒否がサインインすれば解けるものであるとき、失敗ではなく「無い」ことに
+なります。アカウントのない呼び出し側が Resource の `Scope` に拒まれた場合と、`401` を返した
+`Authorize` に拒まれた場合です。それ以外の失敗、つまり `403`、`404`、サーバーエラー、
+リダイレクトは、これまでどおりページを失敗させます。データ抜きで黙って描かれたページは、
+本物の障害を隠してしまうからです。`{if viewer}` の中では値が絞り込まれ、読めます。
+`SignInOptional` のページでは、アカウントが要るかもしれない load すべてに `?` を付けることを
+生成が求めます。
+
+### サインインした人だけに描く
+
+`pw.SignInRequired` のページは、アカウントのない呼び出し側には描かれません。匿名の場合も、
+仮名の [Poppy](/ja/guides/mcp/personal-agents/) セッションしか持たない場合も同じです。
+ページは何かを読み込む前に `401` で答え、リダイレクトはしません。ブラウザにはアプリケーションの
+`templates/401.pw.html` が返り、宣言の `Title` と `Description`、そしてログインへ進んで
+あとでこのページへ戻ってくる **Sign in to continue** のリンクが表示されます。JSON を求める
+クライアントには、エージェントも含めて、同じ答えが `application/problem+json` で届きます。
+
+```json
+{
+  "type": "about:blank",
+  "title": "Your bids",
+  "status": 401,
+  "detail": "Every bid you placed, and whether it is winning.",
+  "code": "sign_in_required",
+  "sign_in_url": "/auth/login?next=%2Fme%2Fbids"
+}
+```
+
+リダイレクトではなく `401` であることが肝心です。人は、プロバイダへ送られる前に、サインイン
+すれば何が見られるのかを知ります。エージェントは、自分に欠けているのがサインインだと知り、
+使えないログインフォームへのリダイレクトを辿らずに済みます。MCP エンドポイントが認可サーバーを
+挙げているときは、応答に MCP エンドポイント自身の `401` と同じ、`resource_metadata` を持つ
+`WWW-Authenticate` のチャレンジも付きます。`Cache-Control: no-store` は常に付きます。
+
+`Scope` と `Authorize` は、Tool のそれと同じ意味でページをさらに絞ります。これらに拒まれた
+サインイン済みの呼び出し側には `403` が返ります。サインインし直しても答えは変わらないからです。
+
+宣言は、ページが答えるすべての経路で確かめられます。ドキュメント、
+[部分更新](/ja/guides/cross-layer/partial-updates/)、[ライブ](/ja/guides/cross-layer/live-rendering/)の
+配信、そして [MCP App](/ja/guides/mcp/apps/) がプロセス内で描くページです。`net/http` でも
+`fasthttp` でも同じです。
+
+### どれを選ぶか
+
+読むのはサインインなし、変えるのはサインインあり。これを出発点にしてください。入口のページ、
+つまりトップ、一覧、詳細は `SignInOptional` にします。サインインしていない訪問者には、ここで
+何ができるかとサインインの入口を見せ、フォームは `{if viewer}` の中に置きます。本人のデータ
+だけのページ、たとえば履歴や支払い方法や設定は `SignInRequired` にします。一部だけを隠すより、
+ページごと守るほうが漏れにくいものです。見えたまま残った部分が、隠した部分の中身を語って
+しまいがちだからです。
+
+迷ったら `SignInRequired` から始めてください。あとでページを開くのは簡単な変更で、それが
+間違いになる唯一のページは生成が拒否してくれます。トップページ `/` は `SignInRequired` に
+できず、そう宣言すると `pw generate` が失敗します。アカウントがなければ何もできないサービス
+でも、何のサービスでどう入るのかは見せるので、トップページは `SignInNone` か
+`SignInOptional` です。サインインした人にとっては、そのトップページをそのままアプリの画面に
+してもかまいません。それが `SignInOptional` です。
+
+サインインしていない訪問者がページで見るから、という理由で Resource を `Public` にしないで
+ください。`Public` はその読み取りを公開キャッシュしてよいという印でもあるので、呼び出し側に
+よって変わらないデータにだけ使います。誰でも読めるけれど呼び出し側自身の行に印を付ける
+Resource は、`Public` にせず、`Scope` も `Authorize` も持たせません。`SignInOptional` の
+ページは、それを `?` なしで読みます。
+
+### 宣言しない方がよい場合
+
+宣言が覆うのは1つのページで、ディレクトリ全体に対する宣言はありません。`/account/` の下の
+ページは、それぞれが自分の宣言を持ちます。また、宣言はページについてのものでしかありません。
+エージェントはどのページも開かずに同じ Resource を読むので、サインインしていない呼び出し側を
+拒むべき Resource は、自分の `Scope` か `Authorize` でもそう言います。「作者だけ」のような
+レコードについての規則は、関数の中に残します。
+
+ページにサインインを求める手段として `auth.protection.include` は使いません。そのガードは
+ページの宣言が読まれる前にリダイレクトするので、ページは自分のタイトルとリンクで答える機会を
+失います。`pw check` は、これが覆うページを
+[PW0206](/ja/appendix/diagnostics/#pw0206-authprotectioninclude-covers-a-page) として報告します。
+このリストは、アクセスを宣言する場所を持たない `handlers/` の手書きハンドラのために
+残してください。
+
+`pw check` は、`Title` のない `SignInRequired` のページも警告します
+([PW0205](/ja/appendix/diagnostics/#pw0205-a-signinrequired-page-has-no-title))。`401` の
+ページは、ページをその名前で呼ぶからです。また、サインインが要る Tool へ送るフォームを
+`{if viewer}` の外でサインインしていない訪問者に見せている `SignInOptional` のページにも
+注意を出します
+([PW0207](/ja/appendix/diagnostics/#pw0207-a-signinoptional-page-shows-signed-out-visitors-a-form-that-needs-sign-in))。
 
 ## レイアウト
 
@@ -403,7 +557,8 @@ pages/
     ├── context.go       任意。下の全ページが共有する状態
     └── id_/
         ├── page.pw.html
-        ├── page.go      任意の純粋な補助関数
+        ├── page.go      任意の純粋な補助関数と Access
+        ├── page_access_pw_gen.go   ルートのパターンで Access を登録する
         ├── page_pw_gen.go
         └── route_pw_gen.go
 ```

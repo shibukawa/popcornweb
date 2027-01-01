@@ -208,7 +208,10 @@ window.popcornweb.subscribe((kind, detail) => {
 パッケージ自身の `func Load(w, r)` も同じように拒否されます。ページにはもう
 それが無いからです。読み取りは `resources/` の関数の
 [`load`](/ja/reference/template-syntax/#load--リソースを読む) に、変更はツールに、
-サインインの確認は `auth.protection.include` に移します。
+サインインの確認は同じ `page.go` の
+`var Access = pw.PageAccess{SignIn: pw.SignInRequired}` という宣言に移します。
+[ページを誰のために描くか](/ja/guides/cross-layer/discovered-routing/#ページを誰のために描くか)
+を参照してください。
 
 ## チェックを切っているとき
 

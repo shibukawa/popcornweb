@@ -618,7 +618,7 @@ CSRF の秘密もここの鍵ではありません。登録されたセッショ
 | `session.ttl` | `"24h"` | セッションの絶対寿命 |
 | `session.idle_timeout` | `"0s"` | 無操作での失効。ゼロで無効 |
 | `session.renewal_interval` | `"0s"` | 無操作失効の更新間隔の下限 |
-| `protection.include` | `[]` | 認証を必要とするパスパターン |
+| `protection.include` | `[]` | 認証を必要とするパスパターン。手書きのハンドラとページ以外のパス向けで、ページは代わりに `page.go` で `Access` を宣言する。これがページを覆うと `pw check` が報告する（PW0206） |
 | `protection.exclude` | `[]` | 公開のままにするパスパターン |
 | `protection.unauthenticated` | `"redirect"` | `redirect` はページを求めるリクエストをログインへ送り、それ以外には `401` を返す。`unauthorized` はすべてに `401` を返す |
 

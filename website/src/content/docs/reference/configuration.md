@@ -650,7 +650,7 @@ imports nothing authentication-related has no `[auth]` prefix to configure.
 | `session.idle_timeout` | `"0s"` | inactivity expiry; zero disables it |
 | `session.renewal_interval` | `"0s"` | minimum interval between idle expiry renewals |
 | `recent_auth_max_age` | `"5m"` | how recently a request must have authenticated to change a login method |
-| `protection.include` | `[]` | path patterns that require authentication |
+| `protection.include` | `[]` | path patterns that require authentication, for hand-written handlers and non-page paths; a page declares `Access` in its `page.go` instead, and `pw check` reports a page this covers (PW0206) |
 | `protection.exclude` | `[]` | path patterns that stay public |
 | `protection.unauthenticated` | `"redirect"` | `redirect` sends a request that asks for a page to the login and answers every other request `401`; `unauthorized` answers `401` to all |
 

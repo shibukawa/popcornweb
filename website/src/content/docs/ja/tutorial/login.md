@@ -142,22 +142,36 @@ func main() {
 protection.include = []
 ```
 
-このリストに現れるまで、すべてのパスは公開です。メモのページはそうであるべきではありません。
+これは空のままにしておきます。このリストは手書きのハンドラのためのもので、ハンドラには
+セッションが要ると言える場所がほかにないからです。ページは、誰のために描くかを自分の
+`page.go` に `Access` という変数で宣言します。答えは3つです。誰にでも同じに描く
+(既定で、宣言は要りません)、サインインしていてもいなくても描く (`pw.SignInOptional`)、
+サインインした人にだけ描く (`pw.SignInRequired`)。
 
-```toml
-# config.dev.toml, in [auth]
-protection.include = ["/"]
-protection.unauthenticated = "redirect"
+メモのページはトップページ `/` で、トップページにはサインインを必須にできません。
+アカウントがなければ何もできないサービスでも、訪れた人には何のサービスでどう入るのかを
+示すページが要ります。だから `pw generate` は `SignInRequired` と宣言した `/` を拒否します。
+ホームページは両方のために描く、ということです。テンプレートの隣に `pages/page.go` を
+作ってください。
+
+```go
+// pages/page.go
+package pages
+
+import "github.com/shibukawa/popcornweb/pw"
+
+// Access: the home page is drawn for everyone. A signed-out visitor sees a
+// way to sign in where the memos would be.
+var Access = pw.PageAccess{SignIn: pw.SignInOptional}
 ```
 
-パターンはパスのセグメント単位で照合し、末尾が `**` でない限り完全一致です。`"/"` は
-ルートだけで、その下は含みません。フォームの送信先も `/` なので、これでページとフォームの
-両方が覆えます。`/healthz` などの運用エンドポイントは公開のままです。ロードバランサが
-必要としているのはそちらです。
+ページの見た目はまだ変わりません。ページが読むもののうち、アカウントが要るものがまだ
+ないからです。4節で一覧に持ち主ができ、アカウントのない訪問者に何を見せるかを
+ページが知ることになります。
 
-このリストが覆うのは**ページのパスだけ**です。エージェントは `/` を開きません。`memos.list` へは
+この宣言が覆うのは**ページだけ**です。エージェントは `/` を開きません。`memos.list` へは
 `/mcp` から届きますし、`GET /_r/memos` と `POST /_tool/memos.add` も同じです。4節で規則を
-関数の中にも書くのはそのためです。
+Resource と Tool にも書くのはそのためです。
 
 `popcornweb.toml` の方は、`pw add auth` が書いた内容がすでに望みどおりです。
 
@@ -196,12 +210,13 @@ pw dev:   users admin, member
 issuer とクライアント資格情報は環境変数としてアプリケーションに渡ります。
 プロバイダに関する何も、コミットされるファイルには書かれません。
 
-開発中の `server.origin` の既定である origin、<http://localhost:8080/> を開いてください。
-`127.0.0.1` ではなくこのホストを使います。ある origin で始めたログインが別の origin の
-cookie に戻ってきたら、コールバックは照合するものを持たないまま届き、拒否されます。
+開発中の `server.origin` の既定である origin で、<http://localhost:8080/auth/login?next=/>
+を開いてください。`127.0.0.1` ではなくこのホストを使います。ある origin で始めたログインが
+別の origin の cookie に戻ってきたら、コールバックは照合するものを持たないまま届き、
+拒否されます。
 
-メモのページには着きません。リクエストはプロバイダのログイン画面へリダイレクトされ、
-そこに2人のユーザーが待っています。**Member** を選んでください。
+ログインはプロバイダのログイン画面へ進み、そこに2人のユーザーが待っています。
+**Member** を選んでください。
 
 ![パスワードを検証しないと警告しつつ Administrator と Member を提示する開発用 ID プロバイダ](../../../../assets/screenshots/tutorial-login.png)
 
@@ -304,6 +319,17 @@ type Memo struct {
 // ListURI is the resource's address. It is not a page URL.
 const ListURI = "memos"
 
+// ListOptions: new. Only a signed-in caller has a list.
+var ListOptions = pw.ResourceOptions{Authorize: signedIn}
+
+// signedIn refuses a caller with no account with 401, which signing in lifts.
+func signedIn(ctx context.Context) error {
+	if !pw.RequestAuthenticationContext(ctx).Authenticated {
+		return pw.Unauthorized()
+	}
+	return nil
+}
+
 // List returns the signed-in account's memos, newest first.
 func List(ctx context.Context, in ListInput) (MemoList, error) {
 	// 追加: これが走る前に、フレームワークがセッションかトークンを解決している。
@@ -369,13 +395,19 @@ func Add(ctx context.Context, in AddInput) (pw.ToolResult[Added], error) {
 アカウント ID です。そのため、同じ関数が両方に応えられます。`plugin/auth` の `auth.User(ctx)` も
 両方に答え、表示名とメールも返します。この章で要るのはアカウントだけなので、軽い方を読みます。
 
-2節のガードが匿名のブラウザをログインへ送っているので、ブラウザでは
-`!caller.Authenticated` の分岐は走りません。それでも書いてください。
-`protection.include` が挙げるのはページのパスで、`/mcp`、`/_r/`、`/_tool/` はページのパスでは
-ありません。この分岐が無ければ、匿名の `GET /_r/memos` で `caller.Subject` が空文字列になり、
-その文字列はこの章より前に書かれたすべてのメモの持ち主です。
+ページが読むのは `ListOptions` の方です。`Authorize` はすべての入口で `List` より先に走り、
+アカウントのない呼び出し側にそれが返す `401` は、サインインすれば解ける拒否です。
+`SignInOptional` と宣言したページでは、この拒否でページは失敗しません。`?` を付けて書いた
+load が、代わりに「無い」ことになります。生成もこれを守らせます。`memos.list` が
+`Authorize` を宣言した以上、`?` なしでそれを読む `SignInOptional` のページはビルドできず、
+宣言のないページはそもそもビルドできません。
 
-ページには出口を用意します。
+それでも `List` の中の確認は残します。関数は、どこから呼ばれたかに依存すべきではないからです。
+4章ではレジストリを通らないライブソースからクエリを呼びます。`Add` には `Authorize` が
+ないので、匿名の `POST /_tool/memos.add` を拒むのは関数の中の確認だけです。これが無ければ
+`caller.Subject` は空文字列になり、その文字列はこの章より前に書かれたすべてのメモの持ち主です。
+
+ページは一覧を optional として読み、サインインしていない訪問者には入口を見せます。
 
 ```html
 // pages/page.pw.html
@@ -383,11 +415,11 @@ package pages
 
 import "memoapp/resources/memos"
 
-load list = memos.List()
+load list? = memos.List()
 
 export component Page(): html {
   <h1 class="text-3xl font-bold">Memos</h1>
-  <form method="post" action="/auth/logout"><button type="submit">Sign out</button></form>
+  {if list}
   <form server-action="memos.add" class="mt-6 space-y-2">
     <textarea name="body" rows="3" required maxlength="200"
       class="w-full rounded-lg border border-slate-300 p-3"></textarea>
@@ -399,8 +431,18 @@ export component Page(): html {
     <li class="rounded-lg border border-slate-200 p-3">{memo.Body}</li>
   {/for}
   </ul>
+  <form method="post" action="/auth/logout" class="mt-8"><button type="submit">Sign out</button></form>
+  {else}
+  <p class="mt-4">Memos keeps a list of short notes for each account.
+    <a href="/auth/login?next=/" class="text-indigo-600 underline">Sign in</a> to see yours.</p>
+  {/if}
 }
 ```
+
+`{if list}` の中では値があって読めます。`{else}` が、アカウントのない訪問者に見えるものです。
+フォームも分岐の中に置きます。サインインしていない訪問者が送っても、拒否されるだけだからです。
+「先にサインインを」以外の失敗、たとえばデータベースのエラーや `403` は、これまでどおり
+ページを失敗させます。
 
 サインアウトがリンクではなくフォームなのは、エンドポイントが `POST` しか受け付けないからです。
 セッションを終わらせるリンクは、ブラウザの先読みや他人のページの画像タグから叩けてしまうので、
@@ -410,8 +452,9 @@ export component Page(): html {
 ### 規則を一度だけ宣言する
 
 2つの関数は同じ3行を繰り返しています。どちらにしてもアカウントを読む必要があるので、
-ここでの繰り返しは安いものです。「管理者だけ」のように呼び出し側だけで決まる規則は、
-代わりにオプションに置きます。たとえば自前の `adminsOnly` 関数を使うならこうです。
+ここでの繰り返しは安いものです。「サインインしている」「管理者だけ」のように呼び出し側だけで
+決まる規則は、`ListOptions` がそうしているように、オプションにも置きます。
+たとえば自前の `adminsOnly` 関数を使うならこうです。
 
 ```go
 var AddOptions = pw.ToolOptions{Title: "Add a memo", Authorize: adminsOnly}
@@ -426,7 +469,9 @@ var AddOptions = pw.ToolOptions{Title: "Add a memo", Authorize: adminsOnly}
 ## 5. 片方のアカウント、そしてもう片方
 
 保存します。ビルドが通り、アプリケーションが再起動し、セッションが `dev-volatile` なので
-サインアウトされます。もう一度 **Member** でサインインしてください。2章のメモはページから
+サインアウトされます。<http://localhost:8080/> を開くとページがそう告げていて、メモが
+あった場所に **Sign in** のリンクがあります。それをたどって、もう一度 **Member** で
+サインインしてください。2章のメモはページから
 消えています。テーブルには残っていて、持ち主が空文字列で、`Member` は空文字列ではない
 というだけです。
 
