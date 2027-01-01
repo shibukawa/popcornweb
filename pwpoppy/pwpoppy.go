@@ -9,7 +9,7 @@
 // supporting Poppy is a matter of describing them:
 //
 //   - /.well-known/poppy.json names the organization, its domain, the MCP
-//     endpoint and the OpenAPI document, the authorization server, and every
+//     endpoint, the authorization server, and every
 //     scope with a description and the hints an agent shows a person;
 //   - /.well-known/oauth-protected-resource describes the domain itself as a
 //     protected resource, which is where an agent finds the authorization
@@ -50,34 +50,28 @@ const DocumentPath = "/.well-known/poppy.json"
 // is published (RFC 9728 for the resource https://{domain}).
 const ResourceMetadataPath = "/.well-known/oauth-protected-resource"
 
-// Settings are what a deployment configures: server.poppy and the settings it
-// draws on.
+// Settings are what a deployment configures: the [poppy] section and the
+// server settings it draws on. The documents are always published.
 type Settings struct {
-	// Enabled is server.poppy. When false, New returns nil.
-	Enabled bool
-	// Origin is server.mcp_origin: the deployment's origin, whose host is the
+	// Origin is server.origin: the deployment's origin, whose host is the
 	// organization's domain.
 	Origin string
-	// Name is server.poppy_name, and LogoURI server.poppy_logo_uri.
-	Name    string
-	LogoURI string
-	// MCPPath is server.mcp, and OpenAPIPath server.openapi. At least one is
-	// needed: an agent is told of the APIs, and Poppy has nothing else to
-	// point at here.
-	MCPPath     string
-	OpenAPIPath string
-	// OfferOpenAPI lists the OpenAPI document beside the MCP endpoint
-	// (server.poppy_openapi). Without it the document is offered only when
-	// there is no MCP endpoint: both describe the same operations, and an
-	// agent offered two may read both.
-	OfferOpenAPI bool
+	// Name is poppy.name, and LogoURI poppy.logo_uri. An empty Name uses
+	// DefaultName, the application's own name.
+	Name        string
+	DefaultName string
+	LogoURI     string
+	// MCPPath is server.mcp, the one API an agent is pointed at. The
+	// application is built from Resources and Tools, and the MCP endpoint
+	// describes every one of them.
+	MCPPath string
 	// AuthorizationServers is server.mcp_authorization_servers. With none,
 	// the documents offer no sign-in.
 	AuthorizationServers []string
 	// Capabilities is the operation table the scopes come from. Nil reads
 	// pwruntime.DefaultCapabilities.
 	Capabilities *pwruntime.CapabilitySet
-	// Development allows a plain-http origin on loopback, as server.mcp_origin
+	// Development allows a plain-http origin on loopback, as server.origin
 	// does under pw dev. Poppy itself asks for HTTPS everywhere.
 	Development bool
 }
@@ -163,33 +157,38 @@ func (d *Discovery) current() []byte {
 	return body
 }
 
-// New builds the documents, or returns nil when Poppy is off. A configuration
+// New builds the documents. It returns nil, and logs why, for an origin that
+// is not https, which Poppy would refuse anyway. A configuration
 // Poppy cannot describe is an error at startup.
 func New(settings Settings) (*Discovery, error) {
-	if !settings.Enabled {
-		return nil, nil
-	}
 	origin := strings.TrimSuffix(settings.Origin, "/")
 	if origin == "" {
-		return nil, errors.New("server.poppy requires server.mcp_origin, whose host is the organization's domain")
+		return nil, errors.New("the Personal Agent Protocol's document needs server.origin, whose host is the organization's domain")
 	}
 	parsed, err := url.Parse(origin)
 	if err != nil || parsed.Host == "" || (parsed.Path != "" && parsed.Path != "/") {
-		return nil, errors.New("server.mcp_origin must be a scheme and a host for server.poppy: " + origin)
+		return nil, errors.New("server.origin must be a scheme and a host: " + origin)
 	}
 	if parsed.Scheme != "https" && !(settings.Development && isLoopback(parsed.Hostname())) {
-		return nil, errors.New("server.poppy needs an https server.mcp_origin; Poppy refuses any other URL: " + origin)
+		// Poppy refuses any other URL, so a document here could only be
+		// refused. A site reached over plain http still serves people and
+		// MCP clients; it is not refused a start for this.
+		slog.Default().Warn("not publishing /.well-known/poppy.json: the Personal Agent Protocol needs an https server.origin", "origin", origin)
+		return nil, nil
 	}
 	if strings.TrimSpace(settings.Name) == "" {
-		return nil, errors.New("server.poppy requires server.poppy_name, the organization's name an agent shows a person")
+		settings.Name = settings.DefaultName
+	}
+	if strings.TrimSpace(settings.Name) == "" {
+		return nil, errors.New("poppy.name is empty and the application has no name to use instead")
 	}
 	if settings.LogoURI != "" {
 		if logo, err := url.Parse(settings.LogoURI); err != nil || logo.Scheme != "https" || logo.Host == "" {
-			return nil, errors.New("server.poppy_logo_uri must be an https URL: " + settings.LogoURI)
+			return nil, errors.New("poppy.logo_uri must be an https URL: " + settings.LogoURI)
 		}
 	}
-	if settings.MCPPath == "" && settings.OpenAPIPath == "" {
-		return nil, errors.New("server.poppy needs server.mcp or server.openapi: poppy.json points an agent at the site's APIs")
+	if settings.MCPPath == "" {
+		settings.MCPPath = pwmcp.DefaultPath
 	}
 	set := settings.Capabilities
 	if set == nil {
@@ -200,7 +199,7 @@ func New(settings Settings) (*Discovery, error) {
 	document := map[string]any{
 		"protocol_version": ProtocolVersion,
 		"organization":     organization(settings.Name, settings.LogoURI, parsed),
-		"apis":             apis(origin, settings.MCPPath, openAPIOffered(settings)),
+		"apis":             apis(origin, settings.MCPPath),
 	}
 	if auth := authSection(settings.AuthorizationServers, scopes); auth != nil {
 		document["auth"] = auth
@@ -313,28 +312,11 @@ func organization(name, logo string, origin *url.URL) map[string]any {
 }
 
 // openAPIOffered is the OpenAPI path poppy.json lists, or "".
-func openAPIOffered(settings Settings) string {
-	if settings.MCPPath != "" && !settings.OfferOpenAPI {
-		return ""
-	}
-	return settings.OpenAPIPath
-}
-
-func apis(origin, mcpPath, openAPIPath string) []map[string]string {
-	var out []map[string]string
-	if mcpPath != "" {
-		out = append(out, map[string]string{
-			"type": "mcp", "url": origin + mcpPath,
-			"description": "The site's reads and changes as MCP Resources and Tools, the same operations its pages use.",
-		})
-	}
-	if openAPIPath != "" {
-		out = append(out, map[string]string{
-			"type": "openapi", "url": origin + openAPIPath,
-			"description": "The site's HTTP API, including GET /_r/ for Resources and POST /_tool/ for Tools.",
-		})
-	}
-	return out
+func apis(origin, mcpPath string) []map[string]string {
+	return []map[string]string{{
+		"type": "mcp", "url": origin + mcpPath,
+		"description": "The site's reads and changes as MCP Resources and Tools, the same operations its pages use.",
+	}}
 }
 
 // authSection is the auth object: the issuer when there is one, and every

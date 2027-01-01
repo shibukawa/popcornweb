@@ -1,6 +1,6 @@
 ---
 title: 個人のエージェント
-description: Personal Agent Protocol の発見用の文書を配信し、一人の人のために働くエージェントが、サイトの API、サインイン、各 OAuth スコープでできることを見つけられるようにします。
+description: どのアプリケーションも Personal Agent Protocol の発見用の文書を配信し、人のために働くエージェントが、サイトの MCP エンドポイント、サインイン、各スコープでできることを見つけられるようにします。
 sidebar:
   order: 10
 ---
@@ -11,13 +11,14 @@ sidebar:
 [Personal Agent Protocol](https://personalagentprotocol.org/docs/1.0/spec)（「Poppy」）は、
 サイトがそれを伝える方法です。`/.well-known/poppy.json` の一つの文書で伝えます。
 
-Poppy は独自の API を定義しません。サイトがすでに持っている API、つまり MCP サーバーと
-OpenAPI の文書をエージェントに指し示すだけです。ですから Popcorn Web のアプリケーションは、
-自分が何であるかを記述するだけで対応できます。それは設定一つで済みます。
+Poppy は独自の API を定義しません。サイトがすでに持っている API をエージェントに指し示す
+だけです。そして Popcorn Web のアプリケーションは、どれもその API を持っています。常に配信される
+[MCP エンドポイント](/ja/guides/mcp/endpoint/)です。人もエージェントも同じく正式な利用者なので、
+この文書も常に配信されます。あなたに残っているのは、サイトが誰かを書くことだけです。
 
 :::note[始める前に]
-このページは、[MCP エンドポイント](/ja/guides/mcp/endpoint/)が有効で、`server.mcp_origin` を
-設定していることを前提にしています。サイトが人をサインインさせるなら、[認可](/ja/guides/mcp/authorization/)も
+このページは、[MCP エンドポイント](/ja/guides/mcp/endpoint/)とその `server.origin` を知っている
+ことを前提にしています。サイトが人をサインインさせるなら、[認可](/ja/guides/mcp/authorization/)も
 知っている前提です。
 :::
 
@@ -26,27 +27,34 @@ OpenAPI の文書をエージェントに指し示すだけです。ですから
 ```toml
 # config.prod.toml
 [server]
-mcp = "/mcp"
-mcp_origin = "https://shop.example.com"
-openapi = "/openapi.json"
-poppy = true
-poppy_name = "Example Shop"
-poppy_logo_uri = "https://shop.example.com/logo.png"
+origin = "https://shop.example.com"
+
+[poppy]
+name = "Example Shop"
+logo_uri = "https://shop.example.com/logo.png"
 ```
 
-すると `https://shop.example.com/.well-known/poppy.json` が、組織とそのドメイン
-（`mcp_origin` から取ります）、サイトの API としての MCP エンドポイント、そしてサイトが人を
+`https://shop.example.com/.well-known/poppy.json` は、組織とそのドメイン
+（`server.origin` から取ります）、サイトの API としての MCP エンドポイント、そしてサイトが人を
 サインインさせるなら、認可サーバーと操作が宣言するすべての OAuth スコープを返します。文書は
 公開されていて、どの guard よりも上で配信します。エージェントは、資格情報を持つ前にこれを
 読むからです。
 
-OpenAPI の文書は、`server.poppy_openapi` を有効にしない限り MCP エンドポイントと並べて
-載せません。どちらも同じ操作を記述するので、両方を読んだエージェントはコンテキストを二重に
-使ってしまいます。OpenAPI しか話さないエージェントのために有効にしてください。そこには
-すべての Resource が `GET /_r/<template>` として、モデルが呼べるすべての Tool が
-`POST /_tool/<name>` として、スキーマ、必要なスコープ、承認を求める操作には
-`x-popcornweb-approval` とともに載っています。MCP エンドポイントのないサイトは、どちらに
-しても OpenAPI の文書を載せます。
+`poppy.name` は、エージェントが組織として人に見せる名前です。空にするとアプリケーションの
+名前を使い、`pw check` が
+[PW0441](/ja/appendix/diagnostics/#pw0441-poppyname-is-unset-so-agents-are-shown-the-applications-name)
+として知らせます。`poppy.logo_uri` は https の URL でなければなりません。
+
+文書は `apis` に MCP エンドポイントを、それだけを載せます。アプリケーションは Resource と Tool で
+組み立てられていて、MCP エンドポイントがそのすべてを記述するので、エージェントに要る記述はこれ一つ
+です。`server.openapi` は今もハンドラーと `GET /_r/`、`POST /_tool/` の OpenAPI の文書をほかの
+クライアントのために配信しますが、エージェントにはそれを指し示しません。両方を読んだエージェントは、
+同じ操作にコンテキストを二重に使ってしまうからです。
+
+ドメインは https でなければなりません。`server.origin` が localhost 以外のホストで素の http の
+とき、あるいは開発以外で localhost の http のときは、文書を配信せず、起動時のログがそう伝えます。
+アプリケーションはそれでも起動します。MCP エンドポイントは localhost 以外でそうしたオリジンを
+すでに拒むので、実際に影響するのは開発中くらいです。
 
 ## 各スコープで何ができると伝えるか
 
@@ -76,8 +84,8 @@ var ListOptions = pw.ResourceOptions{Title: "Your orders", Scope: "orders:read",
 
 サインインが要るのにスコープを名指ししない操作は、これらの説明のどこにも出てきません。
 それでも、人がどのスコープを許したかにかかわらず、サイトのどのトークンでも呼べます。同意画面は
-そのことを独立した一行で伝え、`server.poppy` とサインインが有効なら起動時のログがそうした操作を
-並べ、`pw check` は [PW0439](/ja/appendix/diagnostics/#pw0439-operations-that-need-sign-in-name-no-scope-while-serverpoppy-is-on)
+そのことを独立した一行で伝え、サインインが有効なら起動時のログがそうした操作を
+並べ、`pw check` は [PW0439](/ja/appendix/diagnostics/#pw0439-operations-that-need-sign-in-name-no-scope)
 として報告します。すべての Tool と、`Public` でないすべての Resource に `Scope` を付けて
 ください。そうすれば、エージェントが許されるものと人に見せたものが一致します。
 
@@ -97,7 +105,7 @@ Poppy は文書を信頼する前に、これを確かめます。
 
 エージェントは、サイトの API へのすべてのリクエストに `Poppy-Session` ヘッダを付けます。そのリクエストの
 ためだけに署名した JWT で、エージェント、セッション、そしてエージェントがこのサイト向けに割り当てた
-ユーザー ID を示します。`server.poppy` が有効なら、認証のプラグインがこれを検証します。委任を
+ユーザー ID を示します。認証のプラグインがこれを検証します。委任を
 エージェントがクライアントのメタデータで公開している鍵で、JWT を委任された鍵で、claim をサイトと
 リクエストに照らして確かめます。検証に通らないヘッダには `400` と `invalid_session` を、
 `Poppy-Version` がないか互換でないときは `version_unsupported` を返します。エージェントに
@@ -158,7 +166,7 @@ Personal Agent Protocol のセッション経由でこれを呼ぶエージェ�
 ## 人のブラウザを共有する
 
 API より、サイト自身のページで済ませるほうが楽なこともあります。エージェントは、自分が操作する
-ブラウザでそのページを開くことがあります。`server.poppy` が有効で、認証のプラグインがセッションを
+ブラウザでそのページを開くことがあります。認証のプラグインがセッションを
 持っているなら、エージェントはそのブラウザを自分のセッションに参加させられます。すると Web サイトは、
 そのブラウザを見知らぬ相手ではなく、エージェントの利用者として扱います。`poppy.json` は
 `web.browser_session_endpoint` に `/_poppy/browser-session` を載せます。参加は 3 つのリクエストで
@@ -170,7 +178,7 @@ API より、サイト自身のページで済ませるほうが楽なことも�
 アクセストークンなしの参加では、ブラウザはサインインしないまま、セッションの仮名を持ちます。
 ブラウザにすでにあるログインはそのまま残ります。トークン付きの参加では、ブラウザはトークンの
 アカウントにサインインします。それには `poppy:browser-sign-in` スコープが要り、組み込みの認可
-サーバーは `server.poppy` が有効ならこのスコープを提供します。Web サイトのセッションはすべての
+サーバーは、Web サイトがブラウザを参加させる場合はいつもこのスコープを提供します。Web サイトのセッションはすべての
 スコープを持つので、こうしてサインインしたブラウザは、その人がサイトでできることを何でもできます。
 文書は `web.unscoped` でそれを伝え、同意の画面は言葉でそう伝えます。
 
@@ -203,9 +211,11 @@ Poppy のサインインに必要なものをすでに備えています。PKCE�
 PS384 で署名したクライアントの assertion、`iss` パラメータ、失効、そして人が目の前にいない
 エージェントのための端末グラントです。
 
-## 使わないほうがよい場面
+## 頼るべきでない場面
 
-VPN の内側の社内ツールのように、人のエージェントに操作させるべきでないサイトや、API が自分たちの
-クライアント専用のサイトでは、`poppy` を切ったままにしてください。この文書は、尋ねてきたどの
-エージェントにも API を知らせます。認可はそのまま効きますが、エージェントに見つけられたくない
-サイトが公開する理由はありません。
+この文書を取り下げる設定はありません。エージェントにサイトを操作させたくないときに手を伸ばす
+ものでもありません。どのサイトにも、エージェントは人と同じ道筋で届きます。VPN の内側の社内
+ツールは、外のブラウザに閉じているのと同じだけ外のエージェントにも閉じていて、誰でも読めるページの
+サイトは MCP からも同じだけ読めます。エージェントに何ができるかを決めるのは、人の場合と同じものです。
+どの操作にサインインが要るか、その操作が名指すスコープ、そして `Approval` を付けたツールが求める
+承認です。それらを設定すれば、文書はそれを記述するだけです。

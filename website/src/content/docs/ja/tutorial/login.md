@@ -19,8 +19,8 @@ Popcorn Web はログインのルートも OAuth の認可サーバーも自分�
 :::note[ここから始めるには]
 2章の続きです。テーブルに入ったメモ、`ListMemos` と `CreateMemo` を持つ
 `queries/memos.pw.sql`、Resource の `resources/memos/list.go`、Tool の
-`tools/memos/add.go`、ページの `pages/page.pw.html`、そして `config.dev.toml` の
-`server.mcp`。
+`tools/memos/add.go`、ページの `pages/page.pw.html`、そしてどのアプリケーションも `/mcp` で
+配信する MCP エンドポイント。
 :::
 
 :::caution[この章の範囲]
@@ -196,7 +196,7 @@ pw dev:   users admin, member
 issuer とクライアント資格情報は環境変数としてアプリケーションに渡ります。
 プロバイダに関する何も、コミットされるファイルには書かれません。
 
-`server.mcp_origin` が名指す origin、<http://localhost:8080/> を開いてください。
+開発中の `server.origin` の既定である origin、<http://localhost:8080/> を開いてください。
 `127.0.0.1` ではなくこのホストを使います。ある origin で始めたログインが別の origin の
 cookie に戻ってきたら、コールバックは照合するものを持たないまま届き、拒否されます。
 
@@ -457,7 +457,7 @@ resources = ["http://localhost:8080/mcp"]
 ```
 
 2つ目は、MCP エンドポイントのトークンをこのサーバーが発行することを伝えます。
-`[server]` の `mcp` と `mcp_origin` の隣に足します。
+`[server]` に足します。
 
 ```toml
 # config.dev.toml, in [server]

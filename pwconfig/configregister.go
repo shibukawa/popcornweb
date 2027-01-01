@@ -9,6 +9,7 @@ func init() {
 	Register[ServerConfig]("server")
 	Register[SecurityConfig]("security")
 	Register[RateLimitConfig]("ratelimit")
+	Register[PoppyConfig]("poppy")
 	Register[SessionConfig]("session")
 	Register[ObservabilityConfig]("observability")
 	Register[MiddlewareConfig]("middleware")

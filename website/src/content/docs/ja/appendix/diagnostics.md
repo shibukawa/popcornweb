@@ -466,12 +466,26 @@ sidebar:
 - **読むもの**: プロジェクトのファイル
 - **直し方**: leave the value empty in .env.example and put it in .env or .env.{env}, which git ignores
 
-### PW0439: operations that need sign-in name no scope while server.poppy is on
+### PW0439: operations that need sign-in name no scope
 
 - **深刻度**: warning
 - **対象**: すべての環境
 - **読むもの**: マージ済み設定、プロジェクトのファイル
 - **直し方**: give each Tool, and each Resource that is not Public, a Scope in its Options, so an agent's grant names what it may do
+
+### PW0440: server.origin is unset outside dev
+
+- **深刻度**: error（`dev` では note）
+- **対象**: `dev` 以外のすべての環境
+- **読むもの**: マージ済み設定
+- **直し方**: set server.origin to the absolute origin people and agents reach the deployment at, e.g. https://app.example.com
+
+### PW0441: poppy.name is unset, so agents are shown the application's name
+
+- **深刻度**: note
+- **対象**: すべての環境
+- **読むもの**: マージ済み設定
+- **直し方**: set poppy.name to the organization's name a person's agent shows them
 
 ## 本番前チェック (PW05xx)
 

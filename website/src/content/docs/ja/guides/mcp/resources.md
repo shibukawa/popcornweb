@@ -44,7 +44,7 @@ type Todo struct {
 	Done bool `json:"done"`
 }
 
-// ListURI は Resource のアドレス。<mcp_origin>/_r/ からの相対。
+// ListURI は Resource のアドレス。<origin>/_r/ からの相対。
 const ListURI = "todos"
 
 // ListOptions はクライアントの選択画面に出す名前を付ける。
@@ -119,8 +119,8 @@ const GetURI = "rooms/{id}"
 
 `todos` のようにパス変数のないテンプレートは、`resources/list` に具体的な URI と
 して並びます。パス変数のあるものは `resources/templates/list` に並びます。絶対 URI
-は `server.mcp_origin` + `/_r/` + テンプレートなので、上のリストは開発環境では
-`http://127.0.0.1:8082/_r/todos` です。
+は `server.origin` + `/_r/` + テンプレートなので、上のリストは開発環境では
+`http://localhost:8082/_r/todos` です。
 
 ## オプション
 
@@ -208,7 +208,7 @@ Resource のスコープが効き、認可サーバーを設定していれば�
 `Cache-Control: private, no-cache` で、公開の Resource なら `no-cache` です。
 
 エージェントが読むのと同じデータを、ページのスクリプトやクローラーが欲しいときの
-入口です。これを返すのはエンドポイントなので、`server.mcp` の設定が要ります。
+入口です。どのアプリケーションも、MCP エンドポイントの横でこれを配信します。
 
 ## 落とし穴
 

@@ -658,7 +658,7 @@ func TestModesWithoutAProviderSkipTheProviderAdvisories(t *testing.T) {
 	}
 }
 
-// With server.poppy and sign-in on, an operation without a scope is granted to
+// With sign-in on, an operation without a scope is granted to
 // every agent's token, and pw check names it.
 func TestPoppyUnscopedOperationsAreReported(t *testing.T) {
 	tool := func(scope string) string {
@@ -686,10 +686,11 @@ func Bid(_ context.Context, in BidInput) (Bid, error) { return Bid{Amount: in.Am
 	}
 	config := `[server]
 mcp = "/mcp"
-mcp_origin = "https://app.example.com"
+origin = "https://app.example.com"
 mcp_authorization_servers = ["https://app.example.com"]
-poppy = true
-poppy_name = "Example"
+
+[poppy]
+name = "Example"
 `
 	for _, testCase := range []struct {
 		scope string
@@ -715,5 +716,27 @@ poppy_name = "Example"
 		if reported && !strings.Contains(finding.Message, "rooms.bid") {
 			t.Errorf("the finding does not name the operation: %s", finding.Message)
 		}
+	}
+}
+
+// The MCP endpoint is always served, so a deployed environment without
+// server.origin cannot start, and pw check says so first. The scaffold names
+// the organization for Poppy, so only a file that drops it is noted.
+func TestOriginAndPoppyNameAreChecked(t *testing.T) {
+	root := diagnosedProject(t, map[string]string{
+		"config.prod.toml": "[server]\nport = 8080\n",
+	})
+	report := diagnoseFor(t, root, doctorOptions{Envs: []string{"dev", "prod"}})
+	if finding, reported := findingsFor(report, "prod")[pwcheck.OriginMissing]; !reported || finding.Severity != pwcheck.Error {
+		t.Errorf("prod without server.origin: %#v, %v", finding, reported)
+	}
+	if _, reported := findingsFor(report, "dev")[pwcheck.OriginMissing]; reported {
+		t.Error("dev has a default origin")
+	}
+	if _, reported := findingsFor(report, "dev")[pwcheck.PoppyNameMissing]; reported {
+		t.Error("the scaffold's poppy.name was not read")
+	}
+	if _, reported := findingsFor(report, "prod")[pwcheck.PoppyNameMissing]; !reported {
+		t.Error("prod without poppy.name was not noted")
 	}
 }

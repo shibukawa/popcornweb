@@ -13,8 +13,8 @@ func TestValidateEndpointSettings(t *testing.T) {
 		path, origin string
 		wantErr      string
 	}{
-		{"", "", ""},
-		{"", "anything", ""}, // no endpoint, nothing to check
+		{"", "https://app.example.com", ""}, // the default path
+		{"", "", "server.origin is required"},
 		{"/mcp", "https://app.example.com", ""},
 		{"/mcp", "https://app.example.com/", ""},
 		{"/mcp", "https://app.example.com:8443", ""},
@@ -25,7 +25,7 @@ func TestValidateEndpointSettings(t *testing.T) {
 		{"mcp", "https://app.example.com", "must start with /"},
 		{"/_r", "https://app.example.com", "resource namespace"},
 		{"/_r/mcp", "https://app.example.com", "resource namespace"},
-		{"/mcp", "", "requires server.mcp_origin"},
+		{"/mcp", "", "server.origin is required"},
 		{"/mcp", "app.example.com", "scheme and a host"},
 		{"/mcp", "https://app.example.com/base", "scheme and a host"},
 		{"/mcp", "https://user@app.example.com", "scheme and a host"},
@@ -45,10 +45,11 @@ func TestValidateEndpointSettings(t *testing.T) {
 	}
 }
 
-func TestNewEndpointWithNoPathServesNothing(t *testing.T) {
+// The endpoint is always served; an empty path is DefaultPath.
+func TestNewEndpointWithNoPathAnswersAtTheDefault(t *testing.T) {
 	endpoint, err := NewEndpoint(EndpointSettings{Origin: "https://app.example.com"})
-	if endpoint != nil || err != nil {
-		t.Errorf("NewEndpoint = %v, %v; want nil, nil", endpoint, err)
+	if err != nil || endpoint == nil || endpoint.Path() != DefaultPath {
+		t.Errorf("NewEndpoint = %v, %v; want one at %s", endpoint, err, DefaultPath)
 	}
 }
 

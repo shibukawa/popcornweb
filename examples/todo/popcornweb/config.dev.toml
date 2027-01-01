@@ -18,7 +18,7 @@ api_doc = "scalar"
 # No server.mcp_authorization_servers, so like the page it is anonymous.
 # Plain http is accepted only for a loopback origin.
 mcp = "/mcp"
-mcp_origin = "http://127.0.0.1:8082"
+origin = "http://127.0.0.1:8082"
 
 [observability]
 minimum_level = "debug"

@@ -24,7 +24,8 @@ what is specific to MCP.
 `pwtest.NewAgent` takes the test, an `Exchanger` that runs one request through a
 real server, and the endpoint's path. The MCP endpoint is part of the
 application's middleware chain, so the server has to be the application started
-the way `main` starts it, with `server.mcp` set. `testutil.TestRun` does that,
+the way `main` starts it, with `server.origin` naming the address the test
+reaches it at. `testutil.TestRun` does that,
 and a few lines turn its running server into an exchanger:
 
 ```go
@@ -73,7 +74,7 @@ func TestAgentReadsTheList(t *testing.T) {
 	server := testutil.TestRun(t, mux(), func(config *testutil.Config) {
 		config.Update(func(server *pw.ServerConfig) {
 			server.MCP = "/mcp"
-			server.MCPOrigin = "http://127.0.0.1"
+			server.Origin = "http://127.0.0.1"
 		})
 	})
 	agent := pwtest.NewAgent(t, served{t, server}, "/mcp")

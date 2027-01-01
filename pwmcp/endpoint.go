@@ -15,7 +15,7 @@ import (
 )
 
 // EndpointSettings are what a deployment configures for its MCP endpoint:
-// server.mcp and server.mcp_origin.
+// server.mcp and server.origin.
 type EndpointSettings struct {
 	// Path is where the endpoint answers, such as "/mcp". Empty serves none.
 	Path string
@@ -68,7 +68,7 @@ type Endpoint struct {
 }
 
 // Origin is the absolute origin the deployment is reached at, without a
-// trailing slash: server.mcp_origin.
+// trailing slash: server.origin.
 func (e *Endpoint) Origin() string { return e.origin }
 
 // SetPageRenderer lets the endpoint show the site's pages in MCP Apps hosts.
@@ -84,12 +84,11 @@ func (e *Endpoint) SetPageRenderer(render pwruntime.PageRenderer) {
 	e.mounted.setRenderer(render)
 }
 
-// NewEndpoint builds the endpoint, or returns nil when Path is empty. The
-// settings are validated here, so both transports refuse the same
-// configuration at startup, for the same reason.
+// NewEndpoint builds the endpoint. The settings are validated here, so both
+// transports refuse the same configuration at startup, for the same reason.
 func NewEndpoint(settings EndpointSettings) (*Endpoint, error) {
 	if settings.Path == "" {
-		return nil, nil
+		settings.Path = DefaultPath
 	}
 	if err := ValidateEndpointSettings(settings.Path, settings.Origin); err != nil {
 		return nil, err
@@ -171,11 +170,15 @@ func validateIssuer(issuer string, development bool) error {
 	return fmt.Errorf("server.mcp_authorization_servers: %q must be https (plain http to localhost is allowed only in development)", issuer)
 }
 
+// DefaultPath is where the endpoint answers when server.mcp names no other
+// path. The endpoint is always served; an empty path is this one.
+const DefaultPath = "/mcp"
+
 // ValidateEndpointSettings reports what is wrong with a configured path and
 // origin. The config validator calls it, and so does NewEndpoint.
 func ValidateEndpointSettings(path, origin string) error {
 	if path == "" {
-		return nil
+		path = DefaultPath
 	}
 	if !strings.HasPrefix(path, "/") {
 		return fmt.Errorf("server.mcp must start with /: %q", path)
@@ -184,12 +187,12 @@ func ValidateEndpointSettings(path, origin string) error {
 		return fmt.Errorf("server.mcp may not be inside the framework's resource namespace %s", ResourcePath)
 	}
 	if origin == "" {
-		return errors.New("server.mcp requires server.mcp_origin, the absolute origin this deployment is reached at, e.g. https://app.example.com")
+		return errors.New("server.origin is required outside dev: the absolute origin this deployment is reached at, e.g. https://app.example.com")
 	}
 	parsed, err := url.Parse(origin)
 	if err != nil || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" ||
 		(parsed.Path != "" && parsed.Path != "/") {
-		return fmt.Errorf("server.mcp_origin must be a scheme and a host, with no path: %q", origin)
+		return fmt.Errorf("server.origin must be a scheme and a host, with no path: %q", origin)
 	}
 	switch parsed.Scheme {
 	case "https":
@@ -198,10 +201,10 @@ func ValidateEndpointSettings(path, origin string) error {
 		// authorization the endpoint will carry (milestone M2) must not
 		// travel in the clear anywhere else.
 		if host := parsed.Hostname(); host != "localhost" && host != "127.0.0.1" && host != "::1" {
-			return fmt.Errorf("server.mcp_origin must be https except for localhost: %q", origin)
+			return fmt.Errorf("server.origin must be https except for localhost: %q", origin)
 		}
 	default:
-		return fmt.Errorf("server.mcp_origin must be https: %q", origin)
+		return fmt.Errorf("server.origin must be https: %q", origin)
 	}
 	return nil
 }

@@ -342,21 +342,15 @@ scripts turned off.
 
 ## 7. Run it, and connect an agent
 
-The MCP endpoint is off until the configuration names it. Add two keys under
-`[server]` in `config.dev.toml`:
-
-```toml
-# config.dev.toml
-[server]
-port = 8080
-mcp = "/mcp"
-mcp_origin = "http://127.0.0.1:8080"
-```
-
-Keep the other `[server]` keys as they are. `mcp` is the path. `mcp_origin` is
-the address clients reach this deployment at. Resource URIs are built from it,
-and it is the only browser origin the endpoint accepts, which guards against DNS
-rebinding. Plain `http` is allowed only for a loopback address like this one.
+There is nothing to configure first. Every Popcorn Web application serves the
+MCP endpoint at `/mcp`, because people and agents are both its users. The
+address clients reach it at is `server.origin`, and in development it defaults
+to `http://localhost:<server.port>`, here `http://localhost:8080`. Resource URIs
+are built from that origin, and it is the only browser origin the endpoint
+accepts, which guards against DNS rebinding. Open the application at
+`localhost`, not `127.0.0.1`, which is a different origin. If you reach it at
+some other address, set `origin` under `[server]` in `config.dev.toml` to that
+address.
 
 Start the loop:
 
@@ -370,8 +364,8 @@ two addresses you need:
 
 ```
 listening on http://localhost:8080
-MCP endpoint http://127.0.0.1:8080/mcp
-  connect: claude mcp add --transport http todoapp http://127.0.0.1:8080/mcp
+MCP endpoint http://localhost:8080/mcp
+  connect: claude mcp add --transport http todoapp http://localhost:8080/mcp
 ```
 
 Open <http://localhost:8080/>, add two items and mark one done. Then open
@@ -440,8 +434,8 @@ as before.
 
 | What you see | What to do |
 | --- | --- |
-| `listen tcp :8080: bind: address already in use` | another process holds the port, perhaps an earlier `pw dev`. Stop it, or change `server.port` and `server.mcp_origin` together |
-| no `MCP endpoint` line in the startup report | `server.mcp` is not set in the file the environment reads. `APP_ENV=dev` reads `config.dev.toml` |
+| `listen tcp :8080: bind: address already in use` | another process holds the port, perhaps an earlier `pw dev`. Stop it, or change `server.port`. In development the origin follows the port, unless you set `server.origin`, which then has to change with it |
+| the page's requests to `/_r/` are refused with `403` | the page was opened at an origin the endpoint does not accept, such as `127.0.0.1` against the default `localhost`. Open <http://localhost:8080/>, or set `server.origin` to the address you use |
 | a `resources/` or `tools/` file is refused by `pw generate` | the file exports a function not named after the file, or more than one. Make the helpers unexported, or move them to a file that exports no function |
 | Claude Code lists no tools from `todoapp` | the application was not running when the client connected. Start `pw dev` first, then restart `claude` |
 

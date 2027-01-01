@@ -95,15 +95,11 @@ Popcorn Web は次の順に読みます。
 | `api_doc_path` | `"/docs"` | その UI のマウント先 |
 | `api_catalog` | `false` | `/.well-known/api-catalog`で[RFC 9727のカタログ](/ja/appendix/web-standards/#apiディスカバリ)を返す |
 | `api_catalog_origin` | *(空)* | カタログのリンクを組み立てる絶対オリジン。空なら相対参照で書く |
-| `mcp` | *(空)* | Model Context Protocol エンドポイントのパス。例 `/mcp` |
-| `mcp_origin` | *(空)* | このデプロイメントに到達する絶対オリジン。例 `https://app.example.com`。`mcp` を設定したら必須 |
+| `origin` | *(空)* | このデプロイメントに到達する絶対オリジン。例 `https://app.example.com`。開発中の空は `http://localhost:<port>`、それ以外では必須 |
+| `mcp` | `"/mcp"` | 常に配信される Model Context Protocol エンドポイントのパス。空も `/mcp` |
 | `mcp_bundle` | `"tier"` | 操作をモデル向けのツールにまとめる方法。`tier` か `none` |
 | `mcp_authorization_servers` | `[]` | エンドポイントのアクセストークンの発行者。一つでも書けば認証が必須になる |
 | `mcp_anonymous` | `false` | サインインしていない呼び出し元に、サインインの要らないものを使わせ、操作が必要とするときだけサインインを求める |
-| `poppy` | `false` | Personal Agent Protocol のクライアント向けに `/.well-known/poppy.json` を配信する。ドメインは `mcp_origin` のもの |
-| `poppy_name` | *(空)* | 人のエージェントに見せる組織名。`poppy` と一緒に必須 |
-| `poppy_logo_uri` | *(空)* | 組織のロゴの HTTPS の URL |
-| `poppy_openapi` | `false` | `poppy.json` に `openapi` も載せる。MCP エンドポイントだけですべての操作を記述している |
 | `public.enabled` | `true` | 埋め込み静的アセットを配信する |
 | `public.mount` | `"/public"` | そのマウント先 |
 | `public.read_local` | `false` | 埋め込みツリーではなくディスクから読む |
@@ -132,12 +128,20 @@ Popcorn Web は次の順に読みます。
 自分の持たないホストを指しうるからです。開発環境以外での未設定は、`pw doctor` が
 PW0429（note）として報告します。
 
-`mcp_origin` は `api_catalog_origin` と違い、`mcp` を設定したら省略できません。
+MCP エンドポイントにはスイッチがありません。人もエージェントも、どのアプリケーションでも
+同じく正式な利用者なので、`mcp` が決めるのはエンドポイントが答える場所だけで、切るための値は
+ありません。
+
+`origin` は `api_catalog_origin` と違い、開発以外では省略できません。開発中（`APP_ENV` が
+未設定か `dev`）の空の値は `http://localhost:<port>` を意味します。それ以外の環境では、無ければ
+アプリケーションは起動を拒み、`pw check` は前もって
+[PW0440](/ja/appendix/diagnostics/#pw0440-serverorigin-is-unset-outside-dev) として報告します。
+MCP のリソース URI と Personal Agent Protocol のドメインは、これから作ります。
 MCP のリソース URI は絶対 URI でなければなりません。またエンドポイントは、この
 オリジン以外のブラウザの `Origin` を 403 で拒否します。これは、別のサイトのページが
 訪問者のブラウザを使ってサーバーを操作することへの、プロトコルが定める防御です。
 リクエスト自身の `Host` から推測したオリジンでは、拒否すべき呼び出し側をそのまま
-通してしまいます。開発中の `http://localhost` とループバックアドレスを除き、`https`
+通してしまいます。`http://localhost` とループバックアドレスを除き、`https`
 でなければなりません。MCP クライアントはトークンを結び付けるセッションを持たないので、
 エンドポイントは[CSRF チェック](#security)の対象から自動で外れます。現時点で
 エンドポイントは、[`resources/` と `tools/` のツリー](/ja/reference/build-configuration/)
@@ -146,7 +150,7 @@ MCP のリソース URI は絶対 URI でなければなりません。またエ
 ないからです。
 
 同じ操作には、エンドポイントの隣に素の HTTP の入口が 2 つあります。リソースの URI
-`<mcp_origin>/_r/users/42` はそのまま URL でもあり、`GET` するとリソースの JSON が返ります。
+`<origin>/_r/users/42` はそのまま URL でもあり、`GET` するとリソースの JSON が返ります。
 スクリプトやクローラーは、MCP クライアントが読むものとまったく同じものを取れます。
 `POST /_tool/<操作 ID>` は、引数の JSON オブジェクト(またはフォーム)でツールを呼び、構造化された
 結果を返します。どちらもエンドポイントの規則に従います。ブラウザの `Origin` の検査があり、
@@ -177,12 +181,26 @@ CSRF の検査を通ります。別のサイトのページはこのヘッダを
 入れてください。エンドポイント自身もこの audience を照合します。そのため、設定を誤っても、
 他のサービス宛てのトークンは拒否されます。
 
-`poppy` は、Personal Agent Protocol の発見用の文書を、どの guard よりも上で配信します。
+Personal Agent Protocol の発見用の文書は、どの guard よりも上で常に配信されます。
 `/.well-known/poppy.json` と、`mcp_authorization_servers` が発行者を指定していれば、
-`/.well-known/oauth-protected-resource` のドメイン自身の RFC 9728 のメタデータです。
-https の `mcp_origin`（開発中は localhost の http も可）、`poppy_name`、そして `mcp` か
-`openapi` が必要です。文書が何を伝えるかは[個人のエージェント](/ja/guides/mcp/personal-agents/)で
-説明します。
+`/.well-known/oauth-protected-resource` のドメイン自身の RFC 9728 のメタデータです。ドメインは
+`origin` のものです。そのオリジンが、開発中の localhost 以外で素の http なら、`poppy.json` は
+配信せず、代わりに警告をログに残します。文書が記述する組織は [`[poppy]`](#poppy) で設定します。
+
+## `[poppy]`
+
+| キー | 既定値 | 意味 |
+| --- | --- | --- |
+| `name` | *(空)* | 人のエージェントがその人に見せる組織名。空ならアプリケーションの名前を使う |
+| `logo_uri` | *(空)* | 組織のロゴの HTTPS の URL |
+
+これらは `/.well-known/poppy.json` で、サイトが誰かを記述します。`name` が空だとアプリケーションの
+名前で代わりにしますが、`pw check` はそれを
+[PW0441](/ja/appendix/diagnostics/#pw0441-poppyname-is-unset-so-agents-are-shown-the-applications-name)
+として知らせます。実行ファイルの名前が、人がその組織を知っている名前であることはまれだからです。
+文書は `apis` に MCP エンドポイントだけを載せます。アプリケーションは Resource と Tool で組み立て
+られていて、エンドポイントがそのすべてを記述するので、`server.openapi` はエージェントに示しません。
+文書が何を伝えるかは[個人のエージェント](/ja/guides/mcp/personal-agents/)で説明します。
 
 ## `[middleware]`
 

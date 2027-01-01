@@ -49,7 +49,7 @@ func app(t *testing.T) *testutil.Server {
 	return testutil.TestRun(t, mux(), func(config *testutil.Config) {
 		config.Update(func(server *pw.ServerConfig) {
 			server.MCP = "/mcp"
-			server.MCPOrigin = origin
+			server.Origin = origin
 		})
 		config.Update(func(html *pw.HTMLConfig) {
 			html.Update.Enabled = true

@@ -340,21 +340,13 @@ JavaScript は関わらず、スクリプトを切ってもフォームは動き
 
 ## 7. 動かして、エージェントをつなぐ
 
-MCP エンドポイントは、設定で名前を付けるまで閉じています。`config.dev.toml` の
-`[server]` にキーを 2 つ足します。
-
-```toml
-# config.dev.toml
-[server]
-port = 8080
-mcp = "/mcp"
-mcp_origin = "http://127.0.0.1:8080"
-```
-
-`[server]` の他のキーはそのままです。`mcp` はパスです。`mcp_origin` は、クライアントが
-このデプロイに到達するアドレスです。Resource の URI はここから組み立てられ、
-エンドポイントが受け入れるブラウザのオリジンもこれだけです。DNS リバインディングへの
-防御がこれです。素の `http` が許されるのは、この例のようなループバックアドレスだけです。
+先に設定することはありません。人もエージェントも利用者なので、Popcorn Web のアプリケーションは
+どれも `/mcp` で MCP エンドポイントを配信します。クライアントが到達するアドレスは `server.origin`
+で、開発中の既定は `http://localhost:<server.port>`、ここでは `http://localhost:8080` です。
+Resource の URI はこのオリジンから組み立てられ、エンドポイントが受け入れるブラウザのオリジンも
+これだけです。DNS リバインディングへの防御がこれです。アプリケーションは `127.0.0.1` ではなく
+`localhost` で開いてください。この二つは別のオリジンです。ほかのアドレスで開くなら、
+`config.dev.toml` の `[server]` の `origin` にそのアドレスを設定します。
 
 ループを起動します。
 
@@ -368,8 +360,8 @@ pw dev
 
 ```
 listening on http://localhost:8080
-MCP endpoint http://127.0.0.1:8080/mcp
-  connect: claude mcp add --transport http todoapp http://127.0.0.1:8080/mcp
+MCP endpoint http://localhost:8080/mcp
+  connect: claude mcp add --transport http todoapp http://localhost:8080/mcp
 ```
 
 <http://localhost:8080/> を開き、項目を 2 つ足して、1 つに印を付けてください。それから
@@ -435,8 +427,8 @@ page /, component Page, line 10: todos.add requires "title", which the form does
 
 | 見えるもの | すること |
 | --- | --- |
-| `listen tcp :8080: bind: address already in use` | 別のプロセス、たとえば前に起動した `pw dev` がポートを使っている。止めるか、`server.port` と `server.mcp_origin` をそろえて変える |
-| 起動時の報告に `MCP endpoint` の行が無い | 環境が読むファイルに `server.mcp` が無い。`APP_ENV=dev` が読むのは `config.dev.toml` |
+| `listen tcp :8080: bind: address already in use` | 別のプロセス、たとえば前に起動した `pw dev` がポートを使っている。止めるか、`server.port` を変える。開発中のオリジンはポートに従う。`server.origin` を設定しているなら、それも一緒に変える |
+| ページの `/_r/` へのリクエストが `403` で拒まれる | エンドポイントが受け入れないオリジン、たとえば既定の `localhost` に対して `127.0.0.1` でページを開いている。<http://localhost:8080/> を開くか、使うアドレスを `server.origin` に設定する |
 | `resources/` か `tools/` のファイルを `pw generate` が拒む | ファイル名と違う名前の関数か、2 つ以上の関数をエクスポートしている。補助関数は非公開にするか、関数をエクスポートしないファイルへ移す |
 | Claude Code に `todoapp` の Tool が 1 つも出ない | クライアントが接続したとき、アプリケーションが動いていなかった。先に `pw dev` を起動し、`claude` を再起動する |
 

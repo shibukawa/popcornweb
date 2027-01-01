@@ -167,7 +167,7 @@ func writeConfig(directory, issuer, origin, database string, credentials devidp.
 [server]
 public.enabled = false
 mcp = "/mcp"
-mcp_origin = "%[2]s"
+origin = "%[2]s"
 mcp_bundle = "none"
 mcp_authorization_servers = ["%[2]s"]
 

@@ -403,18 +403,12 @@ from the console in section 4 is the row `memos.list` reads.
 Add a memo through the form. Then stop `pw dev` with `Ctrl-C` and start it
 again. The list is intact, which is what chapter 1 could not offer.
 
-Now let an agent at it. Add the endpoint to the `[server]` section of
-`config.dev.toml`:
-
-```toml
-# config.dev.toml, in [server]
-mcp = "/mcp"
-mcp_origin = "http://localhost:8080"
-```
-
-`mcp_origin` must be the address you open in the browser. The endpoint refuses a
-browser `Origin` other than this one, and the next chapter's login depends on
-the two agreeing. The startup report now ends with a line to copy:
+Now let an agent at it. The MCP endpoint is already served at `/mcp`, and in
+development its origin, `server.origin`, defaults to `http://localhost:8080`.
+That must be the address you open in the browser. The endpoint refuses a browser
+`Origin` other than this one, and the next chapter's login depends on the two
+agreeing, so keep opening `localhost`, or set `origin` under `[server]` to the
+address you do use. The startup report ends with a line to copy:
 
 ```
 MCP endpoint http://localhost:8080/mcp

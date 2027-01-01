@@ -119,11 +119,11 @@ func init() {
 // runtime is the state shared by the three extensions of this package. It is
 // rebuilt whenever framework initialization runs.
 type runtime struct {
-	// poppy verifies Personal Agent Protocol Session headers when
-	// server.poppy is on, and is nil otherwise.
+	// poppy verifies Personal Agent Protocol Session headers. The protocol is
+	// always on; it is nil only without an origin to verify against.
 	poppy *poppySessions
-	// approvals keeps the Operations extension's operations, when poppy is
-	// on and the backend keeps state.
+	// approvals keeps the Operations extension's operations, when the
+	// backend keeps state.
 	approvals pwruntime.ApprovalStore
 	config    Config
 	manager   *session.Manager

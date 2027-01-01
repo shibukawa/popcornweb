@@ -44,7 +44,7 @@ type Todo struct {
 	Done bool `json:"done"`
 }
 
-// ListURI is the Resource's address, relative to <mcp_origin>/_r/.
+// ListURI is the Resource's address, relative to <origin>/_r/.
 const ListURI = "todos"
 
 // ListOptions names the Resource for a client's picker.
@@ -124,8 +124,8 @@ before `users/{id}`.
 
 A template without path variables, such as `todos`, is listed by
 `resources/list` as a concrete URI. A template with one is listed by
-`resources/templates/list`. The absolute URI is `server.mcp_origin` + `/_r/` +
-the template, so the list above is `http://127.0.0.1:8082/_r/todos` in
+`resources/templates/list`. The absolute URI is `server.origin` + `/_r/` +
+the template, so the list above is `http://localhost:8082/_r/todos` in
 development.
 
 ## Options
@@ -212,8 +212,7 @@ caller must be signed in, unless the Resource is `Public`. The answer is
 `Cache-Control: private, no-cache`, or `no-cache` for a public Resource.
 
 This is the entry for a script on the page, or a crawler, that wants the same
-data an agent reads. It needs `server.mcp` set, because the endpoint is what
-serves it.
+data an agent reads. Every application serves it, beside the MCP endpoint.
 
 ## Pitfalls
 

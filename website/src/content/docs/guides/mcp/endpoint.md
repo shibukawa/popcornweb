@@ -1,42 +1,47 @@
 ---
 title: The MCP endpoint
-description: Turn on the MCP endpoint with server.mcp and server.mcp_origin, understand the Origin check it enforces, and connect Claude Code, ChatGPT or VS Code to it.
+description: Every application serves an MCP endpoint at /mcp; set server.origin for a deployment, understand the Origin check, and connect Claude Code, ChatGPT or VS Code.
 sidebar:
   order: 5
 ---
 
 The `resources/` and `tools/` trees are compiled into every build, and a page
 uses them whether or not any agent is connected. What makes them reachable by
-agents is the MCP endpoint, and it is off until two keys name it:
-
-```toml
-# config.dev.toml
-[server]
-port = 8082
-mcp = "/mcp"
-mcp_origin = "http://127.0.0.1:8082"
-```
-
-`server.mcp` is the path the endpoint answers on. `server.mcp_origin` is the
-absolute origin the deployment is reached at, scheme and host with no path. With
-both set, `pw dev` prints the endpoint and the command to connect Claude Code
-to it, right under the listening address:
+agents is the MCP endpoint, and every application serves one. People and agents
+are both first-class users of a Popcorn Web application, so there is no switch
+that turns the endpoint off. During development nothing needs configuring:
+`pw dev` answers MCP at `/mcp`, and the origin defaults to
+`http://localhost:<server.port>`. It prints the endpoint and the command to
+connect Claude Code to it, right under the listening address:
 
 ```text
-listening on http://127.0.0.1:8082
-MCP endpoint http://127.0.0.1:8082/mcp
-  connect: claude mcp add --transport http popcornweb http://127.0.0.1:8082/mcp
+listening on http://localhost:8082
+MCP endpoint http://localhost:8082/mcp
+  connect: claude mcp add --transport http popcornweb http://localhost:8082/mcp
 ```
 
 The name in that command is the executable's name, which is also what the
 server reports as its `serverInfo`.
 
-Leave it off for an application no agent should use, by leaving `server.mcp`
-unset. Pages keep
-working without it, because a page's `load` calls the Resource's function
-directly and a page's form posts to the page's own route. What disappears with
-the endpoint is `/mcp` and the two plain HTTP entries beside it, `GET /_r/` and
-`POST /_tool/`.
+Two keys shape the endpoint. `server.mcp` is the path it answers on, `/mcp` by
+default, and an empty value also means `/mcp`; set it only to move the endpoint.
+`server.origin` is the absolute origin the deployment is reached at, scheme and
+host with no path. Outside development it has no default, so a deployment
+writes it down:
+
+```toml
+# config.prod.toml
+[server]
+origin = "https://todo.example.com"
+```
+
+`server.mcp` is not for keeping agents out of an application no agent should
+change: it only moves the endpoint. What an agent may do is decided by the same
+things that decide it for a person: which operations need sign-in, the scopes they name, and the
+[Approval](/guides/mcp/tools/#options) a person gives. Pages do not depend on the
+endpoint either, because a page's `load` calls the Resource's function directly
+and a page's form posts to the page's own route. Beside `/mcp` the framework
+also serves two plain HTTP entries, `GET /_r/` and `POST /_tool/`.
 
 ## What the endpoint speaks
 
@@ -68,11 +73,15 @@ under [Tools](/guides/mcp/tools/#risk-tiers-and-bundling).
 
 ## Why the origin is required
 
-`server.mcp_origin` cannot be left unset once `server.mcp` is, and the
-framework never guesses it from the request. It does two jobs.
+`server.origin` is required in every environment but development, and the
+framework never guesses it from the request. Without it the application refuses
+to start, and `pw check` reports it ahead of time as
+[PW0440](/appendix/diagnostics/#pw0440-serverorigin-is-unset-outside-dev). In
+development, with `APP_ENV` unset or `dev`, an empty value means
+`http://localhost:<server.port>`. The origin does two jobs for the endpoint.
 
 Resource URIs are built from it. A Resource's URI is
-`<mcp_origin>/_r/<template>`, such as `http://127.0.0.1:8082/_r/todos`, and an
+`<origin>/_r/<template>`, such as `http://localhost:8082/_r/todos`, and an
 MCP resource URI is only meaningful as an absolute one. Because the same URI is
 also a URL that `GET` answers, `https://` in a resource URI keeps its promise
 that the client can fetch it directly. With `server.openapi` set, the OpenAPI
@@ -90,8 +99,9 @@ not of this check. An origin taken from the request's own `Host` header would
 admit exactly the caller the check exists to refuse, which is why you have to
 write it down.
 
-The origin must be `https`, except for `localhost` and loopback addresses during
-development. The endpoint is excluded from the CSRF check automatically,
+The origin must be `https`, except for `localhost` and loopback addresses. The
+same origin is the domain of the
+[Personal Agent Protocol](/guides/mcp/personal-agents/) document. The endpoint is excluded from the CSRF check automatically,
 because an MCP client holds no session cookie to bind a token to.
 
 ## Connecting a client
@@ -99,7 +109,7 @@ because an MCP client holds no session cookie to bind a token to.
 **Claude Code** takes the command `pw dev` printed:
 
 ```sh
-claude mcp add --transport http todo http://127.0.0.1:8082/mcp
+claude mcp add --transport http todo http://localhost:8082/mcp
 ```
 
 The first argument is the name the tools appear under in Claude Code, and it can
@@ -107,15 +117,15 @@ be anything. Claude Code runs on your machine, so it reaches a loopback address,
 and the endpoint is ready to use as soon as `pw dev` is.
 
 **ChatGPT** connects to remote MCP servers from OpenAI's side, not from your
-machine, so it cannot reach `127.0.0.1`. Give it a deployment, or a tunnel that
+machine, so it cannot reach `localhost`. Give it a deployment, or a tunnel that
 puts your development server behind a public `https` address, and set
-`server.mcp_origin` to that public origin so the Origin check and the resource
+`server.origin` to that public origin so the Origin check and the resource
 URIs agree with what ChatGPT uses. Add the endpoint's URL where ChatGPT's
 settings let you add a connector or an MCP server. The exact screens change, so
 follow OpenAI's current instructions for that step.
 
 **VS Code** adds MCP servers through its MCP configuration. Add one whose
-transport is HTTP and whose URL is the endpoint's, `http://127.0.0.1:8082/mcp`
+transport is HTTP and whose URL is the endpoint's, `http://localhost:8082/mcp`
 in development. VS Code runs locally, so a loopback address works. It enforces
 a limit on the tools it sends with one request across every server it has
 connected, which is one more reason to keep the default bundling.
@@ -127,16 +137,17 @@ client opens a browser for the person to sign in and consent. See
 
 ## Pitfalls
 
-**`localhost` against `127.0.0.1`.** They are different origins. If the
-configuration says `http://127.0.0.1:8082` and a page's script fetches
-`/_r/todos` from `http://localhost:8082`, its `Origin` does not match and it
-gets `403`. Open the site at the origin you configured.
+**`localhost` against `127.0.0.1`.** They are different origins. In
+development the origin defaults to `http://localhost:8082`, so a page opened at
+`http://127.0.0.1:8082` sends an `Origin` that does not match, and its script's
+fetch of `/_r/todos` gets `403`. Open the site at `localhost`, or set
+`server.origin` to the address you do open.
 
-**A proxy in front.** Behind a reverse proxy or a tunnel, `server.mcp_origin`
+**A proxy in front.** Behind a reverse proxy or a tunnel, `server.origin`
 is the origin clients use, not the address the process listens on.
 
 **A path inside `/_r/`.** `server.mcp` may not sit inside `/_r/`, the
 framework's Resource namespace, and startup refuses it.
 
-All four `server.mcp*` keys are listed in the
+`server.origin` and the `server.mcp*` keys are listed in the
 [`[server]` reference](/reference/configuration/#server).

@@ -28,6 +28,8 @@
 package pwconfig
 
 import (
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/shibukawa/popcornweb/middlewares"
@@ -77,50 +79,71 @@ type ServerConfig struct {
 	// the caller's own Host: see the note on pwruntime.buildAPICatalog.
 	APICatalog       bool   `help:"answer /.well-known/api-catalog with an RFC 9727 API catalog"`
 	APICatalogOrigin string `dependon:".api_catalog" help:"absolute origin the API catalog's links are built from, e.g. https://api.example.com; unset writes them relative"`
-	// MCP is the path the Model Context Protocol endpoint answers on. Like
-	// the paths above it has no default, so that an endpoint agents can call
-	// is never running without a file that names it.
+	// MCP is the path the Model Context Protocol endpoint answers on. The
+	// endpoint is always served: people and agents are both first-class users
+	// of every application, so there is no switch to turn it off, only the
+	// path to move it.
 	//
-	// MCPOrigin is the absolute origin this deployment is reached at. MCP
-	// resource URIs are built from it, and it is the only browser Origin the
-	// endpoint admits, which is the protocol's defense against DNS rebinding.
-	// Unlike APICatalogOrigin it cannot be left unset: a relative resource URI
-	// means nothing, and an Origin check against a guess from the caller's
-	// own Host header would admit the caller.
-	MCP       string `key:"mcp" help:"MCP endpoint path, e.g. /mcp; unset serves none"`
-	MCPOrigin string `key:"mcp_origin" dependon:".mcp" help:"absolute origin this deployment is reached at, e.g. https://app.example.com; required with server.mcp"`
+	// Origin is the absolute origin this deployment is reached at. MCP
+	// resource URIs, the Personal Agent Protocol's domain and the built-in
+	// authorization server's defaults are built from it, and it is the only
+	// browser Origin the endpoint admits, which is the protocol's defense
+	// against DNS rebinding. In dev an empty origin is http://localhost:<port>;
+	// anywhere else it is required, because a relative resource URI means
+	// nothing and an Origin check against a guess from the caller's own Host
+	// header would admit the caller.
+	MCP    string `key:"mcp" default:"/mcp" help:"MCP endpoint path; the endpoint is always served, at /mcp when empty"`
+	Origin string `key:"origin" help:"absolute origin this deployment is reached at, e.g. https://app.example.com; required outside dev"`
 	// MCPBundle decides how operations become the tools a model sees. "tier"
 	// shares one tool among a group's operations of one risk tier, which keeps
 	// a server near the tool budget a client splits across its servers.
 	// "none" exposes every operation as its own tool.
-	MCPBundle string `key:"mcp_bundle" default:"tier" dependon:".mcp" help:"how operations become model-facing tools: tier (shared per group and risk) or none"`
+	MCPBundle string `key:"mcp_bundle" default:"tier" help:"how operations become model-facing tools: tier (shared per group and risk) or none"`
 	// MCPAuthorizationServers are the issuers of the endpoint's access
 	// tokens. Naming any makes the endpoint an OAuth protected resource: it
 	// answers 401 with RFC 9728 metadata to a caller with no authentication,
 	// and checks each operation's scope. The tokens themselves are verified by
 	// the auth plugin (auth.jwt), whose audience must list the endpoint's URL.
-	MCPAuthorizationServers []string `key:"mcp_authorization_servers" dependon:".mcp" help:"issuers of the MCP endpoint's access tokens; naming any requires authentication"`
+	MCPAuthorizationServers []string `key:"mcp_authorization_servers" help:"issuers of the MCP endpoint's access tokens; naming any requires authentication"`
 	// MCPAnonymous lets a protected endpoint answer callers that have not
 	// signed in, for what needs no sign-in: operations with no scope whose
 	// Authorize admits them, and public Resources. Anything else is answered
 	// 401 with a challenge when it is called, so the host signs the person in
 	// then, not before the first request.
-	MCPAnonymous bool `key:"mcp_anonymous" dependon:".mcp" help:"let callers that have not signed in use what needs no sign-in, and ask for sign-in only when an operation needs it"`
-	// Poppy publishes /.well-known/poppy.json, the discovery document of the
-	// Personal Agent Protocol: who the deployment is, its MCP endpoint and
-	// OpenAPI document, its authorization server, and what each OAuth scope
-	// lets an agent do. The domain is server.mcp_origin's.
-	Poppy bool `key:"poppy" dependon:".mcp" help:"publish /.well-known/poppy.json for Personal Agent Protocol clients; the domain is server.mcp_origin's"`
-	// PoppyName is the organization's display name in poppy.json.
-	PoppyName string `key:"poppy_name" dependon:".poppy" help:"organization name shown to a person's agent; required with server.poppy"`
-	// PoppyLogoURI is the organization's logo, an HTTPS URL.
-	PoppyLogoURI string `key:"poppy_logo_uri" dependon:".poppy" help:"HTTPS URL of the organization's logo"`
-	// PoppyOpenAPI lists the OpenAPI document in poppy.json beside the MCP
-	// endpoint. It is off because both describe the same operations, and an
-	// agent offered two descriptions may read both.
-	PoppyOpenAPI bool `key:"poppy_openapi" dependon:".poppy" help:"also offer server.openapi to agents in poppy.json; the MCP endpoint alone describes every operation"`
+	MCPAnonymous bool `key:"mcp_anonymous" help:"let callers that have not signed in use what needs no sign-in, and ask for sign-in only when an operation needs it"`
 	// Public serves the application's embedded static assets.
 	Public PublicConfig `help:"framework-owned static asset endpoint"`
+}
+
+// PoppyConfig describes the organization in /.well-known/poppy.json, the
+// Personal Agent Protocol's discovery document. The document is always
+// published, beside the MCP endpoint it points an agent at; the domain is
+// server.origin's.
+type PoppyConfig struct {
+	// Name is the organization's display name an agent shows a person. Empty
+	// uses the application's name, which pw check notes.
+	Name string `help:"organization name shown to a person's agent; empty uses the application's name"`
+	// LogoURI is the organization's logo, an HTTPS URL.
+	LogoURI string `key:"logo_uri" help:"HTTPS URL of the organization's logo"`
+}
+
+// MCPPath is server.mcp, or /mcp when it is empty: the endpoint is always
+// served, so an empty path moves nothing.
+func (s ServerConfig) MCPPath() string {
+	if s.MCP == "" {
+		return "/mcp"
+	}
+	return s.MCP
+}
+
+// ResolvedOrigin is server.origin, or in dev, when it is empty,
+// http://localhost:<port>: the one origin a developer's browser and tools
+// reach the listener at without a file naming it.
+func (s ServerConfig) ResolvedOrigin() string {
+	if s.Origin == "" && Development() {
+		return "http://localhost:" + strconv.Itoa(s.Port)
+	}
+	return strings.TrimSuffix(s.Origin, "/")
 }
 
 // HTMLConfig bounds and gates progressive HTML rendering. A template that opens

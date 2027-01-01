@@ -233,8 +233,7 @@ It follows the MCP endpoint's rules (Origin, scope, sign-in, `Authorize`), and
 answers a failure as `application/problem+json`. Unlike `/mcp`, it keeps the
 CSRF check, because a page's script calls it with the session cookie. A request
 carrying `Authorization: Bearer` passes CSRF, since a page on another site
-cannot add that header. It needs `server.mcp` set, because the endpoint serves
-it.
+cannot add that header. Every application serves it, beside the MCP endpoint.
 
 ## Pitfalls
 

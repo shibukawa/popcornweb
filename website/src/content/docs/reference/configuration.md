@@ -101,15 +101,11 @@ environment variable.
 | `api_doc_path` | `"/docs"` | where that UI is mounted |
 | `api_catalog` | `false` | answer `/.well-known/api-catalog` with an [RFC 9727 catalog](/appendix/web-standards/#api-discovery) |
 | `api_catalog_origin` | *(empty)* | absolute origin the catalog's links are built from; empty writes them relative |
-| `mcp` | *(empty)* | Model Context Protocol endpoint path, e.g. `/mcp` |
-| `mcp_origin` | *(empty)* | absolute origin this deployment is reached at, e.g. `https://app.example.com`; required with `mcp` |
+| `origin` | *(empty)* | absolute origin this deployment is reached at, e.g. `https://app.example.com`; empty is `http://localhost:<port>` in dev, required elsewhere |
+| `mcp` | `"/mcp"` | path of the Model Context Protocol endpoint, which is always served; empty also means `/mcp` |
 | `mcp_bundle` | `"tier"` | how operations become model-facing tools: `tier` or `none` |
 | `mcp_authorization_servers` | `[]` | issuers of the endpoint's access tokens; naming any requires authentication |
 | `mcp_anonymous` | `false` | let callers that have not signed in use what needs no sign-in, and ask for sign-in only when an operation needs it |
-| `poppy` | `false` | publish `/.well-known/poppy.json` for Personal Agent Protocol clients; the domain is `mcp_origin`'s |
-| `poppy_name` | *(empty)* | organization name shown to a person's agent; required with `poppy` |
-| `poppy_logo_uri` | *(empty)* | HTTPS URL of the organization's logo |
-| `poppy_openapi` | `false` | also list `openapi` in `poppy.json`; the MCP endpoint alone already describes every operation |
 | `public.enabled` | `true` | serve the embedded static assets |
 | `public.mount` | `"/public"` | where they are mounted |
 | `public.read_local` | `false` | read from disk instead of the embedded tree |
@@ -139,13 +135,22 @@ because a guess taken from a header the caller chose is durable and may name a
 host you do not own. `pw doctor` reports the unset key outside development as
 PW0429, a note.
 
-`mcp_origin`, unlike `api_catalog_origin`, cannot be left unset once `mcp` is.
+The MCP endpoint has no switch. People and agents are both first-class users of
+every application, so `mcp` only chooses where the endpoint answers, and there
+is no value that turns it off.
+
+`origin`, unlike `api_catalog_origin`, cannot be left unset outside development.
+In development (`APP_ENV` unset or `dev`) an empty value means
+`http://localhost:<port>`; in any other environment the application refuses to
+start without it, and `pw check` reports that ahead of time as
+[PW0440](/appendix/diagnostics/#pw0440-serverorigin-is-unset-outside-dev).
+MCP resource URIs and the Personal Agent Protocol's domain are built from it.
 MCP resource URIs are absolute, and the endpoint refuses any browser `Origin`
 other than this one with a 403, which is the protocol's defense against a page
 on another site driving a visitor's browser at the server. An origin guessed
 from the request's own `Host` would admit exactly the caller it is meant to
 refuse. It must be `https`, except for `http://localhost` and loopback
-addresses during development. The endpoint is excluded from the
+addresses. The endpoint is excluded from the
 [CSRF check](#security) automatically, because an MCP client holds no
 session to bind a token to. The endpoint answers `server/discover` today, and
 lists the resources and tools generation registers from the
@@ -154,7 +159,7 @@ resource is also offered as a read-only tool of the same name, because a model
 calls tools and never reads resources itself.
 
 The same operations have two plain HTTP entries beside the endpoint. A
-resource's URI, `<mcp_origin>/_r/users/42`, is also a URL: `GET` answers the
+resource's URI, `<origin>/_r/users/42`, is also a URL: `GET` answers the
 resource's JSON, so a script or a crawler fetches exactly what an MCP client
 reads. `POST /_tool/<operation ID>` calls a tool with a JSON object of its
 arguments (or a form) and answers its structured result. Both follow the
@@ -189,11 +194,28 @@ example `https://app.example.com/mcp`. The endpoint checks that audience
 itself as well, so a token issued for another service is refused even if that
 setting is wrong.
 
-`poppy` publishes the discovery documents of the Personal Agent Protocol above
+The Personal Agent Protocol's discovery documents are always published above
 any guard: `/.well-known/poppy.json`, and, when `mcp_authorization_servers`
 names an issuer, the domain's own RFC 9728 metadata at
-`/.well-known/oauth-protected-resource`. It needs `mcp_origin` over https (plain
-http on localhost in development), `poppy_name`, and `mcp` or `openapi`.
+`/.well-known/oauth-protected-resource`. Their domain is `origin`'s, and
+`poppy.json` is not published (a warning is logged instead) when that origin is
+plain http anywhere but localhost in development. The organization they
+describe is configured under [`[poppy]`](#poppy).
+
+## `[poppy]`
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `name` | *(empty)* | organization name a person's agent shows them; empty uses the application's name |
+| `logo_uri` | *(empty)* | HTTPS URL of the organization's logo |
+
+These describe who the site is in `/.well-known/poppy.json`. An empty `name`
+falls back to the application's name, which `pw check` notes as
+[PW0441](/appendix/diagnostics/#pw0441-poppyname-is-unset-so-agents-are-shown-the-applications-name)
+because an executable's name is rarely what a person knows the organization by.
+The document lists only the MCP endpoint under `apis`: the application is built
+from Resources and Tools, and the endpoint describes every one of them, so
+`server.openapi` is not offered to agents.
 [Personal agents](/guides/mcp/personal-agents/) describes what the documents say.
 
 ## `[middleware]`

@@ -516,9 +516,10 @@ func writeConfig(t *testing.T, issuer, appURL, database string) string {
 [server]
 public.enabled = false
 openapi = "/openapi.json"
-mcp_origin = "%[3]s"
-poppy = true
-poppy_name = "Auth Test"
+origin = "%[3]s"
+
+[poppy]
+name = "Auth Test"
 
 [middleware.rdb]
 enabled = true

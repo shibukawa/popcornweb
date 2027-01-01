@@ -491,14 +491,20 @@ func (r *checkRun) checkEnvironmentValues() {
 	}
 	r.checkAPICatalog()
 	r.checkPoppyScopes()
+	if r.Env != pwenv.Development && strings.TrimSpace(r.Config.raw("server.origin")) == "" {
+		r.report(pwcheck.OriginMissing, "server.origin is unset, and the MCP endpoint refuses to start without it outside dev", "server.origin")
+	}
+	if strings.TrimSpace(r.Config.raw("poppy.name")) == "" {
+		r.report(pwcheck.PoppyNameMissing, "poppy.name is unset", "poppy.name")
+	}
 }
 
 // checkPoppyScopes reports the operations an agent's grant would cover
-// without naming them: with server.poppy and sign-in on, a Tool or a
-// non-public Resource that has no Scope is callable with any token for the
-// site. The runtime logs the same list at startup (pwpoppy.New).
+// without naming them: with sign-in on (the Personal Agent Protocol always
+// is), a Tool or a non-public Resource that has no Scope is callable with any
+// token for the site. The runtime logs the same list at startup (pwpoppy.New).
 func (r *checkRun) checkPoppyScopes() {
-	if !r.Config.enabled("server.poppy") || len(configList(r.Config.raw("server.mcp_authorization_servers"))) == 0 {
+	if len(configList(r.Config.raw("server.mcp_authorization_servers"))) == 0 {
 		return
 	}
 	directories, err := capabilityPackages(r.Root, r.State.config.Generate)
@@ -529,7 +535,7 @@ func (r *checkRun) checkPoppyScopes() {
 	r.report(pwcheck.PoppyUnscopedOperation,
 		fmt.Sprintf("%d operations need sign-in and name no scope, so any agent's token may call them: %s",
 			len(unscoped), strings.Join(unscoped, ", ")),
-		"server.poppy")
+		"server.mcp_authorization_servers")
 }
 
 // checkAPICatalog reports the two ways the RFC 9727 endpoint is turned on and

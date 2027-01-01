@@ -327,14 +327,9 @@ func validateServerConfig(config ServerConfig) error {
 	}
 	// Validated by the endpoint's own rules, which the other transport applies
 	// at startup too.
-	if err := pwmcp.ValidateEndpointSettings(config.MCP, config.MCPOrigin); err != nil {
+	if _, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{Path: config.MCPPath(), Origin: config.ResolvedOrigin(), Bundle: config.MCPBundle,
+		AuthorizationServers: config.MCPAuthorizationServers, Development: pwconfig.Development()}); err != nil {
 		return err
-	}
-	if config.MCP != "" {
-		if _, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{Path: config.MCP, Origin: config.MCPOrigin, Bundle: config.MCPBundle,
-			AuthorizationServers: config.MCPAuthorizationServers, Development: pwconfig.Development()}); err != nil {
-			return err
-		}
 	}
 	seen := map[string]string{}
 	for key, endpoint := range operationalEndpointPaths(config) {
@@ -369,7 +364,7 @@ func operationalEndpointPaths(config ServerConfig) map[string]string {
 		"server.health":    config.Health,
 		"server.readiness": config.Readiness,
 		"server.openapi":   config.OpenAPI,
-		"server.mcp":       config.MCP,
+		"server.mcp":       config.MCPPath(),
 	} {
 		if endpoint != "" {
 			paths[key] = endpoint
@@ -385,8 +380,8 @@ func operationalEndpointPaths(config ServerConfig) map[string]string {
 		paths["server.api_catalog"] = pwruntime.APICatalogPath
 	}
 	// The metadata path is the standard's, like the catalog's.
-	if config.MCP != "" && len(config.MCPAuthorizationServers) > 0 {
-		paths["server.mcp_authorization_servers"] = pwmcp.ProtectedResourceMetadataPath + config.MCP
+	if len(config.MCPAuthorizationServers) > 0 {
+		paths["server.mcp_authorization_servers"] = pwmcp.ProtectedResourceMetadataPath + config.MCPPath()
 	}
 	return paths
 }
