@@ -23,7 +23,7 @@ sidebar:
 `pwtest.NewAgent` は、テスト、リクエストを一つ本物のサーバーに通す `Exchanger`、
 エンドポイントのパスを受け取ります。MCP エンドポイントはアプリケーションの
 ミドルウェアの連なりの一部なので、サーバーは `main` と同じように起動し、
-`server.mcp` を設定したアプリケーションでなければなりません。それをするのが
+テストが届くアドレスを `server.origin` に設定したアプリケーションでなければなりません。それをするのが
 `testutil.TestRun` で、数行で、その動いているサーバーを exchanger にできます。
 
 ```go
@@ -72,7 +72,7 @@ func TestAgentReadsTheList(t *testing.T) {
 	server := testutil.TestRun(t, mux(), func(config *testutil.Config) {
 		config.Update(func(server *pw.ServerConfig) {
 			server.MCP = "/mcp"
-			server.MCPOrigin = "http://127.0.0.1"
+			server.Origin = "http://127.0.0.1"
 		})
 	})
 	agent := pwtest.NewAgent(t, served{t, server}, "/mcp")

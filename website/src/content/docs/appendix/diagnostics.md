@@ -467,12 +467,26 @@ Three things go wrong here: wiring the binary does not actually carry, values th
 - **Reads**: project files
 - **Fix**: leave the value empty in .env.example and put it in .env or .env.{env}, which git ignores
 
-### PW0439: operations that need sign-in name no scope while server.poppy is on
+### PW0439: operations that need sign-in name no scope
 
 - **Severity**: warning
 - **Applies to**: every environment
 - **Reads**: merged configuration, project files
 - **Fix**: give each Tool, and each Resource that is not Public, a Scope in its Options, so an agent's grant names what it may do
+
+### PW0440: server.origin is unset outside dev
+
+- **Severity**: error, and note in `dev`
+- **Applies to**: every environment except `dev`
+- **Reads**: merged configuration
+- **Fix**: set server.origin to the absolute origin people and agents reach the deployment at, e.g. https://app.example.com
+
+### PW0441: poppy.name is unset, so agents are shown the application's name
+
+- **Severity**: note
+- **Applies to**: every environment
+- **Reads**: merged configuration
+- **Fix**: set poppy.name to the organization's name a person's agent shows them
 
 ## Production readiness (PW05xx)
 

@@ -65,6 +65,10 @@ const (
 	// A Personal Agent Protocol agent is granted scopes, so an operation that
 	// needs sign-in and names none is granted to every token for the site.
 	PoppyUnscopedOperation = "PW0439"
+	// The MCP endpoint and the Personal Agent Protocol's document are always
+	// served, and both are built from server.origin.
+	OriginMissing    = "PW0440"
+	PoppyNameMissing = "PW0441"
 )
 
 func init() {
@@ -354,13 +358,32 @@ func init() {
 			Remedy: "set auth.oidc.redirect_url, or auth.oauth.redirect_url under oauth_only, to the absolute URL registered with the deployed provider",
 		},
 		Check{
+			// The runtime refuses to start without it; reported here so it
+			// is found by reading the configuration rather than by a failed
+			// deploy.
+			ID: OriginMissing, Group: GroupConfig,
+			Title:    "server.origin is unset outside dev",
+			Severity: Error, DevSeverity: Note, Scope: Deployed,
+			Inputs: Config, Phase: Doctor,
+			Remedy: "set server.origin to the absolute origin people and agents reach the deployment at, e.g. https://app.example.com",
+		},
+		Check{
+			// The document names the application instead, which is a name a
+			// developer chose rather than the organization a person knows.
+			ID: PoppyNameMissing, Group: GroupConfig,
+			Title:    "poppy.name is unset, so agents are shown the application's name",
+			Severity: Note, DevSeverity: Note, Scope: Every,
+			Inputs: Config, Phase: Doctor,
+			Remedy: "set poppy.name to the organization's name a person's agent shows them",
+		},
+		Check{
 			// An agent asks the person for scopes and shows them what it is
 			// granted. An operation without one is callable with any token,
 			// so the consent the person gave did not cover it by name. A
 			// warning rather than an error: a site whose agents may do
 			// everything is a choice, and the consent page says so.
 			ID: PoppyUnscopedOperation, Group: GroupConfig,
-			Title:    "operations that need sign-in name no scope while server.poppy is on",
+			Title:    "operations that need sign-in name no scope",
 			Severity: Warning, DevSeverity: Warning, Scope: Every,
 			Inputs: Config | ProjectFiles, Phase: Doctor,
 			Remedy: "give each Tool, and each Resource that is not Public, a Scope in its Options, so an agent's grant names what it may do",

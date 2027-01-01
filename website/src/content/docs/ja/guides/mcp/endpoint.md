@@ -1,40 +1,44 @@
 ---
 title: MCP エンドポイント
-description: server.mcp と server.mcp_origin で MCP エンドポイントを有効にし、それが行う Origin の検査を理解して、Claude Code、ChatGPT、VS Code からつなぎます。
+description: どのアプリケーションも /mcp で MCP エンドポイントを配信します。デプロイでの server.origin の設定、Origin の検査、Claude Code、ChatGPT、VS Code からのつなぎ方を説明します。
 sidebar:
   order: 5
 ---
 
 `resources/` と `tools/` のツリーはどのビルドにも入っていて、エージェントがつながって
 いてもいなくても、ページはそれを使います。エージェントから届くようにするのが MCP
-エンドポイントで、二つのキーで名前を付けるまでは無効です。
-
-```toml
-# config.dev.toml
-[server]
-port = 8082
-mcp = "/mcp"
-mcp_origin = "http://127.0.0.1:8082"
-```
-
-`server.mcp` はエンドポイントが答えるパスです。`server.mcp_origin` はデプロイに
-届くときの絶対オリジンで、スキームとホストだけを書き、パスは付けません。二つが
-そろうと、`pw dev` は待ち受けのアドレスのすぐ下に、エンドポイントと、Claude Code を
-つなぐコマンドを表示します。
+エンドポイントで、どのアプリケーションもこれを配信します。Popcorn Web のアプリケーションでは
+人もエージェントも同じく正式な利用者なので、エンドポイントを切るスイッチはありません。
+開発中は何も設定せずに済みます。`pw dev` は `/mcp` で MCP に答え、オリジンの既定は
+`http://localhost:<server.port>` です。待ち受けのアドレスのすぐ下に、エンドポイントと、
+Claude Code をつなぐコマンドを表示します。
 
 ```text
-listening on http://127.0.0.1:8082
-MCP endpoint http://127.0.0.1:8082/mcp
-  connect: claude mcp add --transport http popcornweb http://127.0.0.1:8082/mcp
+listening on http://localhost:8082
+MCP endpoint http://localhost:8082/mcp
+  connect: claude mcp add --transport http popcornweb http://localhost:8082/mcp
 ```
 
 コマンドの中の名前は実行ファイルの名前で、サーバーが `serverInfo` として名乗る名前
 でもあります。
 
-エージェントに使わせないアプリケーションでは、エンドポイントは不要です。
-`server.mcp` を設定せずにおきます。それでもページは動きます。ページの `load` は Resource の関数を直接呼び、
-ページのフォームはページ自身のルートに送るからです。エンドポイントと一緒に消える
-のは、`/mcp` と、その横の素の HTTP の入口 `GET /_r/` と `POST /_tool/` です。
+エンドポイントの形を決めるキーは二つです。`server.mcp` は答えるパスで、既定は `/mcp`、
+空にしても `/mcp` です。エンドポイントを別のパスに移すときだけ設定します。
+`server.origin` はデプロイに届くときの絶対オリジンで、スキームとホストだけを書き、
+パスは付けません。開発以外では既定がないので、デプロイでは書いておきます。
+
+```toml
+# config.prod.toml
+[server]
+origin = "https://todo.example.com"
+```
+
+エージェントに何かを変えさせたくないアプリケーションでも、配信の仕方は同じです。
+エンドポイントを切る代わりに、エージェントに何ができるかを、人の場合と同じもので決めます。どの操作にサインインが
+要るか、その操作が名指すスコープ、そして人が与える[承認](/ja/guides/mcp/tools/#オプション)
+です。ページもエンドポイントには頼りません。ページの `load` は Resource の関数を直接呼び、
+ページのフォームはページ自身のルートに送るからです。`/mcp` の横には、素の HTTP の入口
+`GET /_r/` と `POST /_tool/` も配信されます。
 
 ## エンドポイントが話すもの
 
@@ -65,11 +69,15 @@ MCP endpoint http://127.0.0.1:8082/mcp
 
 ## オリジンが必須な理由
 
-`server.mcp` を設定したら、`server.mcp_origin` は省けません。フレームワークが
-リクエストから推測することもありません。このキーには仕事が二つあります。
+`server.origin` は開発以外のどの環境でも省けません。フレームワークがリクエストから
+推測することもありません。無ければアプリケーションは起動を拒み、`pw check` は前もって
+[PW0440](/ja/appendix/diagnostics/#pw0440-serverorigin-is-unset-outside-dev) として報告します。
+開発中、つまり `APP_ENV` が未設定か `dev` のときは、空の値は
+`http://localhost:<server.port>` を意味します。エンドポイントにとって、オリジンには仕事が
+二つあります。
 
 一つは、Resource の URI をこれから作ることです。Resource の URI は
-`<mcp_origin>/_r/<template>`、たとえば `http://127.0.0.1:8082/_r/todos` で、MCP の
+`<origin>/_r/<template>`、たとえば `http://localhost:8082/_r/todos` で、MCP の
 リソースの URI は絶対 URI でなければ意味を持ちません。同じ URI は `GET` に答える
 URL でもあるので、リソースの URI の `https://` は、クライアントが直接取りに行ける
 という約束を守ります。`server.openapi` を設定すると、OpenAPI の文書もハンドラーと
@@ -86,8 +94,9 @@ URL でもあるので、リソースの URI の `https://` は、クライア�
 リクエスト自身の `Host` ヘッダから取ったオリジンでは、この検査が拒否するはずの
 呼び出し元こそを通してしまいます。書いてもらう必要があるのはそのためです。
 
-オリジンは `https` でなければなりません。例外は開発中の `localhost` とループバックの
-アドレスです。エンドポイントは CSRF の検査から自動で外れます。MCP クライアントは、
+オリジンは `https` でなければなりません。例外は `localhost` とループバックのアドレスです。
+同じオリジンは、[Personal Agent Protocol](/ja/guides/mcp/personal-agents/) の文書のドメインにも
+なります。エンドポイントは CSRF の検査から自動で外れます。MCP クライアントは、
 トークンを結び付けるセッションの Cookie を持たないからです。
 
 ## クライアントをつなぐ
@@ -95,7 +104,7 @@ URL でもあるので、リソースの URI の `https://` は、クライア�
 **Claude Code** には、`pw dev` が表示したコマンドをそのまま使います。
 
 ```sh
-claude mcp add --transport http todo http://127.0.0.1:8082/mcp
+claude mcp add --transport http todo http://localhost:8082/mcp
 ```
 
 最初の引数は Claude Code の中でツールが並ぶ名前で、何でもかまいません。Claude Code
@@ -103,15 +112,15 @@ claude mcp add --transport http todo http://127.0.0.1:8082/mcp
 エンドポイントを使えます。
 
 **ChatGPT** は、あなたのマシンからではなく OpenAI の側からリモートの MCP サーバーに
-つなぐので、`127.0.0.1` には届きません。デプロイしたものか、開発サーバーを公開の
-`https` のアドレスの後ろに置くトンネルを渡し、`server.mcp_origin` をその公開の
+つなぐので、`localhost` には届きません。デプロイしたものか、開発サーバーを公開の
+`https` のアドレスの後ろに置くトンネルを渡し、`server.origin` をその公開の
 オリジンにします。そうすると、Origin の検査とリソースの URI が、ChatGPT の使う
 アドレスと一致します。エンドポイントの URL は、ChatGPT の設定でコネクタや MCP
 サーバーを追加できるところに入れます。画面は変わっていくので、その手順は OpenAI の
 最新の案内に従ってください。
 
 **VS Code** は、MCP の設定で MCP サーバーを追加します。トランスポートを HTTP に
-して、URL にエンドポイントのもの、開発中なら `http://127.0.0.1:8082/mcp` を書きます。
+して、URL にエンドポイントのもの、開発中なら `http://localhost:8082/mcp` を書きます。
 VS Code はローカルで動くので、ループバックのアドレスで届きます。VS Code には、
 つないだすべてのサーバーを合わせて一回のリクエストで送るツールの数に上限があり、
 既定の束ね方を保つ理由がここにもあります。
@@ -122,16 +131,16 @@ VS Code はローカルで動くので、ループバックのアドレスで届
 
 ## 落とし穴
 
-**`localhost` と `127.0.0.1`。** この二つは別のオリジンです。設定が
-`http://127.0.0.1:8082` で、ページのスクリプトが `http://localhost:8082` から
-`/_r/todos` を取りに行くと、`Origin` が合わずに `403` になります。サイトは設定した
-オリジンで開きます。
+**`localhost` と `127.0.0.1`。** この二つは別のオリジンです。開発中のオリジンの既定は
+`http://localhost:8082` なので、`http://127.0.0.1:8082` で開いたページは合わない `Origin` を
+送り、スクリプトが `/_r/todos` を取りに行くと `403` になります。サイトは `localhost` で開くか、
+実際に開くアドレスを `server.origin` に設定します。
 
-**前段のプロキシ。** リバースプロキシやトンネルの後ろでは、`server.mcp_origin` は
+**前段のプロキシ。** リバースプロキシやトンネルの後ろでは、`server.origin` は
 クライアントが使うオリジンです。プロセスが待ち受けるアドレスではありません。
 
 **`/_r/` の中のパス。** `server.mcp` は、フレームワークの Resource の名前空間である
 `/_r/` の中には置けず、起動が拒否します。
 
-`server.mcp*` の四つのキーはすべて
+`server.origin` と `server.mcp*` のキーはすべて
 [`[server]` のリファレンス](/ja/reference/configuration/#server)にあります。

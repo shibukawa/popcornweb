@@ -120,11 +120,12 @@ other systems, described by OpenAPI, is also a registered router's job.
 
 If an application is mostly such an API, or is a static site with no data
 behind it, the Resource and Tool trees buy little. Write registered handlers,
-or use a static site generator, and leave `server.mcp` unset.
+or use a static site generator. The MCP endpoint is still served, with nothing
+in it but what the trees declare.
 
 ## Where to go next
 
-[The MCP endpoint](/guides/mcp/endpoint/) turns the endpoint on and connects a
-client. [Authorization](/guides/mcp/authorization/) decides who may call what,
+[The MCP endpoint](/guides/mcp/endpoint/) covers the origin a deployment sets
+and connects a client. [Authorization](/guides/mcp/authorization/) decides who may call what,
 and [Testing agents](/guides/mcp/testing/) shows how to assert what an agent
 sees, beside the tests that assert what a person sees.

@@ -131,7 +131,7 @@ func buildRuntimeHandler(handler http.Handler, server ServerConfig, security Sec
 	// beneath the guard, for the same reason: it is a map of the application
 	// and its operations, and it belongs behind whatever protects the routes.
 	mcp, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{
-		Path: server.MCP, Origin: server.MCPOrigin, Bundle: server.MCPBundle, Info: pwmcp.ProgramInfo(),
+		Path: server.MCPPath(), Origin: server.ResolvedOrigin(), Bundle: server.MCPBundle, Info: pwmcp.ProgramInfo(),
 		AuthorizationServers: server.MCPAuthorizationServers, Anonymous: server.MCPAnonymous, Development: pwconfig.Development(),
 		Logger: slog.New(pwruntime.ContextSlogHandler()),
 	})
@@ -153,10 +153,10 @@ func buildRuntimeHandler(handler http.Handler, server ServerConfig, security Sec
 			})
 		}})
 	}
+	poppyConfig := ConfigContext[pwconfig.PoppyConfig](nil)
 	poppy, err := pwpoppy.New(pwpoppy.Settings{
-		Enabled: server.Poppy, Origin: server.MCPOrigin, Name: server.PoppyName, LogoURI: server.PoppyLogoURI,
-		MCPPath: server.MCP, OpenAPIPath: server.OpenAPI, OfferOpenAPI: server.PoppyOpenAPI,
-		AuthorizationServers: server.MCPAuthorizationServers, Development: pwconfig.Development(),
+		Origin: server.ResolvedOrigin(), Name: poppyConfig.Name, DefaultName: pwmcp.ProgramInfo().Name, LogoURI: poppyConfig.LogoURI,
+		MCPPath: server.MCPPath(), AuthorizationServers: server.MCPAuthorizationServers, Development: pwconfig.Development(),
 	})
 	if err != nil {
 		return nil, err

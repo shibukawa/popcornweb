@@ -30,8 +30,8 @@ func shop() *pwruntime.CapabilitySet {
 
 func settings() Settings {
 	return Settings{
-		Enabled: true, Origin: "https://shop.example.com", Name: "Example Shop", LogoURI: "https://shop.example.com/logo.png",
-		MCPPath: "/mcp", OpenAPIPath: "/openapi.json", AuthorizationServers: []string{"https://shop.example.com"},
+		Origin: "https://shop.example.com", Name: "Example Shop", LogoURI: "https://shop.example.com/logo.png",
+		MCPPath: "/mcp", AuthorizationServers: []string{"https://shop.example.com"},
 		Capabilities: shop(),
 	}
 }
@@ -158,13 +158,10 @@ func TestAPortOtherThan443IsPartOfTheDomain(t *testing.T) {
 
 func TestConfigurationsPoppyCannotDescribe(t *testing.T) {
 	for name, change := range map[string]func(*Settings){
-		"no origin":                            func(s *Settings) { s.Origin = "" },
-		"plain http":                           func(s *Settings) { s.Origin = "http://shop.example.com" },
-		"http on loopback outside development": func(s *Settings) { s.Origin = "http://localhost:8080" },
-		"an origin with a path":                func(s *Settings) { s.Origin = "https://shop.example.com/app" },
-		"no name":                              func(s *Settings) { s.Name = " " },
-		"a logo over http":                     func(s *Settings) { s.LogoURI = "http://shop.example.com/logo.png" },
-		"no API":                               func(s *Settings) { s.MCPPath, s.OpenAPIPath = "", "" },
+		"no origin":             func(s *Settings) { s.Origin = "" },
+		"an origin with a path": func(s *Settings) { s.Origin = "https://shop.example.com/app" },
+		"no name at all":        func(s *Settings) { s.Name, s.DefaultName = " ", "" },
+		"a logo over http":      func(s *Settings) { s.LogoURI = "http://shop.example.com/logo.png" },
 	} {
 		s := settings()
 		change(&s)
@@ -172,8 +169,30 @@ func TestConfigurationsPoppyCannotDescribe(t *testing.T) {
 			t.Errorf("%s: accepted", name)
 		}
 	}
-	if discovery, err := New(Settings{}); discovery != nil || err != nil {
-		t.Errorf("off: %v %v", discovery, err)
+	// Poppy refuses a plain-http site, so none is published for one; the site
+	// still starts, for the people and MCP clients it serves.
+	for name, origin := range map[string]string{
+		"plain http":                           "http://shop.example.com",
+		"http on loopback outside development": "http://localhost:8080",
+	} {
+		s := settings()
+		s.Origin = origin
+		if discovery, err := New(s); discovery != nil || err != nil {
+			t.Errorf("%s: %v %v", name, discovery, err)
+		}
+	}
+}
+
+// With no poppy.name, the document names the application.
+func TestTheApplicationsNameStandsInForTheOrganizations(t *testing.T) {
+	s := settings()
+	s.Name, s.DefaultName = "", "shop"
+	discovery, err := New(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if body := string(discovery.Serve(http.MethodGet, DocumentPath).Body); !strings.Contains(body, `"name":"shop"`) {
+		t.Errorf("%s", body)
 	}
 }
 
@@ -228,17 +247,5 @@ func TestAWebsiteThatJoinsBrowsers(t *testing.T) {
 	}
 	if len(s.AuthorizationServers) > 0 && document.Auth.Scopes[BrowserSignInScope] == "" {
 		t.Errorf("scopes = %v", document.Auth.Scopes)
-	}
-}
-
-func TestTheOpenAPIDocumentIsOfferedWhenAsked(t *testing.T) {
-	s := settings()
-	s.OfferOpenAPI = true
-	discovery, err := New(s)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if body := string(discovery.Serve(http.MethodGet, DocumentPath).Body); !strings.Contains(body, `"type":"openapi","url":"https://shop.example.com/openapi.json"`) {
-		t.Errorf("%s", body)
 	}
 }

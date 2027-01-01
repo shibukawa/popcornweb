@@ -43,8 +43,8 @@ browser with no script. With the runtime loaded and `[html.update]` on (it is,
 in `config.dev.toml`), the same submit comes back as an update the runtime
 applies in place instead of a full reload.
 
-`config.dev.toml` also mounts the MCP endpoint (`server.mcp = "/mcp"`), which
-serves the same functions to an agent: `todos.list` as a Resource and a
+The MCP endpoint at `/mcp`, which every Popcorn Web application serves, gives
+the same functions to an agent: `todos.list` as a Resource and a
 read-only tool, `todos.add` and `todos.toggle` bundled into one `todos.write`
 tool, and `todos.delete` on its own because it is destructive. Like the page it
 is anonymous. With the server running:

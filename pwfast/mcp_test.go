@@ -15,7 +15,7 @@ const mcpDiscover = `{"jsonrpc":"2.0","id":1,"method":"server/discover","params"
 	`"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}`
 
 func TestMCPEndpointIsServedWhenConfigured(t *testing.T) {
-	publishChainSettings(t, pwruntime.ChainSettings{MCP: "/mcp", MCPOrigin: "https://app.example.com"})
+	publishChainSettings(t, pwruntime.ChainSettings{MCP: "/mcp", Origin: "https://app.example.com"})
 	handler, err := Middlewares(func(r *fasthttp.RequestCtx) { r.SetStatusCode(fasthttp.StatusNotFound) }, RuntimeOptions{})
 	if err != nil {
 		t.Fatal(err)
@@ -61,15 +61,15 @@ func TestMCPEndpointIsServedWhenConfigured(t *testing.T) {
 }
 
 func TestMCPEndpointRefusesBadSettingsAtStartup(t *testing.T) {
-	publishChainSettings(t, pwruntime.ChainSettings{MCP: "/mcp"})
+	publishChainSettings(t, pwruntime.ChainSettings{MCP: "/mcp", Origin: "http://app.example.com"})
 	if _, err := Middlewares(func(*fasthttp.RequestCtx) {}, RuntimeOptions{}); err == nil ||
-		!strings.Contains(err.Error(), "requires server.mcp_origin") {
+		!strings.Contains(err.Error(), "https except for localhost") {
 		t.Errorf("error %v", err)
 	}
 }
 
 func TestProtectedMCPEndpoint(t *testing.T) {
-	publishChainSettings(t, pwruntime.ChainSettings{MCP: "/mcp", MCPOrigin: "https://app.example.com",
+	publishChainSettings(t, pwruntime.ChainSettings{MCP: "/mcp", Origin: "https://app.example.com",
 		MCPAuthorizationServers: []string{"https://auth.example.com"}})
 	handler, err := Middlewares(func(r *fasthttp.RequestCtx) { r.SetStatusCode(fasthttp.StatusNotFound) }, RuntimeOptions{})
 	if err != nil {
@@ -94,7 +94,7 @@ func TestProtectedMCPEndpoint(t *testing.T) {
 // rules: an anonymous read of a protected endpoint is challenged, and an
 // unknown operation is a problem document.
 func TestDirectEntriesAreServed(t *testing.T) {
-	publishChainSettings(t, pwruntime.ChainSettings{MCP: "/mcp", MCPOrigin: "https://app.example.com",
+	publishChainSettings(t, pwruntime.ChainSettings{MCP: "/mcp", Origin: "https://app.example.com",
 		MCPAuthorizationServers: []string{"https://auth.example.com"}})
 	handler, err := Middlewares(func(r *fasthttp.RequestCtx) { r.SetStatusCode(fasthttp.StatusNotFound) }, RuntimeOptions{})
 	if err != nil {

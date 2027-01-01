@@ -311,7 +311,7 @@ func Middlewares(handler fasthttp.RequestHandler, options RuntimeOptions) (fasth
 	// Built from the shared settings by the shared constructor, so this
 	// transport serves and refuses exactly what the other one does.
 	mcp, err := pwmcp.NewEndpoint(pwmcp.EndpointSettings{
-		Path: settings.MCP, Origin: settings.MCPOrigin, Bundle: settings.MCPBundle, Info: pwmcp.ProgramInfo(),
+		Path: settings.MCP, Origin: settings.Origin, Bundle: settings.MCPBundle, Info: pwmcp.ProgramInfo(),
 		AuthorizationServers: settings.MCPAuthorizationServers, Anonymous: settings.MCPAnonymous, Development: pwconfig.Development(),
 		Logger: slog.New(pwruntime.ContextSlogHandler()),
 	})
@@ -324,9 +324,8 @@ func Middlewares(handler fasthttp.RequestHandler, options RuntimeOptions) (fasth
 		frames = append(frames, Frame{Slot: SlotOperational, Name: "mcp_metadata", Middleware: MCPMetadata(mcp)})
 	}
 	poppy, err := pwpoppy.New(pwpoppy.Settings{
-		Enabled: settings.Poppy, Origin: settings.MCPOrigin, Name: settings.PoppyName, LogoURI: settings.PoppyLogoURI,
-		MCPPath: settings.MCP, OpenAPIPath: settings.OpenAPI, OfferOpenAPI: settings.PoppyOpenAPI,
-		AuthorizationServers: settings.MCPAuthorizationServers, Development: pwconfig.Development(),
+		Origin: settings.Origin, Name: settings.PoppyName, DefaultName: pwmcp.ProgramInfo().Name, LogoURI: settings.PoppyLogoURI,
+		MCPPath: settings.MCP, AuthorizationServers: settings.MCPAuthorizationServers, Development: pwconfig.Development(),
 	})
 	if err != nil {
 		return nil, err

@@ -137,24 +137,15 @@ pw dev
 with a project that compiles. `pw dev` builds and runs it, and restarts it on
 every save. Open <http://localhost:8080/> to see the starter page.
 
-The MCP endpoint stays off until the configuration names it, so that no
-deployment serves agents by accident. Add two keys under `[server]` in
-`config.dev.toml`:
-
-```toml
-# config.dev.toml
-[server]
-mcp = "/mcp"
-mcp_origin = "http://127.0.0.1:8080"
-```
-
-`pw dev` restarts on the change, and its startup report now ends with the
-endpoint and the command that registers it with Claude Code:
+The application already serves agents too. Every Popcorn Web application
+answers MCP at `/mcp`, and in development its origin defaults to
+`http://localhost:8080`, so nothing needs configuring. The startup report ends
+with the endpoint and the command that registers it with Claude Code:
 
 ```
 listening on http://localhost:8080
-MCP endpoint http://127.0.0.1:8080/mcp
-  connect: claude mcp add --transport http hello http://127.0.0.1:8080/mcp
+MCP endpoint http://localhost:8080/mcp
+  connect: claude mcp add --transport http hello http://localhost:8080/mcp
 ```
 
 Run that command in the project directory. Claude Code records the server

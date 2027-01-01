@@ -53,21 +53,20 @@ type ChainSettings struct {
 	// setting.
 	APICatalog       bool
 	APICatalogOrigin string
-	// MCP and MCPOrigin are the MCP endpoint's path and the deployment's
-	// absolute origin. An empty MCP serves none.
+	// MCP is the MCP endpoint's path, and Origin the deployment's absolute
+	// origin (server.origin, or its dev default). The endpoint is always
+	// served.
 	MCP       string
-	MCPOrigin string
+	Origin    string
 	MCPBundle string
 	// MCPAuthorizationServers makes the endpoint a protected resource.
 	MCPAuthorizationServers []string
 	// MCPAnonymous lets a protected endpoint answer anonymous callers.
 	MCPAnonymous bool
-	// Poppy, PoppyName and PoppyLogoURI publish the Personal Agent Protocol's
-	// discovery documents.
-	Poppy        bool
+	// PoppyName and PoppyLogoURI describe the organization in the Personal
+	// Agent Protocol's discovery document, which is always published.
 	PoppyName    string
 	PoppyLogoURI string
-	PoppyOpenAPI bool
 	// CSRF is the cross-site check's configuration, carried whole because the
 	// check reads most of it: the scope patterns, the token names, the cookie
 	// name and the lifetime.

@@ -1,6 +1,6 @@
 ---
 title: Personal agents
-description: Publish the Personal Agent Protocol's discovery document, so an agent working for one person can find the site's APIs, its sign-in, and what each OAuth scope lets it do.
+description: Every application publishes the Personal Agent Protocol's discovery document, so an agent working for one person can find the site's MCP endpoint, its sign-in, and what each OAuth scope lets it do.
 sidebar:
   order: 10
 ---
@@ -13,14 +13,16 @@ and what each permission it might ask for would allow. The
 ("Poppy") is how a site tells it: one document at
 `/.well-known/poppy.json`.
 
-Poppy defines no API of its own. It points the agent at the APIs the site
-already has, an MCP server and an OpenAPI document, so a Popcorn Web application
-supports it by describing what it is. One setting does that.
+Poppy defines no API of its own. It points the agent at the API the site
+already has, and every Popcorn Web application already has one: the
+[MCP endpoint](/guides/mcp/endpoint/), which is always served. People and agents
+are both first-class users, so the document is always published too, and what is
+left to you is saying who the site is.
 
 :::note[Before you start]
-This page assumes the [MCP endpoint](/guides/mcp/endpoint/) is on, which needs
-`server.mcp_origin`, and that you know
-[Authorization](/guides/mcp/authorization/) if the site signs people in.
+This page assumes you know the [MCP endpoint](/guides/mcp/endpoint/) and its
+`server.origin`, and [Authorization](/guides/mcp/authorization/) if the site
+signs people in.
 :::
 
 ## Publishing the document
@@ -28,27 +30,36 @@ This page assumes the [MCP endpoint](/guides/mcp/endpoint/) is on, which needs
 ```toml
 # config.prod.toml
 [server]
-mcp = "/mcp"
-mcp_origin = "https://shop.example.com"
-openapi = "/openapi.json"
-poppy = true
-poppy_name = "Example Shop"
-poppy_logo_uri = "https://shop.example.com/logo.png"
+origin = "https://shop.example.com"
+
+[poppy]
+name = "Example Shop"
+logo_uri = "https://shop.example.com/logo.png"
 ```
 
-`https://shop.example.com/.well-known/poppy.json` then answers with the
-organization and its domain, taken from `mcp_origin`, the MCP endpoint as the
+`https://shop.example.com/.well-known/poppy.json` answers with the
+organization and its domain, taken from `server.origin`, the MCP endpoint as the
 site's API, and, when the site signs people in, the authorization server and
 every OAuth scope its operations declare. The document is public and served
 above any guard, because an agent reads it before it holds a credential.
 
-The OpenAPI document is not listed beside the MCP endpoint unless
-`server.poppy_openapi` is on. Both describe the same operations, so an agent
-that read both would spend its context on them twice. Turn it on for agents that
-speak only OpenAPI. They find every Resource there as `GET /_r/<template>` and
-every Tool a model may call as `POST /_tool/<name>`, with the schemas, the scope
-each needs, and `x-popcornweb-approval` on the ones that ask for approval. A
-site with no MCP endpoint lists its OpenAPI document either way.
+`poppy.name` is what an agent shows the person as the organization. Left empty,
+the application's name is used, and `pw check` notes it as
+[PW0441](/appendix/diagnostics/#pw0441-poppyname-is-unset-so-agents-are-shown-the-applications-name). `poppy.logo_uri` must be an https URL.
+
+The document lists the MCP endpoint, and only that, under `apis`. The
+application is built from Resources and Tools, and the MCP endpoint describes
+every one of them, so it is the one description an agent needs.
+`server.openapi` still publishes an OpenAPI document of the handlers,
+`GET /_r/` and `POST /_tool/` for other clients, but agents are not pointed at
+it: an agent that read both would spend its context on the same operations
+twice.
+
+The domain must be https. When `server.origin` is plain http on a host other
+than localhost, or on localhost outside development, the document is not
+published and the startup log says so; the application still starts. The MCP
+endpoint already refuses such an origin outside localhost, so in practice this
+only affects development.
 
 ## What each scope is said to allow
 
@@ -80,8 +91,8 @@ grant from this, and a missing mark understates it.
 An operation that needs sign-in and names no scope is in none of these
 descriptions, yet any token for the site may call it, whatever scopes the person
 granted. The consent page says so in a line of its own, the startup log lists
-such operations when `server.poppy` and sign-in are on, and `pw check` reports
-them as [PW0439](/appendix/diagnostics/#pw0439-operations-that-need-sign-in-name-no-scope-while-serverpoppy-is-on).
+such operations when sign-in is on, and `pw check` reports
+them as [PW0439](/appendix/diagnostics/#pw0439-operations-that-need-sign-in-name-no-scope).
 Give every Tool, and every Resource that is not `Public`, a `Scope`, so what an
 agent is granted is what the person was shown.
 
@@ -103,8 +114,7 @@ described.
 
 An agent sends a `Poppy-Session` header with every request to the site's APIs: a
 JWT, signed for that one request, naming the agent, a session and a user ID the
-agent assigned for this site. With `server.poppy` on, the authentication plugin
-verifies it: the delegation against the keys the agent publishes in its client
+agent assigned for this site. The authentication plugin verifies it: the delegation against the keys the agent publishes in its client
 metadata, the JWT against the key it delegates, and the claims against the site
 and the request. A header that does not verify is answered `400` with
 `invalid_session`, or `version_unsupported` for a missing or incompatible
@@ -171,8 +181,8 @@ website, as the next sections describe.
 ## Sharing the person's browser
 
 Some things are easier in the site's own pages than through its API, and an
-agent may open them in a browser it controls. With `server.poppy` on and the
-authentication plugin keeping sessions, the agent can join that browser to its
+agent may open them in a browser it controls. When the
+authentication plugin keeps sessions, the agent can join that browser to its
 Session, so the website treats it as the agent's user rather than as a stranger.
 `poppy.json` then names `web.browser_session_endpoint`, which is
 `/_poppy/browser-session`, and the join takes three requests: the browser loads
@@ -185,7 +195,7 @@ A join without an access token leaves the browser signed out, with the Session's
 pseudonym, and keeps whatever login the browser already had. A join with a token
 signs the browser in to the token's account, which needs the
 `poppy:browser-sign-in` scope. The built-in authorization server offers that
-scope when `server.poppy` is on. A website session holds every scope, so a
+scope wherever the website joins browsers. A website session holds every scope, so a
 browser signed in this way can do anything the person can there. The document
 says so with `web.unscoped`, and the consent page says it in words.
 
@@ -224,10 +234,13 @@ sign-in needs: PKCE, Client ID Metadata Documents, client assertions signed with
 ES256 or PS384, the `iss` parameter, revocation, and the device grant for an
 agent the person is not in front of.
 
-## When not to use it
+## When not to rely on it
 
-Leave `poppy` off for a site that no person's agent should act on, such as an
-internal tool behind a VPN, and for one whose API is meant only for your own
-clients. The document advertises the APIs to any agent that asks. Their
-authorization still applies, but a site that does not want to be found by agents
-has no reason to publish it.
+There is no setting that withdraws the document, and it is not the thing to
+reach for when agents should not act on a site. Every site is reachable by
+agents the same way it is reachable by people: an internal tool behind a VPN is
+as closed to an outside agent as it is to an outside browser, and a site whose
+pages anyone may read is as readable through MCP. What an agent may do is
+governed by what governs a person: which operations need sign-in, the scopes
+they name, and the approval a tool marked `Approval` asks for. Set those, and the
+document only describes them.

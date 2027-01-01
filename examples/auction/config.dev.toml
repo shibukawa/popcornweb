@@ -19,7 +19,7 @@ api_doc = "scalar"
 # server.mcp_authorization_servers the endpoint authenticates a caller by the
 # browser session only. Plain http is accepted only for a loopback origin.
 mcp = "/mcp"
-mcp_origin = "http://127.0.0.1:8080"
+origin = "http://127.0.0.1:8080"
 
 [observability]
 minimum_level = "debug"

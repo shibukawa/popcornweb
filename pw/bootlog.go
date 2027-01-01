@@ -129,9 +129,8 @@ func emitBootReport(listening string) {
 	}
 	bootState.emitted = true
 	report := bootState.report
-	if server := ConfigContext[ServerConfig](nil); server.MCP != "" {
-		report.mcpEndpoint = strings.TrimSuffix(server.MCPOrigin, "/") + server.MCP
-	}
+	server := ConfigContext[ServerConfig](nil)
+	report.mcpEndpoint = server.ResolvedOrigin() + server.MCPPath()
 	switch resolveBootLogFormat(ConfigContext[ObservabilityConfig](nil).BootLog) {
 	case BootLogOff:
 	case BootLogTree:

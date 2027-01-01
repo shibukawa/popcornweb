@@ -989,7 +989,16 @@ openapi = "/openapi.json"
 # (/docs). Leave this key out of staging and production configs to keep the UI
 # private.
 api_doc = "scalar"
+# The MCP endpoint (/mcp) and /.well-known/poppy.json are always served:
+# people and agents both use this application. origin is the address both
+# reach it at. In dev it defaults to http://localhost:<port>; every other
+# environment must set it.
+# origin = "https://app.example.com"
 ` + apiCatalogRuntimeConfig(options) + `
+# The organization a person's agent names when it offers this site.
+[poppy]
+name = "` + name + `"
+
 [observability]
 minimum_level = "debug"
 service_name = "` + name + `"

@@ -28,7 +28,7 @@ type AuthServerConfig struct {
 	Issuer string `dependon:".enabled" help:"issuer identifier: the deployment's origin, e.g. https://app.example.com"`
 	// Resources are the resource URIs a token may be issued for (RFC 8707).
 	// A token's aud is exactly one of them. For the MCP endpoint it is
-	// server.mcp_origin plus server.mcp.
+	// server.origin plus server.mcp.
 	Resources []string `dependon:".enabled" help:"resource URIs tokens may be issued for, e.g. https://app.example.com/mcp"`
 	// SigningKey is a PEM-encoded RSA private key. Empty generates a key per
 	// process, which is allowed only in development, because every restart

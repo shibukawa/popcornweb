@@ -15,12 +15,13 @@ func init() {
 	registerServerConfigDefinition0()
 	registerSecurityConfigDefinition1()
 	registerRateLimitConfigDefinition2()
-	registerSessionConfigDefinition3()
-	registerObservabilityConfigDefinition4()
-	registerMiddlewareConfigDefinition5()
-	registerHTMLConfigDefinition6()
-	registerCacheConfigDefinition7()
-	registerStorageConfigDefinition8()
+	registerPoppyConfigDefinition3()
+	registerSessionConfigDefinition4()
+	registerObservabilityConfigDefinition5()
+	registerMiddlewareConfigDefinition6()
+	registerHTMLConfigDefinition7()
+	registerCacheConfigDefinition8()
+	registerStorageConfigDefinition9()
 }
 
 func registerServerConfigDefinition0() {
@@ -46,14 +47,10 @@ func registerServerConfigDefinition0() {
 			"server.api_catalog",
 			"server.api_catalog_origin",
 			"server.mcp",
-			"server.mcp_origin",
+			"server.origin",
 			"server.mcp_bundle",
 			"server.mcp_authorization_servers",
 			"server.mcp_anonymous",
-			"server.poppy",
-			"server.poppy_name",
-			"server.poppy_logo_uri",
-			"server.poppy_openapi",
 			"server.public.enabled",
 			"server.public.mount",
 			"server.public.read_local",
@@ -70,6 +67,7 @@ func registerServerConfigDefinition0() {
 			"server.max_request_body":    "10485760",
 			"server.cbor_max_body":       "0",
 			"server.api_doc_path":        "/docs",
+			"server.mcp":                 "/mcp",
 			"server.mcp_bundle":          "tier",
 			"server.public.enabled":      "true",
 			"server.public.mount":        "/public",
@@ -78,20 +76,12 @@ func registerServerConfigDefinition0() {
 			"server.public.svg_sandbox":  "true",
 		},
 		DependsOn: map[string][]configbind.Dependency{
-			"server.api_doc_path":              {{Key: "server.api_doc"}},
-			"server.api_catalog_origin":        {{Key: "server.api_catalog"}},
-			"server.mcp_origin":                {{Key: "server.mcp"}},
-			"server.mcp_bundle":                {{Key: "server.mcp"}},
-			"server.mcp_authorization_servers": {{Key: "server.mcp"}},
-			"server.mcp_anonymous":             {{Key: "server.mcp"}},
-			"server.poppy":                     {{Key: "server.mcp"}},
-			"server.poppy_name":                {{Key: "server.poppy"}},
-			"server.poppy_logo_uri":            {{Key: "server.poppy"}},
-			"server.poppy_openapi":             {{Key: "server.poppy"}},
-			"server.public.mount":              {{Key: "server.public.enabled"}},
-			"server.public.read_local":         {{Key: "server.public.enabled"}},
-			"server.public.local_root":         {{Key: "server.public.enabled"}},
-			"server.public.svg_sandbox":        {{Key: "server.public.enabled"}},
+			"server.api_doc_path":       {{Key: "server.api_doc"}},
+			"server.api_catalog_origin": {{Key: "server.api_catalog"}},
+			"server.public.mount":       {{Key: "server.public.enabled"}},
+			"server.public.read_local":  {{Key: "server.public.enabled"}},
+			"server.public.local_root":  {{Key: "server.public.enabled"}},
+			"server.public.svg_sandbox": {{Key: "server.public.enabled"}},
 		},
 		Summary: map[string]string{
 			"server.read_header_timeout": "omit",
@@ -119,15 +109,11 @@ func registerServerConfigDefinition0() {
 			{Prefix: "server", Key: "api_doc_path", Help: "API documentation UI path"},
 			{Prefix: "server", Key: "api_catalog", Help: "answer /.well-known/api-catalog with an RFC 9727 API catalog", Kind: cliparser.KindBool},
 			{Prefix: "server", Key: "api_catalog_origin", Help: "absolute origin the API catalog's links are built from, e.g. https://api.example.com; unset writes them relative"},
-			{Prefix: "server", Key: "mcp", Help: "MCP endpoint path, e.g. /mcp; unset serves none"},
-			{Prefix: "server", Key: "mcp_origin", Help: "absolute origin this deployment is reached at, e.g. https://app.example.com; required with server.mcp"},
+			{Prefix: "server", Key: "mcp", Help: "MCP endpoint path; the endpoint is always served, at /mcp when empty"},
+			{Prefix: "server", Key: "origin", Help: "absolute origin this deployment is reached at, e.g. https://app.example.com; required outside dev"},
 			{Prefix: "server", Key: "mcp_bundle", Help: "how operations become model-facing tools: tier (shared per group and risk) or none"},
 			{Prefix: "server", Key: "mcp_authorization_servers", Help: "issuers of the MCP endpoint's access tokens; naming any requires authentication", Kind: cliparser.KindArray},
 			{Prefix: "server", Key: "mcp_anonymous", Help: "let callers that have not signed in use what needs no sign-in, and ask for sign-in only when an operation needs it", Kind: cliparser.KindBool},
-			{Prefix: "server", Key: "poppy", Help: "publish /.well-known/poppy.json for Personal Agent Protocol clients; the domain is server.mcp_origin's", Kind: cliparser.KindBool},
-			{Prefix: "server", Key: "poppy_name", Help: "organization name shown to a person's agent; required with server.poppy"},
-			{Prefix: "server", Key: "poppy_logo_uri", Help: "HTTPS URL of the organization's logo"},
-			{Prefix: "server", Key: "poppy_openapi", Help: "also offer server.openapi to agents in poppy.json; the MCP endpoint alone describes every operation", Kind: cliparser.KindBool},
 			{Prefix: "server", Key: "public.enabled", Kind: cliparser.KindBool},
 			{Prefix: "server", Key: "public.mount"},
 			{Prefix: "server", Key: "public.read_local", Kind: cliparser.KindBool},
@@ -152,15 +138,11 @@ func registerServerConfigDefinition0() {
 			{Key: "api_doc_path", Kind: configbind.ScaffoldString, Default: "/docs", Help: "API documentation UI path"},
 			{Key: "api_catalog", Kind: configbind.ScaffoldBool, Help: "answer /.well-known/api-catalog with an RFC 9727 API catalog"},
 			{Key: "api_catalog_origin", Kind: configbind.ScaffoldString, Help: "absolute origin the API catalog's links are built from, e.g. https://api.example.com; unset writes them relative"},
-			{Key: "mcp", Kind: configbind.ScaffoldString, Help: "MCP endpoint path, e.g. /mcp; unset serves none"},
-			{Key: "mcp_origin", Kind: configbind.ScaffoldString, Help: "absolute origin this deployment is reached at, e.g. https://app.example.com; required with server.mcp"},
+			{Key: "mcp", Kind: configbind.ScaffoldString, Default: "/mcp", Help: "MCP endpoint path; the endpoint is always served, at /mcp when empty"},
+			{Key: "origin", Kind: configbind.ScaffoldString, Help: "absolute origin this deployment is reached at, e.g. https://app.example.com; required outside dev"},
 			{Key: "mcp_bundle", Kind: configbind.ScaffoldString, Default: "tier", Help: "how operations become model-facing tools: tier (shared per group and risk) or none"},
 			{Key: "mcp_authorization_servers", Kind: configbind.ScaffoldStringSlice, Help: "issuers of the MCP endpoint's access tokens; naming any requires authentication"},
 			{Key: "mcp_anonymous", Kind: configbind.ScaffoldBool, Help: "let callers that have not signed in use what needs no sign-in, and ask for sign-in only when an operation needs it"},
-			{Key: "poppy", Kind: configbind.ScaffoldBool, Help: "publish /.well-known/poppy.json for Personal Agent Protocol clients; the domain is server.mcp_origin's"},
-			{Key: "poppy_name", Kind: configbind.ScaffoldString, Help: "organization name shown to a person's agent; required with server.poppy"},
-			{Key: "poppy_logo_uri", Kind: configbind.ScaffoldString, Help: "HTTPS URL of the organization's logo"},
-			{Key: "poppy_openapi", Kind: configbind.ScaffoldBool, Help: "also offer server.openapi to agents in poppy.json; the MCP endpoint alone describes every operation"},
 			{Key: "public.enabled", Kind: configbind.ScaffoldBool, Default: "true"},
 			{Key: "public.mount", Kind: configbind.ScaffoldString, Default: "/public"},
 			{Key: "public.read_local", Kind: configbind.ScaffoldBool, Default: "false"},
@@ -279,9 +261,11 @@ func applyServerConfigDefinition0(dst any, o *configbind.Overlay) error {
 	}
 	if v, ok := o.GetString("server.mcp"); ok {
 		p.MCP = v
+	} else {
+		p.MCP = "/mcp"
 	}
-	if v, ok := o.GetString("server.mcp_origin"); ok {
-		p.MCPOrigin = v
+	if v, ok := o.GetString("server.origin"); ok {
+		p.Origin = v
 	}
 	if v, ok := o.GetString("server.mcp_bundle"); ok {
 		p.MCPBundle = v
@@ -297,26 +281,6 @@ func applyServerConfigDefinition0(dst any, o *configbind.Overlay) error {
 			return fmt.Errorf("configbind: server.mcp_anonymous: %w", err)
 		}
 		p.MCPAnonymous = bb
-	}
-	if v, ok := o.GetString("server.poppy"); ok {
-		bb, err := strconv.ParseBool(v)
-		if err != nil {
-			return fmt.Errorf("configbind: server.poppy: %w", err)
-		}
-		p.Poppy = bb
-	}
-	if v, ok := o.GetString("server.poppy_name"); ok {
-		p.PoppyName = v
-	}
-	if v, ok := o.GetString("server.poppy_logo_uri"); ok {
-		p.PoppyLogoURI = v
-	}
-	if v, ok := o.GetString("server.poppy_openapi"); ok {
-		bb, err := strconv.ParseBool(v)
-		if err != nil {
-			return fmt.Errorf("configbind: server.poppy_openapi: %w", err)
-		}
-		p.PoppyOpenAPI = bb
 	}
 	if v, ok := o.GetString("server.public.enabled"); ok {
 		bb, err := strconv.ParseBool(v)
@@ -840,7 +804,42 @@ func applyRateLimitConfigDefinition2(dst any, o *configbind.Overlay) error {
 	return nil
 }
 
-func registerSessionConfigDefinition3() {
+func registerPoppyConfigDefinition3() {
+	configbind.Register[PoppyConfig](configbind.Definition{
+		TypeName: "github.com/shibukawa/popcornweb/pwconfig.PoppyConfig",
+		Prefix:   "poppy",
+		Doc:      "PoppyConfig describes the organization in /.well-known/poppy.json, the Personal Agent Protocol's discovery document. The document is always published, beside the MCP endpoint it points an agent at; the domain is server.origin's",
+		KnownKeys: []string{
+			"poppy.name",
+			"poppy.logo_uri",
+		},
+		FlagMetas: []cliparser.FieldMeta{
+			{Prefix: "poppy", Key: "name", Help: "organization name shown to a person's agent; empty uses the application's name"},
+			{Prefix: "poppy", Key: "logo_uri", Help: "HTTPS URL of the organization's logo"},
+		},
+		Apply: applyPoppyConfigDefinition3,
+		Scaffold: []configbind.ScaffoldField{
+			{Key: "name", Kind: configbind.ScaffoldString, Help: "organization name shown to a person's agent; empty uses the application's name"},
+			{Key: "logo_uri", Kind: configbind.ScaffoldString, Help: "HTTPS URL of the organization's logo"},
+		},
+	})
+}
+
+func applyPoppyConfigDefinition3(dst any, o *configbind.Overlay) error {
+	p, ok := dst.(*PoppyConfig)
+	if !ok || p == nil {
+		return fmt.Errorf("configbind: apply PoppyConfig: bad destination")
+	}
+	if v, ok := o.GetString("poppy.name"); ok {
+		p.Name = v
+	}
+	if v, ok := o.GetString("poppy.logo_uri"); ok {
+		p.LogoURI = v
+	}
+	return nil
+}
+
+func registerSessionConfigDefinition4() {
 	configbind.Register[SessionConfig](configbind.Definition{
 		TypeName: "github.com/shibukawa/popcornweb/pwconfig.SessionConfig",
 		Prefix:   "session",
@@ -945,7 +944,7 @@ func registerSessionConfigDefinition3() {
 			{Prefix: "session", Key: "dynamo.consistent_read", Help: "read sessions with strong consistency", Kind: cliparser.KindBool},
 			{Prefix: "session", Key: "firestore.kind", Help: "session entity kind"},
 		},
-		Apply: applySessionConfigDefinition3,
+		Apply: applySessionConfigDefinition4,
 		Scaffold: []configbind.ScaffoldField{
 			{Key: "enabled", Kind: configbind.ScaffoldBool, Default: "false"},
 			{Key: "backend", Kind: configbind.ScaffoldString, Default: "rdb", Help: "session storage backend: rdb, cookie, dev-volatile, dev-persist, redis, dynamo, or firestore", Enum: []string{"rdb", "cookie", "dev-volatile", "dev-persist", "redis", "dynamo", "firestore"}},
@@ -973,7 +972,7 @@ func registerSessionConfigDefinition3() {
 	})
 }
 
-func applySessionConfigDefinition3(dst any, o *configbind.Overlay) error {
+func applySessionConfigDefinition4(dst any, o *configbind.Overlay) error {
 	p, ok := dst.(*SessionConfig)
 	if !ok || p == nil {
 		return fmt.Errorf("configbind: apply SessionConfig: bad destination")
@@ -1108,7 +1107,7 @@ func applySessionConfigDefinition3(dst any, o *configbind.Overlay) error {
 	return nil
 }
 
-func registerObservabilityConfigDefinition4() {
+func registerObservabilityConfigDefinition5() {
 	configbind.Register[ObservabilityConfig](configbind.Definition{
 		TypeName: "github.com/shibukawa/popcornweb/pwconfig.ObservabilityConfig",
 		Prefix:   "observability",
@@ -1289,7 +1288,7 @@ func registerObservabilityConfigDefinition4() {
 			{Prefix: "observability", Key: "otel.max_export_size", Help: "bounds one exported batch"},
 			{Prefix: "observability", Key: "otel.flush_interval", Help: "how often a partial batch is sent"},
 		},
-		Apply: applyObservabilityConfigDefinition4,
+		Apply: applyObservabilityConfigDefinition5,
 		Scaffold: []configbind.ScaffoldField{
 			{Key: "minimum_level", Kind: configbind.ScaffoldString, Default: "info", Help: "severity floor: trace, debug, info, warn, error, or off"},
 			{Key: "stdout_format", Kind: configbind.ScaffoldString, Default: "json", Help: "terminal record encoding: json or plaintext", Enum: []string{"json", "plaintext"}},
@@ -1331,7 +1330,7 @@ func registerObservabilityConfigDefinition4() {
 	})
 }
 
-func applyObservabilityConfigDefinition4(dst any, o *configbind.Overlay) error {
+func applyObservabilityConfigDefinition5(dst any, o *configbind.Overlay) error {
 	p, ok := dst.(*ObservabilityConfig)
 	if !ok || p == nil {
 		return fmt.Errorf("configbind: apply ObservabilityConfig: bad destination")
@@ -1597,7 +1596,7 @@ func applyObservabilityConfigDefinition4(dst any, o *configbind.Overlay) error {
 	return nil
 }
 
-func registerMiddlewareConfigDefinition5() {
+func registerMiddlewareConfigDefinition6() {
 	configbind.Register[MiddlewareConfig](configbind.Definition{
 		TypeName: "github.com/shibukawa/popcornweb/pwconfig.MiddlewareConfig",
 		Prefix:   "middleware",
@@ -1649,7 +1648,7 @@ func registerMiddlewareConfigDefinition5() {
 			{Prefix: "middleware", Key: "rdb.write_group", Help: "connection group for framework-owned writes"},
 			{Prefix: "middleware", Key: "rdb.migration_group", Help: "connection group for migrations and seeds"},
 		},
-		Apply: applyMiddlewareConfigDefinition5,
+		Apply: applyMiddlewareConfigDefinition6,
 		Scaffold: []configbind.ScaffoldField{
 			{Key: "recovery", Kind: configbind.ScaffoldBool, Default: "true"},
 			{Key: "request_id", Kind: configbind.ScaffoldBool, Default: "true"},
@@ -1675,7 +1674,7 @@ func registerMiddlewareConfigDefinition5() {
 	})
 }
 
-func applyMiddlewareConfigDefinition5(dst any, o *configbind.Overlay) error {
+func applyMiddlewareConfigDefinition6(dst any, o *configbind.Overlay) error {
 	p, ok := dst.(*MiddlewareConfig)
 	if !ok || p == nil {
 		return fmt.Errorf("configbind: apply MiddlewareConfig: bad destination")
@@ -1817,7 +1816,7 @@ func applyMiddlewareConfigDefinition5(dst any, o *configbind.Overlay) error {
 	return nil
 }
 
-func registerHTMLConfigDefinition6() {
+func registerHTMLConfigDefinition7() {
 	configbind.Register[HTMLConfig](configbind.Definition{
 		TypeName: "github.com/shibukawa/popcornweb/pwconfig.HTMLConfig",
 		Prefix:   "html",
@@ -1914,7 +1913,7 @@ func registerHTMLConfigDefinition6() {
 			{Prefix: "html", Key: "cache.enabled", Help: "reuse the rendered output of components declared with the cache annotation", Kind: cliparser.KindBool},
 			{Prefix: "html", Key: "cache.max_entries", Help: "maximum entries the in-process render cache holds"},
 		},
-		Apply: applyHTMLConfigDefinition6,
+		Apply: applyHTMLConfigDefinition7,
 		Scaffold: []configbind.ScaffoldField{
 			{Key: "streaming", Kind: configbind.ScaffoldBool, Default: "true", Help: "Streaming false forces the buffered branch even when a chain can open a boundary, which is the escape hatch for a proxy that buffers responses"},
 			{Key: "async_timeout", Kind: configbind.ScaffoldDuration, Default: "3s", Help: "AsyncTimeout bounds one await boundary. Zero leaves the request context as the only deadline"},
@@ -1939,7 +1938,7 @@ func registerHTMLConfigDefinition6() {
 	})
 }
 
-func applyHTMLConfigDefinition6(dst any, o *configbind.Overlay) error {
+func applyHTMLConfigDefinition7(dst any, o *configbind.Overlay) error {
 	p, ok := dst.(*HTMLConfig)
 	if !ok || p == nil {
 		return fmt.Errorf("configbind: apply HTMLConfig: bad destination")
@@ -2106,7 +2105,7 @@ func applyHTMLConfigDefinition6(dst any, o *configbind.Overlay) error {
 	return nil
 }
 
-func registerCacheConfigDefinition7() {
+func registerCacheConfigDefinition8() {
 	configbind.Register[CacheConfig](configbind.Definition{
 		TypeName: "github.com/shibukawa/popcornweb/pwconfig.CacheConfig",
 		Prefix:   "cache",
@@ -2124,7 +2123,7 @@ func registerCacheConfigDefinition7() {
 		FlagMetas: []cliparser.FieldMeta{
 			{Prefix: "cache", Key: "enabled", Help: "reuse what a fetch returned for equal keys", Kind: cliparser.KindBool},
 		},
-		Apply: applyCacheConfigDefinition7,
+		Apply: applyCacheConfigDefinition8,
 		Scaffold: []configbind.ScaffoldField{
 			{Key: "enabled", Kind: configbind.ScaffoldBool, Default: "false", Help: "reuse what a fetch returned for equal keys"},
 			{Key: "stores", Kind: configbind.ScaffoldTableArray, Help: "cache store set, one element per store", Nested: []configbind.ScaffoldField{
@@ -2140,7 +2139,7 @@ func registerCacheConfigDefinition7() {
 	})
 }
 
-func applyCacheConfigDefinition7(dst any, o *configbind.Overlay) error {
+func applyCacheConfigDefinition8(dst any, o *configbind.Overlay) error {
 	p, ok := dst.(*CacheConfig)
 	if !ok || p == nil {
 		return fmt.Errorf("configbind: apply CacheConfig: bad destination")
@@ -2214,7 +2213,7 @@ func applyCacheConfigDefinition7(dst any, o *configbind.Overlay) error {
 	return nil
 }
 
-func registerStorageConfigDefinition8() {
+func registerStorageConfigDefinition9() {
 	configbind.Register[StorageConfig](configbind.Definition{
 		TypeName: "github.com/shibukawa/popcornweb/pwconfig.StorageConfig",
 		Prefix:   "storage",
@@ -2236,7 +2235,7 @@ func registerStorageConfigDefinition8() {
 		FlagMetas: []cliparser.FieldMeta{
 			{Prefix: "storage", Key: "enabled", Help: "open the configured object storage buckets", Kind: cliparser.KindBool},
 		},
-		Apply: applyStorageConfigDefinition8,
+		Apply: applyStorageConfigDefinition9,
 		Scaffold: []configbind.ScaffoldField{
 			{Key: "enabled", Kind: configbind.ScaffoldBool, Default: "false", Help: "open the configured object storage buckets"},
 			{Key: "buckets", Kind: configbind.ScaffoldTableArray, Help: "bucket set, one element per bucket", Nested: []configbind.ScaffoldField{
@@ -2255,7 +2254,7 @@ func registerStorageConfigDefinition8() {
 	})
 }
 
-func applyStorageConfigDefinition8(dst any, o *configbind.Overlay) error {
+func applyStorageConfigDefinition9(dst any, o *configbind.Overlay) error {
 	p, ok := dst.(*StorageConfig)
 	if !ok || p == nil {
 		return fmt.Errorf("configbind: apply StorageConfig: bad destination")

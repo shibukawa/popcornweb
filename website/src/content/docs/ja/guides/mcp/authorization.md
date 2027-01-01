@@ -115,8 +115,7 @@ MCP の認可の仕様のとおり、エンドポイントは OAuth 2.1 の保�
 
 ```toml
 [server]
-mcp = "/mcp"
-mcp_origin = "https://app.example.com"
+origin = "https://app.example.com"
 mcp_authorization_servers = ["https://app.example.com"]
 ```
 

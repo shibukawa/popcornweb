@@ -123,8 +123,7 @@ MCP authorization spec describes:
 
 ```toml
 [server]
-mcp = "/mcp"
-mcp_origin = "https://app.example.com"
+origin = "https://app.example.com"
 mcp_authorization_servers = ["https://app.example.com"]
 ```
 

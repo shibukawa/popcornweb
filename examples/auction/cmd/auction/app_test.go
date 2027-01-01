@@ -53,7 +53,7 @@ func app(t *testing.T) *testutil.Server {
 		config.Update(func(server *pw.ServerConfig) {
 			server.Public.Enabled = false
 			server.MCP = "/mcp"
-			server.MCPOrigin = origin
+			server.Origin = origin
 		})
 		config.Update(func(middleware *pw.MiddlewareConfig) {
 			middleware.RDB = pw.RDBConfig{

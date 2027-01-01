@@ -84,14 +84,15 @@ type poppySessions struct {
 	now     func() time.Time
 }
 
-// newPoppySessions builds the verifier when server.poppy is on, and nil
-// otherwise.
+// newPoppySessions builds the verifier. The Personal Agent Protocol is always
+// on; it is nil only without an origin to compare htu against, which the
+// MCP endpoint refuses at startup anyway.
 func newPoppySessions(ctx context.Context) *poppySessions {
 	server := pwruntime.ResolveConfig[pwconfig.ServerConfig](ctx)
-	if !server.Poppy || server.MCPOrigin == "" {
+	if server.ResolvedOrigin() == "" {
 		return nil
 	}
-	origin := strings.ToLower(strings.TrimSuffix(server.MCPOrigin, "/"))
+	origin := strings.ToLower(server.ResolvedOrigin())
 	audience := origin
 	if len(server.MCPAuthorizationServers) > 0 {
 		audience = server.MCPAuthorizationServers[0]

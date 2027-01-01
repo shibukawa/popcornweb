@@ -18,6 +18,11 @@ import (
 func publishChainSettings(t *testing.T, settings pwruntime.ChainSettings) {
 	t.Helper()
 	previous, had := pwruntime.ResolvedChainSettings()
+	if settings.Origin == "" {
+		// What pwconfig resolves in dev; the MCP endpoint is always served
+		// and needs one.
+		settings.Origin = "http://localhost:8080"
+	}
 	pwruntime.PublishChainSettings(settings)
 	t.Cleanup(func() {
 		if had {

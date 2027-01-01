@@ -20,8 +20,8 @@ which takes about forty minutes including the wizard.
 :::note[Where this starts]
 From chapter 2: memos in a table, `queries/memos.pw.sql` with `ListMemos` and
 `CreateMemo`, the Resource `resources/memos/list.go`, the Tool
-`tools/memos/add.go`, the page `pages/page.pw.html`, and `server.mcp` in
-`config.dev.toml`.
+`tools/memos/add.go`, the page `pages/page.pw.html`, and the MCP endpoint every
+application serves at `/mcp`.
 :::
 
 :::caution[Scope]
@@ -203,7 +203,7 @@ pw dev:   users admin, member
 The issuer and the client credentials reach the application as environment
 variables, so nothing about the provider is written into a committed file.
 
-Open <http://localhost:8080/>, the origin `server.mcp_origin` names. Use that
+Open <http://localhost:8080/>, the origin `server.origin` defaults to in development. Use that
 host and not `127.0.0.1`. A login that starts at one origin returns to another
 origin's cookies, so the callback would arrive with nothing to check and be
 refused.
@@ -476,7 +476,7 @@ resources = ["http://localhost:8080/mcp"]
 ```
 
 The second tells the MCP endpoint that this server issues its tokens. Add it to
-`[server]`, beside `mcp` and `mcp_origin`:
+`[server]`:
 
 ```toml
 # config.dev.toml, in [server]

@@ -136,24 +136,15 @@ pw dev
 コンパイルの通る状態で終わります。`pw dev` はそれをビルドして動かし、保存のたびに
 再起動します。<http://localhost:8080/> を開くと最初のページが見えます。
 
-MCP エンドポイントは、設定で名前を付けるまで閉じています。うっかりエージェントに
-公開してしまうデプロイが無いようにするためです。`config.dev.toml` の `[server]` に
-キーを 2 つ足します。
-
-```toml
-# config.dev.toml
-[server]
-mcp = "/mcp"
-mcp_origin = "http://127.0.0.1:8080"
-```
-
-`pw dev` は変更を受けて再起動し、起動時の報告の最後に、エンドポイントと、それを
-Claude Code に登録するコマンドが出るようになります。
+アプリケーションは、もうエージェントにも開かれています。Popcorn Web のアプリケーションは
+どれも `/mcp` で MCP に答え、開発中のオリジンの既定は `http://localhost:8080` なので、設定は
+要りません。起動時の報告の最後に、エンドポイントと、それを Claude Code に登録するコマンドが
+出ます。
 
 ```
 listening on http://localhost:8080
-MCP endpoint http://127.0.0.1:8080/mcp
-  connect: claude mcp add --transport http hello http://127.0.0.1:8080/mcp
+MCP endpoint http://localhost:8080/mcp
+  connect: claude mcp add --transport http hello http://localhost:8080/mcp
 ```
 
 そのコマンドをプロジェクトのディレクトリで実行します。Claude Code はサーバーを
