@@ -1,6 +1,7 @@
 package pwmcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -415,4 +416,22 @@ func TestHTTPHandler(t *testing.T) {
 			t.Errorf("status %d, want 413", response.StatusCode)
 		}
 	})
+}
+
+// A large answer still carries its length, so a client never reads a cut-off
+// tools/list as a whole one.
+func TestWriteHTTPDeclaresContentLength(t *testing.T) {
+	body := bytes.Repeat([]byte("x"), 64<<10)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		WriteHTTP(w, Response{Status: http.StatusOK, ContentType: "application/json", Body: body})
+	}))
+	defer server.Close()
+	response, err := http.Get(server.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.ContentLength != int64(len(body)) || len(response.TransferEncoding) != 0 {
+		t.Fatalf("ContentLength = %d, TransferEncoding = %v, want %d and none", response.ContentLength, response.TransferEncoding, len(body))
+	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 )
 
 // MaxBodyBytes bounds the body of one request. A JSON-RPC request names a
@@ -45,6 +46,11 @@ func serveOverHTTP(serve func(context.Context, Request) Response) http.Handler {
 }
 
 // WriteHTTP writes a Response to a net/http ResponseWriter.
+//
+// The body is already complete, so its length is declared. Without it net/http
+// sends anything past its small buffer chunked, and a client behind a proxy
+// that mishandles chunked JSON reads a cut-off tools/list it cannot tell from a
+// whole one. The fasthttp transport declares the length through SetBody.
 func WriteHTTP(w http.ResponseWriter, response Response) {
 	if response.ContentType != "" {
 		w.Header().Set("Content-Type", response.ContentType)
@@ -67,6 +73,9 @@ func WriteHTTP(w http.ResponseWriter, response Response) {
 	}
 	if response.SessionID != "" {
 		w.Header().Set(HeaderSessionID, response.SessionID)
+	}
+	if len(response.Body) > 0 {
+		w.Header().Set("Content-Length", strconv.Itoa(len(response.Body)))
 	}
 	w.WriteHeader(response.Status)
 	if len(response.Body) > 0 {
