@@ -226,6 +226,9 @@ wire the application speaks what the specifications say;
 
 ## Where to go next
 
+[Thinking in operations](/tutorial/thinking/) shows how to design an
+application this way before writing it: the operations first, who may call
+them, the kind of application, and how large one server should grow.
 [Getting started](/tutorial/getting-started/) builds a small application that a
 person uses in the browser and Claude Code uses over MCP, in about twenty
 minutes. [One app, two audiences](/guides/mcp/overview/) is the guide to the
