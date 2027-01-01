@@ -430,6 +430,13 @@ func replaceRuntime(instance *runtime) {
 	} else {
 		pwruntime.SetPathProtection(nil)
 	}
+	// A page that needs an account links a signed-out person to the login,
+	// whatever the guard protects.
+	if instance != nil {
+		pwruntime.SetSignInURL(instance.loginURL)
+	} else {
+		pwruntime.SetSignInURL(nil)
+	}
 }
 
 // pruneInterval bounds how often expired records are swept.

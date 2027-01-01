@@ -108,9 +108,9 @@ func refusedBy(ctx context.Context, err error) error {
 	return &AuthorizationError{Reason: DenialForbidden, Err: err}
 }
 
-// SignInRequired reports whether an error is a refusal that signing in may
+// SignInLifts reports whether an error is a refusal that signing in may
 // lift, and the scope the operation needs, if any.
-func SignInRequired(err error) (string, bool) {
+func SignInLifts(err error) (string, bool) {
 	var denied *AuthorizationError
 	if errors.As(err, &denied) && denied.Reason == DenialSignIn {
 		return denied.Scope, true

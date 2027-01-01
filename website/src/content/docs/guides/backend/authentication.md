@@ -106,7 +106,7 @@ The `[auth]` keys decide what the framework mounts and what it protects:
 | `callback_path` | `"/auth/callback"` | rooted local path the provider returns to |
 | `logout_path` | `"/auth/logout"` | rooted local path; `POST` only |
 | `post_login_path` | `"/"` | where a completed login lands when no path was requested |
-| `protection.include` | `[]` | path patterns that require authentication |
+| `protection.include` | `[]` | path patterns that require authentication, for hand-written handlers and non-page paths; a page declares `Access` instead |
 | `protection.exclude` | `[]` | patterns carved back out of `include` |
 | `protection.unauthenticated` | `"redirect"` | `redirect` a request that asks for a page through the login, or `unauthorized` with `401` for every request |
 
@@ -380,7 +380,16 @@ navigation, or one of the runtime's own updates — is redirected through the
 login and returned afterwards. Every other request is answered with `401`, and
 so is every request when `auth.protection.unauthenticated = "unauthorized"`.
 
-The split exists because a redirect only serves someone who will read the page
+The list is for hand-written handlers in `handlers/` and for
+paths that are not pages, such as the OpenAPI document. A page in the discovered tree
+declares who it is drawn for in its own `page.go`, and answers a signed-out
+visitor with `401`, its own title, and a sign-in link rather than a redirect
+([Who a page is drawn for](/guides/cross-layer/discovered-routing/#who-a-page-is-drawn-for)).
+`pw check` reports a page that `include` covers as
+[PW0206](/appendix/diagnostics/#pw0206-authprotectioninclude-covers-a-page),
+because the guard redirects before the page's declaration is read.
+
+The split between a redirect and a `401` exists because a redirect only serves someone who will read the page
 at the end of it. A browser fetching an icon, an image, or a script follows the
 redirect just the same, with the site's cookies, and the login endpoint it
 reaches does what any visit there does: it begins an authorization, and it
@@ -403,6 +412,11 @@ shows is an entry of its own.
 protection.include = ["/**"]
 protection.exclude = ["/favicon.ico", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"]
 ```
+
+That configuration is for a site served by hand-written handlers. In a project
+with a discovered page tree, `/**` covers its pages, which is what PW0206
+reports; there each page declares `Access` and the list names only the handler
+paths.
 
 None of this applies when `include` names a handful of paths such as `/mypage`,
 because the icons are public already. The public asset mount does not help

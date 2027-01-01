@@ -156,6 +156,10 @@ func writeProblemJSON(w http.ResponseWriter, r *http.Request, p Problem) {
 	b.WriteString(strconv.Quote(p.Message))
 	b.WriteString(`,"code":`)
 	b.WriteString(strconv.Quote(p.Code))
+	if p.SignInURL != "" {
+		b.WriteString(`,"sign_in_url":`)
+		b.WriteString(strconv.Quote(p.SignInURL))
+	}
 	if len(p.Fields) > 0 {
 		b.WriteString(`,"errors":[`)
 		for i, field := range p.Fields {
@@ -330,6 +334,14 @@ func WriteHTMLPage(w http.ResponseWriter, r *http.Request, wrappers []HTMLWrappe
 // finished document instead of the fallbacks it can never replace.
 func WriteHTMLChain(w http.ResponseWriter, r *http.Request, wrappers []HTMLWrapper, leaf HTMLFragment, options ...HTMLOption) {
 	SetRoute(w, r)
+	// The page's own declaration is applied before anything on it is loaded
+	// or any mode below answers from it: a redraw or a live delivery of a page
+	// that needs an account is that page as much as its document is.
+	access, refused := pwruntime.CheckPage(requestContext(r), r.Pattern, r.URL.RequestURI())
+	if refused != nil {
+		WriteProblem(w, r, *refused)
+		return
+	}
 	config := ConfigContext[HTMLConfig](requestContext(r))
 	// Every unsafe form in this chain carries the session's token, and the
 	// document path is where that is supplied: WriteHTMLFragment renders no
@@ -343,7 +355,7 @@ func WriteHTMLChain(w http.ResponseWriter, r *http.Request, wrappers []HTMLWrapp
 	// are already being driven by. What that separation is worth is written at
 	// updateHeadNodes.
 	token := csrfRenderToken(w, r)
-	options = append(chainRenderOptions(config, token, csrfDisabled(requestContext(r))), options...)
+	options = append(append(chainRenderOptions(config, token, csrfDisabled(requestContext(r))), access...), options...)
 	// The probes are properties of the composed chain, so they run once here
 	// and every branch below reads the same two answers. async is the cheapest
 	// of the three streaming gates and the only one that can rule streaming out

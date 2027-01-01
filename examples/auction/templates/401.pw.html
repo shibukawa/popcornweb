@@ -1,10 +1,14 @@
 package templates
 
-export component Error401(status: int, title: string, detail: string, code: string, requestId: string, fields: string[]): html {
+// A page that needs an account answers a signed-out visitor with this rather
+// than a redirect: the title and detail are the page's own, and signIn returns
+// to it afterwards.
+export component Error401(status: int, title: string, detail: string, code: string, requestId: string, fields: string[], signIn: url, canSignIn: bool): html {
   <main class="error">
     <p class="error-status">{status}</p>
-    <h1 class="error-title">Unauthorized</h1>
+    <h1 class="error-title">{title}</h1>
     {if detail != ""}<p class="error-detail">{detail}</p>{/if}
+    {if canSignIn}<p class="error-sign-in"><a href="{signIn}">Sign in to continue</a></p>{/if}
     <ul class="error-fields"> {for field in fields} <li>{field}</li> {/for} </ul>
     {if code != ""}<p class="error-code">{code}</p>{/if}
     {if requestId != ""}<p class="error-request">Request {requestId}</p>{/if}

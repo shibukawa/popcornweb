@@ -14,7 +14,8 @@ sidebar:
 
 :::note[ここから始めます]
 第4章の状態から。Resource `memos.list` と Tool `memos.add`、ページ `/`、`/about`、`/archive`、
-ログイン、そして `protection.include = ["/", "/archive"]`。
+ログイン、`pw.SignInOptional` と宣言した `/`、そして `pw.SignInRequired` と宣言した
+`/archive`。
 :::
 
 ## 1. フォームは Tool と突き合わされる
@@ -194,11 +195,21 @@ export component Page(id: int): html {
 }
 ```
 
-コンポーネントの引数がセグメントで、load がそれを Resource へ渡します。パスをガードに足します。
+コンポーネントの引数がセグメントで、load がそれを Resource へ渡します。メモはいつも
+書いた本人だけのものなので、このページもアーカイブと同じくサインインを必須にします。
 
-```toml
-# config.dev.toml — [auth] の中
-protection.include = ["/", "/archive", "/memos/**"]
+```go
+// pages/memos/id_/page.go
+package id_
+
+import "github.com/shibukawa/popcornweb/pw"
+
+// Access: a memo is shown only to its author.
+var Access = pw.PageAccess{
+	SignIn:      pw.SignInRequired,
+	Title:       "A memo",
+	Description: "One of your memos.",
+}
 ```
 
 次は Tool です。新しいメモの ID が要り、それは INSERT の結果が持っています。そして、そのあと

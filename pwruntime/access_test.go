@@ -87,7 +87,7 @@ func TestARefusalsResponse(t *testing.T) {
 			t.Errorf("%v: %d %s, want %d %s", c.err, problem.Status, problem.Code, c.status, c.code)
 		}
 	}
-	if scope, ok := SignInRequired(CheckAccess(pseudonym, "notes:write", nil)); !ok || scope != "notes:write" {
+	if scope, ok := SignInLifts(CheckAccess(pseudonym, "notes:write", nil)); !ok || scope != "notes:write" {
 		t.Errorf("SignInRequired: %q %v", scope, ok)
 	}
 }

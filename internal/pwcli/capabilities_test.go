@@ -309,12 +309,16 @@ func adminsOnly(ctx context.Context) error {
 
 import "example.test/capabilities/resources/users"
 
-load log = users.Audit()
+load log? = users.Audit()
 
 export component Page(): html {
-  <ul>{for entry in log.Entries}<li>{entry}</li>{/for}</ul>
+  {if log}<ul>{for entry in log.Entries}<li>{entry}</li>{/for}</ul>{/if}
 }
 `)
+	// The resource's Authorize cannot be read, so the page declares it may be
+	// drawn without an account; a refusal that is not about signing in still
+	// fails the page.
+	writeNestedTestFile(t, filepath.Join(root, "pages", "audit", "page.go"), pageAccessOptional("audit"))
 	// A resource whose Authorize redirects, which is how a page sends a visitor
 	// elsewhere for a reason that is not about the data: the page that loads it
 	// is answered with the redirect before anything is written.
@@ -354,12 +358,13 @@ func onboarded(ctx context.Context) error {
 
 import "example.test/capabilities/resources/users"
 
-load state = users.Onboarding()
+load state? = users.Onboarding()
 
 export component Page(): html {
-  <p>{state.Done ? 'ready' : 'not yet'}</p>
+  {if state}<p>{state.Done ? 'ready' : 'not yet'}</p>{/if}
 }
 `)
+	writeNestedTestFile(t, filepath.Join(root, "pages", "start", "page.go"), pageAccessOptional("start"))
 	// A role check declared on the operation, which generation passes through
 	// to every entry.
 	writeNestedTestFile(t, filepath.Join(root, "tools", "users", "promote.go"), `package users
@@ -582,4 +587,9 @@ func TestToolBudgetWarning(t *testing.T) {
 
 func operationName(base string) string {
 	return strings.ToUpper(base[:1]) + base[1:]
+}
+
+// pageAccessOptional is a page.go declaring the page SignInOptional.
+func pageAccessOptional(pkg string) string {
+	return "package " + pkg + "\n\nimport \"github.com/shibukawa/popcornweb/pw\"\n\nvar Access = pw.PageAccess{SignIn: pw.SignInOptional}\n"
 }

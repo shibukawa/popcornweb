@@ -231,9 +231,11 @@ func managersOnly(ctx context.Context) error {
 `isManager` stands for your own role lookup. The page that loads `reports.list`
 answers `303` with that location. An MCP
 client, `GET /_r/`, or `POST /_tool/` reaching the same Resource is refused
-instead, because there is no page to send it to. For the common case of sending
-an anonymous reader to sign in, listing the path in `auth.protection.include`
-is simpler and needs no code.
+instead, because there is no page to send it to. For the common case of asking
+an anonymous reader to sign in, declare the page `pw.SignInRequired` in its
+`page.go` instead. It needs no function of its own, and it answers `401` with the page's title
+and a sign-in link rather than a redirect; see
+[Who a page is drawn for](/guides/cross-layer/discovered-routing/#who-a-page-is-drawn-for).
 
 Those constructors return an `error`, and that is not a trick played on the
 type: a redirect is one of the ways a function can fail to produce a value, and

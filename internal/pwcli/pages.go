@@ -63,6 +63,10 @@ func planPageTreeFiles(root string, config projectConfig, messages messagePlan) 
 	if err != nil {
 		return nil, nil, err
 	}
+	resources, err := collectPageResources(root, config.Generate, module, moduleDir)
+	if err != nil {
+		return nil, nil, err
+	}
 	planned := map[string][]generator.Artifact{}
 	actions := map[string][]routetree.Action{}
 	for _, relative := range config.Generate.Pages {
@@ -71,9 +75,22 @@ func planPageTreeFiles(root string, config projectConfig, messages messagePlan) 
 		if err != nil {
 			return nil, nil, err
 		}
-		result, err := generatePageTree(treeRoot, importBase, emitter, messages, tools)
+		result, err := generatePageTree(treeRoot, importBase, emitter, messages, tools, resources)
 		if err != nil {
 			return nil, nil, fmt.Errorf("%s: %w", relative, err)
+		}
+		// Each page that declares who it is drawn for registers the declaration
+		// from its own package, under its pattern, for the render to apply.
+		for _, route := range result.Routes {
+			access, err := readPageAccess(route.LogicFile)
+			if err != nil || !access.Declared {
+				continue
+			}
+			directory, err := filepath.Abs(route.Dir)
+			if err != nil {
+				return nil, nil, err
+			}
+			planned[directory] = append(planned[directory], pageAccessArtifact(route))
 		}
 		treeRootAbs, err := filepath.Abs(treeRoot)
 		if err != nil {
@@ -186,7 +203,7 @@ func typedActionsIn(all []routetree.Action, treeRoot, directory string) []routet
 // module default today, which is why one document has held one spelling, and
 // passing it is what keeps that true if this framework ever brands the prefix
 // rather than leaving a page tree quietly on the default.
-func generatePageTree(treeRoot, importBase string, emitter *routetree.Emitter, messages messagePlan, tools map[string]pageTool) (routetree.Result, error) {
+func generatePageTree(treeRoot, importBase string, emitter *routetree.Emitter, messages messagePlan, tools map[string]pageTool, resources map[string]pageResource) (routetree.Result, error) {
 	// A page template reads the same bindings and resolves against the same
 	// symbol table a flat template does. The two compile paths taking different
 	// options is exactly the failure requirement:route-package-context-externals
@@ -222,7 +239,7 @@ func generatePageTree(treeRoot, importBase string, emitter *routetree.Emitter, m
 	if err != nil {
 		return result, err
 	}
-	return result, checkPageOperations(result, tools)
+	return result, checkPageOperations(result, tools, resources)
 }
 
 // resolveComponentScripts answers what the module asks about a component's
@@ -375,6 +392,9 @@ func planFastPageTrees(root string, config projectConfig, derive bool, changes [
 // deriveTreeFor emits one tree for both transports and returns the second
 // transport's half: the files the two emitters did not agree on, named apart
 // and constrained to the build that compiles them.
+//
+// The access checks ran when the tree was planned, so they are not repeated
+// here: resources is nil.
 func deriveTreeFor(treeRoot, importBase string, messages messagePlan, tools map[string]pageTool) ([]routetree.Generated, error) {
 	netHTTP, err := pwgen.PageEmitter()
 	if err != nil {
@@ -384,11 +404,11 @@ func deriveTreeFor(treeRoot, importBase string, messages messagePlan, tools map[
 	if err != nil {
 		return nil, err
 	}
-	shared, err := generatePageTree(treeRoot, importBase, netHTTP, messages, tools)
+	shared, err := generatePageTree(treeRoot, importBase, netHTTP, messages, tools, nil)
 	if err != nil {
 		return nil, err
 	}
-	files, err := generatePageTree(treeRoot, importBase, fastHTTP, messages, tools)
+	files, err := generatePageTree(treeRoot, importBase, fastHTTP, messages, tools, nil)
 	if err != nil {
 		return nil, err
 	}

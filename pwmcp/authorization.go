@@ -91,6 +91,18 @@ func capabilityScopes(set *pwruntime.CapabilitySet) []string {
 	return scopes
 }
 
+// SignInChallenge is the WWW-Authenticate value this endpoint answers a
+// refusal signing in would lift with, or empty where it names no
+// authorization server. A page that needs an account answers with the same
+// one, so an agent turned away from a page finds where to sign in as it would
+// from MCP.
+func (e *Endpoint) SignInChallenge(scope string) string {
+	if e == nil || e.auth == nil {
+		return ""
+	}
+	return e.auth.challengeValue(scope)
+}
+
 // challenge is the 401 answer to a request with no authentication.
 func (a *authorization) challenge() Response {
 	return Response{Status: http.StatusUnauthorized, WWWAuthenticate: a.challengeValue("")}

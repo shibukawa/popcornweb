@@ -66,7 +66,7 @@ func pageToolURL(operation string) string { return "/_tool/" + operation }
 
 // checkPageOperations refuses what the operation model replaced, and every
 // form that does not send what its operation takes.
-func checkPageOperations(result routetree.Result, tools map[string]pageTool) error {
+func checkPageOperations(result routetree.Result, tools map[string]pageTool, resources map[string]pageResource) error {
 	var problems []string
 	// A route package's exported handlers used to be server functions, each
 	// reachable at its own address whether or not a template named it. An
@@ -83,6 +83,12 @@ func checkPageOperations(result routetree.Result, tools map[string]pageTool) err
 	for _, route := range result.Routes {
 		if problem := refuseRouteLoad(route); problem != "" {
 			problems = append(problems, problem)
+		}
+		access, err := readPageAccess(route.LogicFile)
+		if err != nil {
+			problems = append(problems, err.Error())
+		} else {
+			problems = append(problems, checkPageAccess(route.Path, access, routeLoads(route), resources)...)
 		}
 		for _, form := range route.Capabilities.Forms {
 			problems = append(problems, checkOperationForm(route.Path, form, tools)...)
@@ -162,7 +168,7 @@ func refuseRouteLoad(route routetree.Route) string {
 		function, ok := declaration.(*ast.FuncDecl)
 		if ok && function.Recv == nil && function.Name.Name == "Load" {
 			return fmt.Sprintf("%s declares Load, which pages no longer have: read data with a load of a resources/ function, "+
-				"change it with a tools/ operation named in server-action, and require sign-in with auth.protection.include", route.LogicFile)
+				"change it with a tools/ operation named in server-action, and require sign-in with var Access = pw.PageAccess{SignIn: pw.SignInRequired}", route.LogicFile)
 		}
 	}
 	return ""

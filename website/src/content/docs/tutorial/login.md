@@ -148,23 +148,38 @@ protected:
 protection.include = []
 ```
 
-Every path is public until it appears in that list. The memo page should not be:
+Leave it empty. That list is for hand-written handlers, which have nowhere else
+to say they need a session. A page says who it is drawn for in its own
+`page.go`, as a variable named `Access`, and there are three answers: drawn the
+same for everyone (the default, with no declaration), drawn for both the
+signed-in and the signed-out (`pw.SignInOptional`), or drawn only for the
+signed-in (`pw.SignInRequired`).
 
-```toml
-# config.dev.toml, in [auth]
-protection.include = ["/"]
-protection.unauthenticated = "redirect"
+The memo page is the top page, `/`, and the top page may never require sign-in.
+Even a service that is nothing without an account owes a visitor a page that
+says what it is and how to get in, so `pw generate` refuses a `/` declared
+`SignInRequired`. The home page is drawn for both, then. Create `pages/page.go`
+beside the template:
+
+```go
+// pages/page.go
+package pages
+
+import "github.com/shibukawa/popcornweb/pw"
+
+// Access: the home page is drawn for everyone. A signed-out visitor sees a
+// way to sign in where the memos would be.
+var Access = pw.PageAccess{SignIn: pw.SignInOptional}
 ```
 
-Patterns match whole path segments, and they match exactly unless they end in
-`**`. `"/"` is the root and nothing below it. That covers the page and its form
-alike, because the form posts to `/`. `/healthz` and the other operational
-endpoints stay public, which is what a load balancer needs.
+Nothing changes on the page yet, because nothing it reads needs an account yet.
+Section 4 gives the list an owner, and the page learns what to show a visitor
+who has none.
 
-This list covers **page paths only**. An agent does not open `/`. It reaches
+The declaration covers **the page only**. An agent does not open `/`. It reaches
 `memos.list` through `/mcp`, and so do `GET /_r/memos` and
-`POST /_tool/memos.add`. That is why section 4 puts the rule in the functions as
-well.
+`POST /_tool/memos.add`. That is why section 4 puts the rule in the Resource and
+the Tool as well.
 
 In `popcornweb.toml`, what `pw add auth` wrote is already what you want:
 
@@ -203,13 +218,13 @@ pw dev:   users admin, member
 The issuer and the client credentials reach the application as environment
 variables, so nothing about the provider is written into a committed file.
 
-Open <http://localhost:8080/>, the origin `server.origin` defaults to in development. Use that
-host and not `127.0.0.1`. A login that starts at one origin returns to another
-origin's cookies, so the callback would arrive with nothing to check and be
-refused.
+Open <http://localhost:8080/auth/login?next=/>, on the origin `server.origin`
+defaults to in development. Use that host and not `127.0.0.1`. A login that
+starts at one origin returns to another origin's cookies, so the callback would
+arrive with nothing to check and be refused.
 
-You do not reach the memo page. The request is redirected to the provider's
-login screen, where two users are waiting. Pick **Member**.
+The login sends you to the provider's login screen, where two users are
+waiting. Pick **Member**.
 
 ![the development identity provider offering Administrator and Member accounts and warning that no password is checked](../../../assets/screenshots/tutorial-login.png)
 
@@ -317,6 +332,17 @@ type Memo struct {
 // ListURI is the resource's address. It is not a page URL.
 const ListURI = "memos"
 
+// ListOptions: new. Only a signed-in caller has a list.
+var ListOptions = pw.ResourceOptions{Authorize: signedIn}
+
+// signedIn refuses a caller with no account with 401, which signing in lifts.
+func signedIn(ctx context.Context) error {
+	if !pw.RequestAuthenticationContext(ctx).Authenticated {
+		return pw.Unauthorized()
+	}
+	return nil
+}
+
 // List returns the signed-in account's memos, newest first.
 func List(ctx context.Context, in ListInput) (MemoList, error) {
 	// new: the framework resolved the session, or the token, before this ran.
@@ -384,14 +410,22 @@ both. `auth.User(ctx)` from `plugin/auth` answers for both too, and adds the
 display name and email; this chapter needs only the account, so it reads the
 lighter of the two.
 
-The guard from section 2 already sends an anonymous browser to the login, so in
-the browser the `!caller.Authenticated` branch never runs. Write it anyway.
-`protection.include` lists page paths, and `/mcp`, `/_r/` and `/_tool/` are not
-page paths. Without the branch, an anonymous `GET /_r/memos` would turn
-`caller.Subject` into the empty string, and that string owns every memo written
-before this chapter.
+`ListOptions` is the part the page reads. `Authorize` runs before `List` on
+every entry, and a `401` from it, for a caller with no account, is a refusal
+that signing in would lift. On a page declared `SignInOptional` that refusal
+does not fail the page: a load written with a `?` is absent instead. Generation
+holds you to it, too. Once `memos.list` declares an `Authorize`, a
+`SignInOptional` page that loads it without the `?` does not build, and a page
+with no declaration does not build at all.
 
-The page gains a way out:
+The check inside `List` stays anyway, because the function should not depend on
+how it was reached: chapter 4 calls a query from a live source that never goes
+through the registry. `Add` has no `Authorize`, so its check is the only thing
+that refuses an anonymous `POST /_tool/memos.add`. Without it, `caller.Subject`
+would be the empty string, and that string owns every memo written before this
+chapter.
+
+The page reads the list as optional, and shows a signed-out visitor the way in:
 
 ```html
 // pages/page.pw.html
@@ -399,11 +433,11 @@ package pages
 
 import "memoapp/resources/memos"
 
-load list = memos.List()
+load list? = memos.List()
 
 export component Page(): html {
   <h1 class="text-3xl font-bold">Memos</h1>
-  <form method="post" action="/auth/logout"><button type="submit">Sign out</button></form>
+  {if list}
   <form server-action="memos.add" class="mt-6 space-y-2">
     <textarea name="body" rows="3" required maxlength="200"
       class="w-full rounded-lg border border-slate-300 p-3"></textarea>
@@ -415,8 +449,18 @@ export component Page(): html {
     <li class="rounded-lg border border-slate-200 p-3">{memo.Body}</li>
   {/for}
   </ul>
+  <form method="post" action="/auth/logout" class="mt-8"><button type="submit">Sign out</button></form>
+  {else}
+  <p class="mt-4">Memos keeps a list of short notes for each account.
+    <a href="/auth/login?next=/" class="text-indigo-600 underline">Sign in</a> to see yours.</p>
+  {/if}
 }
 ```
+
+Inside `{if list}` the value is there and readable, and the `{else}` is what a
+visitor with no account sees. The form sits inside the branch as well, because a
+signed-out visitor who submitted it would only be refused. Any failure other
+than "sign in first", a database error or a `403`, still fails the page.
 
 Sign-out is a form rather than a link because the endpoint accepts `POST` only.
 A link that ends a session can be triggered by a browser prefetch or by an image
@@ -428,8 +472,9 @@ should call.
 
 Both functions repeat the same three lines. They have to read the account
 anyway, so here the repetition costs little. A rule that is only about the
-caller, such as "administrators only", belongs in the options instead. For
-example, with an `adminsOnly` function of your own:
+caller, such as "signed in" or "administrators only", belongs in the options
+as well, the way `ListOptions` declares it. For example, with an `adminsOnly`
+function of your own:
 
 ```go
 var AddOptions = pw.ToolOptions{Title: "Add a memo", Authorize: adminsOnly}
@@ -444,8 +489,9 @@ record. See [Authorization](/guides/mcp/authorization/#authorize-on-every-entry)
 ## 5. One account, then the other
 
 Save. The build succeeds, the application restarts, and because sessions are
-`dev-volatile`, you are signed out. Sign in as **Member** again. The memos from
-chapter 2 are gone from the page. They are still in the table, owned by the
+`dev-volatile`, you are signed out. Open <http://localhost:8080/> and the page
+says so, with a **Sign in** link where the memos were. Follow it and sign in as
+**Member** again. The memos from chapter 2 are gone from the page. They are still in the table, owned by the
 empty string, and `Member` is not the empty string.
 
 Write a memo. Then **Sign out**, sign in as **Administrator**, and the list is

@@ -138,6 +138,9 @@ func buildRuntimeHandler(handler http.Handler, server ServerConfig, security Sec
 	if err != nil {
 		return nil, err
 	}
+	// A page that needs an account answers a signed-out agent with this
+	// endpoint's challenge, so the two refuse alike.
+	pwruntime.SetSignInChallenge(mcp.SignInChallenge)
 	// The protected-resource metadata is answered above the guard and the
 	// authentication frames, beside the probes. A client reads it before it
 	// holds any credential, so a deployment that guards every path must not

@@ -15,7 +15,8 @@ About half an hour, most of it in section 3.
 
 :::note[Where this starts]
 From chapter 4: the Resource `memos.list` and the Tool `memos.add`, the pages
-`/`, `/about` and `/archive`, a login, and `protection.include = ["/", "/archive"]`.
+`/`, `/about` and `/archive`, a login, `/` declared `pw.SignInOptional`, and
+`/archive` declared `pw.SignInRequired`.
 :::
 
 ## 1. The form is held to the tool
@@ -202,11 +203,21 @@ export component Page(id: int): html {
 ```
 
 The component's parameter is the segment, and the load passes it to the
-Resource. Add the path to the guard:
+Resource. A memo is only ever its author's, so the page requires sign-in the way
+the archive does:
 
-```toml
-# config.dev.toml, in [auth]
-protection.include = ["/", "/archive", "/memos/**"]
+```go
+// pages/memos/id_/page.go
+package id_
+
+import "github.com/shibukawa/popcornweb/pw"
+
+// Access: a memo is shown only to its author.
+var Access = pw.PageAccess{
+	SignIn:      pw.SignInRequired,
+	Title:       "A memo",
+	Description: "One of your memos.",
+}
 ```
 
 Now the tool. It needs the new memo's ID, which the INSERT's result carries, and

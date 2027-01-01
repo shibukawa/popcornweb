@@ -235,7 +235,7 @@ func (m *mounted) signInLifts(ctx context.Context, scope string, authorize func(
 	if m.options.Challenge == nil || pwruntime.IdentityOf(ctx) == pwruntime.IdentityAccount {
 		return false
 	}
-	_, lifts := pwruntime.SignInRequired(pwruntime.CheckAccess(ctx, scope, authorize))
+	_, lifts := pwruntime.SignInLifts(pwruntime.CheckAccess(ctx, scope, authorize))
 	return lifts
 }
 
@@ -249,7 +249,7 @@ func (m *mounted) securitySchemes(ctx context.Context, ops ...*operation) []map[
 	anonymous := pwruntime.WithAuthentication(ctx, pwruntime.Authentication{})
 	open, scopes, signIn := false, []string{}, false
 	for _, op := range ops {
-		if _, lifts := pwruntime.SignInRequired(pwruntime.CheckAccess(anonymous, op.scope, op.authorize)); lifts {
+		if _, lifts := pwruntime.SignInLifts(pwruntime.CheckAccess(anonymous, op.scope, op.authorize)); lifts {
 			signIn = true
 			if op.scope != "" && !slices.Contains(scopes, op.scope) {
 				scopes = append(scopes, op.scope)
@@ -641,7 +641,7 @@ func (m *mounted) runOperation(ctx context.Context, op *operation, arguments jso
 			// that signing in may admit is challenged, where the endpoint
 			// answers anonymous callers; anyone else is told only that it may
 			// not, as the listing hid the operation from it.
-			if scope, lifts := pwruntime.SignInRequired(err); lifts && m.options.Challenge != nil {
+			if scope, lifts := pwruntime.SignInLifts(err); lifts && m.options.Challenge != nil {
 				return nil, m.options.Challenge(scope)
 			}
 			return toolError("you may not use " + op.name)

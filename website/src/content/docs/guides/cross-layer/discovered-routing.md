@@ -134,7 +134,7 @@ to write. Each job a handler would have done has its own place:
 | --- | --- |
 | reading data | a `load` of a function in the project's `resources/` tree |
 | changing data | a `tools/` operation named by a form's `server-action` |
-| requiring sign-in | `auth.protection.include`, with `protection.unauthenticated` |
+| requiring sign-in | `var Access = pw.PageAccess{...}` in the page's `page.go`; see [Who a page is drawn for](#who-a-page-is-drawn-for) |
 | a rule about who may read or act | `Authorize` in the operation's `pw.ResourceOptions` or `pw.ToolOptions` |
 
 A page that fetches imports a package from the `resources/` tree and declares a
@@ -167,13 +167,13 @@ resource that reads `auth.User(ctx)`. `pw init` scaffolds exactly that for a
 discovered-only project with a login: `resources/account/get.go` returns a
 `Viewer`, and the root page declares `load viewer = account.Get()`.
 
-`page.go` beside a template is optional and holds those helpers and live
-sources, nothing else. Pages used to have a `func Load(w http.ResponseWriter,
+`page.go` beside a template is optional and holds those helpers, live sources,
+and the page's `Access` declaration, nothing else. Pages used to have a `func Load(w http.ResponseWriter,
 r *http.Request)` entry point that owned the response. It is gone, and a
 `page.go` that still declares `Load` fails generation, naming where each of its jobs went:
 
 ```
-pages/users/id_/page.go declares Load, which pages no longer have: read data with a load of a resources/ function, change it with a tools/ operation named in server-action, and require sign-in with auth.protection.include
+pages/users/id_/page.go declares Load, which pages no longer have: read data with a load of a resources/ function, change it with a tools/ operation named in server-action, and require sign-in with var Access = pw.PageAccess{SignIn: pw.SignInRequired}
 ```
 
 A page that genuinely has to own its response, such as one that streams a file
@@ -281,13 +281,13 @@ func Get(ctx context.Context, in GetInput) (User, error) {
 
 A redirect is not a resource's answer, because an MCP client reading the same
 resource has nowhere to follow it. And a page has no Go of its own to write one,
-so a redirect has no page-level place at all. The one a page usually wants,
-sending an anonymous reader to sign in, comes from `auth.protection`: list the
-path in `protection.include` and set `protection.unauthenticated = "redirect"`,
-and the guard redirects before the page or its loads run. A resource that must
-not answer anonymous callers still refuses them itself, with
-`pw.Unauthorized()` or an `Authorize` rule, because the guard covers only the
-paths it lists.
+so a redirect has no page-level place at all. The one a page usually seems to
+want, sending an anonymous reader to sign in, is not a redirect either: a page
+declared `pw.SignInRequired` answers `401` with what it is and a link to the
+login, as [Who a page is drawn for](#who-a-page-is-drawn-for) describes. A
+resource that must not answer anonymous callers still refuses them itself, with
+an `Authorize` rule or a `Scope`, because an agent reads it without opening any
+page.
 
 A page that must send some visitors elsewhere for a reason that is not about the
 data, such as a person who has not finished setting up, loads a resource whose
@@ -312,6 +312,166 @@ about who is looking. A redirect that depends on the record, such as from a
 closed auction to the lobby, is still not a resource's answer; show the closed
 state instead. A retired address is a registered route that writes the
 redirect; see [Redirects](/guides/frontend/responses/#redirects).
+
+## Who a page is drawn for
+
+Some pages are the same for everyone, some show a signed-in person more than a
+visitor, and some are nothing but one person's own data. The page says which in
+its `page.go`, as a variable named `Access`, and the framework applies it before
+anything on the page is loaded. This needs a login, which
+[Authentication](/guides/backend/authentication/) sets up.
+
+```go
+// pages/me/bids/page.go
+package bids
+
+import "github.com/shibukawa/popcornweb/pw"
+
+// Access: the page is only the signed-in person's own bids.
+var Access = pw.PageAccess{
+	SignIn:      pw.SignInRequired,
+	Title:       "Your bids",
+	Description: "Every bid you placed, and whether it is winning.",
+}
+```
+
+A page that declares nothing is `pw.SignInNone`: drawn the same for everyone. It
+may not load anything that may need an account, meaning a Resource that is not
+`Public` and declares a `Scope` or an `Authorize`, and `pw generate` refuses one
+that does, telling you to pick one of the other two.
+
+### Drawn for both
+
+`pw.SignInOptional` is a page for signed-in and signed-out callers alike. What
+needs an account is read with an optional load, written with a `?`:
+
+```go
+// pages/page.go
+package pages
+
+import "github.com/shibukawa/popcornweb/pw"
+
+var Access = pw.PageAccess{SignIn: pw.SignInOptional}
+```
+
+```html
+package pages
+
+import "example.com/app/resources/me"
+import "example.com/app/resources/rooms"
+
+load viewer? = me.Get()
+load list = rooms.List()
+
+export component Page(): html {
+<header>
+  {if viewer}
+    <p>{viewer.DisplayName}</p>
+  {else}
+    <a href="/auth/login?next=/">Sign in</a>
+  {/if}
+</header>
+<ul>{for room in list.Rooms}<li>{room.Title}</li>{/for}</ul>
+{if viewer}
+  <form server-action="rooms.create">
+    <input name="title" required/>
+    <button type="submit">Open a room</button>
+  </form>
+{/if}
+}
+```
+
+The optional load is absent, not a failure, when the refusal is one that signing
+in would lift: a caller with no account refused by the Resource's `Scope`, or by
+an `Authorize` that answered `401`. Every other failure still fails the page — a
+`403`, a `404`, a server error, a redirect — because a page that quietly drew
+itself without the data would hide a real fault. Inside `{if viewer}` the value
+is narrowed and readable. On a `SignInOptional` page, generation requires the
+`?` on every load that may need an account.
+
+### Only for the signed-in
+
+`pw.SignInRequired` is not drawn for a caller without an account, whether
+anonymous or holding only a pseudonymous [Poppy](/guides/mcp/personal-agents/) session.
+The page answers `401` before anything is loaded, and it does not redirect.
+A browser gets the application's `templates/401.pw.html`, showing the
+declaration's `Title` and `Description` and a **Sign in to continue** link to
+the login that returns to the page afterwards. A client asking for JSON, an
+agent included, gets the same answer as `application/problem+json`:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Your bids",
+  "status": 401,
+  "detail": "Every bid you placed, and whether it is winning.",
+  "code": "sign_in_required",
+  "sign_in_url": "/auth/login?next=%2Fme%2Fbids"
+}
+```
+
+The `401` rather than a redirect is the point. A person learns what signing in
+will show them before being sent to a provider, and an agent learns that it is
+a sign-in it lacks rather than following a redirect to a login form it cannot
+use. When the MCP endpoint names authorization servers, the response also
+carries the same `WWW-Authenticate` challenge with `resource_metadata` that the
+MCP endpoint's own `401` does. It is always `Cache-Control: no-store`.
+
+`Scope` and `Authorize` narrow the page further, with the same meaning they have
+on a Tool. A signed-in caller they refuse gets `403`, because signing in again
+would not change the answer.
+
+The declaration is checked on every way the page is answered: the document, a
+[partial update](/guides/cross-layer/partial-updates/), a
+[live](/guides/cross-layer/live-rendering/) delivery, and a page an
+[MCP App](/guides/mcp/apps/) draws in-process, on `net/http` and `fasthttp`
+alike.
+
+### Choosing one
+
+Reading without signing in and changing with signing in is the shape to start
+from. An entry page, meaning the top page, a list, or a detail page, is
+`SignInOptional`: show a signed-out visitor what they can do here and a way to
+sign in, and put the forms inside `{if viewer}`. A page of only the person's
+own data, such as a history, a payment method, or settings, is
+`SignInRequired`. Guarding the whole page leaks less than hiding parts of it,
+because the parts left visible tend to say what the hidden ones held.
+
+When you are unsure, start with `SignInRequired`. Opening a page later is an
+easy change, and the one page where it would be wrong is refused for you: the
+top page `/` may never be `SignInRequired`, and `pw generate` fails if it is.
+Even a service that is nothing without an account shows what it is and the way
+in, so its top page is `SignInNone` or `SignInOptional`. For a signed-in person
+that top page can be the application itself, which is `SignInOptional`.
+
+Do not mark a Resource `Public` just because a signed-out visitor sees it on a
+page. `Public` also marks its reads publicly cacheable, so it is only for data
+that does not vary by caller. A Resource that anyone may read, but that marks
+the caller's own rows, stays non-`Public` with no `Scope` and no `Authorize`,
+and a `SignInOptional` page loads it without the `?`.
+
+### When not to declare it
+
+A declaration covers one page, and there is none for a whole directory: each
+page under `/account/` carries its own. It is also only about the page.
+An agent reads the same Resources without opening any page, so a Resource that
+must refuse a signed-out caller still says so with its own `Scope` or
+`Authorize`, and a rule about a record, such as "only its author", stays inside
+the function.
+
+`auth.protection.include` is not the way to require sign-in for a page. Its
+guard redirects before the page's declaration is read, so the page never gets
+to answer with its own title and link, and `pw check` reports a page it covers
+as [PW0206](/appendix/diagnostics/#pw0206-authprotectioninclude-covers-a-page).
+Keep it for hand-written handlers in `handlers/`, which have nowhere to declare
+access.
+
+`pw check` also warns about a `SignInRequired` page with no `Title`
+([PW0205](/appendix/diagnostics/#pw0205-a-signinrequired-page-has-no-title)),
+because the `401` page names the page by it, and notes a `SignInOptional` page
+that shows signed-out visitors a form posting to a tool that needs sign-in
+outside any `{if viewer}`
+([PW0207](/appendix/diagnostics/#pw0207-a-signinoptional-page-shows-signed-out-visitors-a-form-that-needs-sign-in)).
 
 ## Layouts
 
@@ -418,7 +578,8 @@ pages/
     ├── context.go       optional state every page below shares
     └── id_/
         ├── page.pw.html
-        ├── page.go      optional pure helpers
+        ├── page.go      optional pure helpers and Access
+        ├── page_access_pw_gen.go   Access registered under the route's pattern
         ├── page_pw_gen.go
         └── route_pw_gen.go
 ```

@@ -37,6 +37,12 @@ type Problem struct {
 	// RetryAfter asks the caller to repeat the request after a while, for an
 	// operation still being performed.
 	RetryAfter time.Duration
+	// SignInURL is where a person signs in to lift a refusal, for a page that
+	// declared it needs an account. An error page renders it as the way in.
+	SignInURL string
+	// WWWAuthenticate is the challenge of such a refusal, which tells an agent
+	// where to find the authorization server, as MCP's own 401 does.
+	WWWAuthenticate string
 }
 
 // RateLimit is the retry metadata attached to a 429 problem. X-RateLimit-*
@@ -66,8 +72,13 @@ func (r RateLimit) Validate() error {
 // map ProblemHeaders builds: this runs on every error response, and the common
 // problem carries zero or one header.
 func ApplyProblemHeaders(header http.Header, problem Problem) error {
-	if problem.Status == http.StatusTooManyRequests || problem.PoppyOperation != "" {
+	// A refusal depends on who asked, so a shared cache must not hand one
+	// caller's answer to the next.
+	if problem.Status == http.StatusTooManyRequests || problem.PoppyOperation != "" || problem.SignInURL != "" || problem.WWWAuthenticate != "" {
 		header.Set("Cache-Control", "no-store")
+	}
+	if problem.WWWAuthenticate != "" {
+		header.Set("WWW-Authenticate", problem.WWWAuthenticate)
 	}
 	if problem.PoppyOperation != "" {
 		header.Set("Poppy-Operation", problem.PoppyOperation)
@@ -262,6 +273,10 @@ func AppendProblemJSON(dst []byte, problem Problem) []byte {
 	dst = strconv.AppendQuote(dst, problem.Message)
 	dst = append(dst, `,"code":`...)
 	dst = strconv.AppendQuote(dst, problem.Code)
+	if problem.SignInURL != "" {
+		dst = append(dst, `,"sign_in_url":`...)
+		dst = strconv.AppendQuote(dst, problem.SignInURL)
+	}
 	if len(problem.Fields) > 0 {
 		dst = append(dst, `,"errors":[`...)
 		for index, field := range problem.Fields {

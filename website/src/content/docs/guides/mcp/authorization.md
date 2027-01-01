@@ -44,8 +44,10 @@ Every entry also tells a refused caller what to do next, and it decides that by
 one rule. A caller with no account who is refused, because the operation needs a
 scope or because its `Authorize` returned `pw.Unauthorized()`, is asked to sign
 in: a page answers with the site's `401` page, and `GET /_r/` and `POST /_tool/`
-answer `401`. A page that should send such a person straight to the login does
-it through the guard, or an `Authorize` that returns `pw.SeeOther`.
+answer `401`. A page that is nothing without an account declares
+`pw.SignInRequired` and answers the same `401` with its own title and a sign-in
+link before it loads anything; a page that must send some people elsewhere
+does it with an `Authorize` that returns `pw.SeeOther`.
 A signed-in caller whose token lacks the scope gets `403 insufficient_scope`,
 which names the scope to ask for. Any other refusal is final, and answers with
 what `Authorize` returned. A caller with no account counts the same whether
@@ -99,10 +101,15 @@ On HTTP entries the error is the answer: `pw.Unauthorized()` is a `401`,
 is not shown the operation in any listing, and calling it by name anyway is
 answered without revealing more.
 
-Why the declaration rather than a protected path: `[auth] protection.include`
-sends a browser to the login before a page runs, but it covers page paths only.
-MCP, `/_r/` and `/_tool/` reach the same functions without passing any page
-path, so a rule written on the path is a rule those entries skip.
+Why the declaration on the operation rather than on the page: a page's
+[`Access`](/guides/cross-layer/discovered-routing/#who-a-page-is-drawn-for)
+decides who the page is drawn for, and `[auth] protection.include` guards the
+paths of hand-written handlers, but both cover only what a browser opens. MCP,
+`/_r/` and `/_tool/` reach the same functions without opening any page, so a
+rule written only on the page or the path is a rule those entries skip. The two
+meet on a page declared `pw.SignInOptional`: a load written `load viewer? = ...`
+of a Resource whose `Authorize` answers `401` to a caller with no account is
+absent there rather than a failure, so the page draws its signed-out version.
 
 Keep `Authorize` for rules about the caller: signed in, an administrator, a
 member of the organization. **A rule about the record stays inside the

@@ -12,6 +12,11 @@ const (
 	DuplicateRoutePattern  = "PW0201"
 	FrameworkMountClash    = "PW0202"
 	UnresolvedRegistration = "PW0203"
+	// A page's declaration of who it is drawn for (docs/design/page-access.md).
+	TopPageRequiresSignIn     = "PW0204"
+	PageAccessUntitled        = "PW0205"
+	ProtectionCoversPage      = "PW0206"
+	OptionalPageUnguardedForm = "PW0207"
 )
 
 func init() {
@@ -41,6 +46,40 @@ func init() {
 			Severity: Error, DevSeverity: Error, Scope: Every,
 			Inputs: RouteTable | Config, Phase: Doctor,
 			Remedy: "move the route, or disable the mount with its configuration key",
+		},
+		Check{
+			ID: TopPageRequiresSignIn, Group: GroupRoutes,
+			Title:    "the top page is SignInRequired",
+			Severity: Error, DevSeverity: Error, Scope: Every,
+			Inputs: ProjectFiles, Phase: Doctor,
+			// pw generate refuses it too. The top page is where a person and an
+			// agent learn what the service is, so it always answers.
+			Remedy: "make the top page SignInOptional: show what the service is and a way to sign in, and read the signed-in parts with optional loads",
+		},
+		Check{
+			ID: PageAccessUntitled, Group: GroupRoutes,
+			Title:    "a SignInRequired page has no Title",
+			Severity: Warning, DevSeverity: Warning, Scope: Every,
+			Inputs: ProjectFiles, Phase: Doctor,
+			// The 401 page a signed-out visitor sees names the page by its Title.
+			Remedy: "give the page's Access a Title, and a Description of what signing in shows",
+		},
+		Check{
+			ID: ProtectionCoversPage, Group: GroupRoutes,
+			Title:    "auth.protection.include covers a page",
+			Severity: Error, DevSeverity: Error, Scope: Every,
+			Inputs: ProjectFiles | Config, Phase: Doctor,
+			// The guard redirects before the page's own declaration is read, so
+			// the page never answers a signed-out visitor with what it is.
+			Remedy: "declare the page's Access in its page.go and keep auth.protection for handlers/",
+		},
+		Check{
+			ID: OptionalPageUnguardedForm, Group: GroupRoutes,
+			Title:    "a SignInOptional page shows signed-out visitors a form that needs sign-in",
+			Severity: Note, DevSeverity: Note, Scope: Every,
+			Inputs: ProjectFiles, Phase: Doctor,
+			// The tool refuses the post with 401, after the visitor filled it in.
+			Remedy: "put the form inside {if viewer} with a sign-in link in the {else}, reading viewer with an optional load",
 		},
 	)
 }

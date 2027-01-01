@@ -1,11 +1,13 @@
 // Package id_ is one auction room at /rooms/{id}. The page reads the
 // Resources me.get and rooms.get, and posts its forms to the rooms tools. It
-// holds no data and no handler of its own.
+// holds no data and no handler of its own. Anyone may watch a room; the forms
+// are for a signed-in person.
 package id_
 
 import (
 	"context"
 	"iter"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -14,6 +16,16 @@ import (
 
 	"github.com/shibukawa/popcornweb/pw"
 )
+
+// Access: a room answers everyone, so a link to it works before the person
+// following it has signed in. A signed-out visitor watches the bidding and is
+// offered a way in where the forms would be.
+var Access = pw.PageAccess{SignIn: pw.SignInOptional}
+
+// SignInPath is where a signed-out visitor signs in to come back to the room.
+func SignInPath(roomID int) url.URL {
+	return url.URL{Path: "/auth/login", RawQuery: url.Values{"next": {"/rooms/" + strconv.Itoa(roomID)}}.Encode()}
+}
 
 // WatchAuction is the room's live feed. It reads the Resource rooms.get, the
 // same function the page loads and an MCP client reads, once now and again

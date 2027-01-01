@@ -105,7 +105,7 @@ issuer は `https` である必要があります。例外はループバック�
 | `callback_path` | `"/auth/callback"` | プロバイダが戻ってくる先。ルート相対 |
 | `logout_path` | `"/auth/logout"` | ルート相対。`POST` のみ |
 | `post_login_path` | `"/"` | 行き先の指定がないログインの着地先 |
-| `protection.include` | `[]` | 認証を要求するパスのパターン |
+| `protection.include` | `[]` | 認証を要求するパスのパターン。手書きのハンドラとページ以外のパス向けで、ページは代わりに `Access` を宣言する |
 | `protection.exclude` | `[]` | `include` から除外するパターン |
 | `protection.unauthenticated` | `"redirect"` | ページを求めるリクエストをログインへ `redirect` するか、すべてのリクエストに `401` を返す `unauthorized` か |
 
@@ -368,6 +368,15 @@ JWT-only にセッションストレージは要りません。また、権限�
 リクエストには `401` を返します。`auth.protection.unauthenticated = "unauthorized"` なら、
 すべてのリクエストが `401` です。
 
+このリストは `handlers/` の手書きハンドラと、OpenAPI ドキュメントのようなページでない
+パスのためのものです。発見ツリーのページは、誰のために描くかを自分の `page.go` で宣言し、
+サインインしていない訪問者にはリダイレクトではなく、`401` と自分のタイトルとサインインの
+リンクで答えます
+（[ページを誰のために描くか](/ja/guides/cross-layer/discovered-routing/#ページを誰のために描くか)）。
+`include` がページを覆っていると、`pw check` が
+[PW0206](/ja/appendix/diagnostics/#pw0206-authprotectioninclude-covers-a-page) として報告します。
+ページの宣言が読まれる前にガードがリダイレクトしてしまうからです。
+
 リダイレクトが役に立つのは、行き着いた先のページを読む人がいるときだけです。アイコンや
 画像、スクリプトを取りに来たブラウザも、サイトのクッキーを付けたまま同じようにリダイレクトを
 追います。着いたログインエンドポイントは、訪問されれば訪問されたなりに動きます。認可を
@@ -388,6 +397,10 @@ JWT-only にセッションストレージは要りません。また、権限�
 protection.include = ["/**"]
 protection.exclude = ["/favicon.ico", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"]
 ```
+
+この設定は、手書きのハンドラで提供するサイトのためのものです。発見ページツリーを持つ
+プロジェクトでは、`/**` がそのページまで覆ってしまい、PW0206 が報告します。そこでは
+各ページが `Access` を宣言し、このリストにはハンドラのパスだけを挙げます。
 
 `include` が `/mypage` のように数本のパスだけなら、アイコンは最初から公開で、何も要りません。
 公開アセットのマウントも助けになりません。マウントはサイトのルートになれないので、

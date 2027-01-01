@@ -38,8 +38,6 @@ mode = "oidc_only"
 post_login_path = "/"
 session.ttl = "12h"
 session.idle_timeout = "1h"
-protection.include = ["/", "/rooms", "/rooms/**"]
-protection.unauthenticated = "redirect"
 
 [auth.oidc]
 issuer = "http://localhost:5556/dex"

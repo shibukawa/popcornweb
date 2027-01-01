@@ -16,8 +16,8 @@ POST します。そのあと、描画済みのページにできることを見
 :::note[ここから始めます]
 第3章の状態から。`author` 列を持つメモのテーブル、`ListMemos` と `CreateMemo` を持つ
 `queries/memos.pw.sql`、呼び出し元を `pw.RequestAuthenticationContext` で読む Resource
-`memos.list` と Tool `memos.add`、ページ `pages/page.pw.html`、そして
-`protection.include = ["/"]`。
+`memos.list` と Tool `memos.add`、ページ `pages/page.pw.html`、そしてそれを
+`pw.SignInOptional` と宣言する `pages/page.go`。
 :::
 
 ## 1. ディレクトリがルートになる
@@ -81,29 +81,47 @@ export component Page(): html {
 
 ### 知らない人を入れない
 
-`memos.list` は匿名の呼び出しを拒みますが、拒否は `401` のページであってログインではありません。
-匿名の読者をサインインへ送るのはガードの仕事です。`config.dev.toml` に新しいパスを足します。
+ホームページは誰にでも描かれ、サインインしていない訪問者にはリンクを見せます。アーカイブは
+読む人自身のメモでしかないので、アカウントのない人に見せるものがありません。一部だけを
+隠しても、周りの部分が語ることが漏れるだけです。`pages/archive/page.go` に宣言します。
 
-```toml
-# config.dev.toml — [auth] の中
-protection.include = ["/", "/archive"]
-protection.unauthenticated = "redirect"
+```go
+// pages/archive/page.go
+package archive
+
+import "github.com/shibukawa/popcornweb/pw"
+
+// Access: the archive is only the reader's own memos.
+var Access = pw.PageAccess{
+	SignIn:      pw.SignInRequired,
+	Title:       "Your memo archive",
+	Description: "Every memo you wrote, with a count that keeps itself current.",
+}
 ```
 
-ページもその `POST` も `/archive` なので、両方がこれで守られます。
+ページもその `POST` も `/archive` なので、両方がこれで守られます。確認はページの何かを
+読み込むより前に行われます。
 
 サインインした状態で `/archive` を開くと一覧が出ます。アーカイブのフォームからメモを足すと、
-両方のページのいちばん上に現れます。サインアウトしてもう一度開くと、プロバイダのログイン画面に
-着きます。
+両方のページのいちばん上に現れます。サインアウトしてもう一度開くと、返ってくるのは
+リダイレクトではなく `401` です。`pw init` が書いた `templates/401.pw.html` が、宣言の
+タイトルと説明、そしてあとで `/archive` に戻ってくる **Sign in to continue** のリンクを
+表示します。JSON を求めるクライアントには、同じ拒否が `"code": "sign_in_required"` と
+`sign_in_url` を持つ problem document として届きます。エージェントも、どこかへ送られる前に、
+自分がどこにいてなぜサインインが要るのかを知ることができます。
+
+`Title` は書いてください。`SignInRequired` のページに `Title` がないと `pw check` が警告します。
+`401` のページは、ページをその名前で呼ぶからです。
 
 ### ページが自分の Go を持たない理由
 
-このツリーのページは、テンプレートと、せいぜいその隣の純粋な Go のヘルパーです。ハンドラの
+このツリーのページは、テンプレートと、せいぜいその隣の純粋な Go のヘルパーと `Access` の
+宣言です。ハンドラの
 つもりで `func Load` を宣言した `page.go` を書くと、生成は止まり、その仕事それぞれの行き先を
 告げます。
 
 ```
-pages/archive/page.go declares Load, which pages no longer have: read data with a load of a resources/ function, change it with a tools/ operation named in server-action, and require sign-in with auth.protection.include
+pages/archive/page.go declares Load, which pages no longer have: read data with a load of a resources/ function, change it with a tools/ operation named in server-action, and require sign-in with var Access = pw.PageAccess{SignIn: pw.SignInRequired}
 ```
 
 こう分けるのは、人にできることをエージェントにもできるようにするためです。アーカイブが見せる

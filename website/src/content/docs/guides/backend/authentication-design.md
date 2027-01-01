@@ -183,10 +183,10 @@ a shared-terminal deployment is forbidden from turning it on at all.
 
 **A handler branches on two of these.**
 
-- Authenticated or not — written in `auth.protection.include`, with no handler code at all
+- Authenticated or not — declared, with no handler code at all: a page in the discovered tree says it in its `page.go` as [`Access`](/guides/cross-layer/discovered-routing/#who-a-page-is-drawn-for), and a hand-written handler is listed in `auth.protection.include`
 - Recently proved or not — declared per operation, in the handler that performs it
 
-`identified` is a login-screen appearance, not something a handler tests. `anonymous` is a login problem, and path protection answers it first.
+`identified` is a login-screen appearance, not something a handler tests. `anonymous` is a login problem, and the page's declaration or the path protection answers it first.
 
 ### Freshness is the only axis
 
