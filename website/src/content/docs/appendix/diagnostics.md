@@ -172,6 +172,34 @@ What the route table says about paths that collide and paths nothing serves. The
 - **Reads**: route table
 - **Fix**: register a literal method-and-path pattern, per rule:static-route-discovery
 
+### PW0204: the top page is SignInRequired
+
+- **Severity**: error
+- **Applies to**: every environment
+- **Reads**: project files
+- **Fix**: make the top page SignInOptional: show what the service is and a way to sign in, and read the signed-in parts with optional loads
+
+### PW0205: a SignInRequired page has no Title
+
+- **Severity**: warning
+- **Applies to**: every environment
+- **Reads**: project files
+- **Fix**: give the page's Access a Title, and a Description of what signing in shows
+
+### PW0206: auth.protection.include covers a page
+
+- **Severity**: error
+- **Applies to**: every environment
+- **Reads**: merged configuration, project files
+- **Fix**: declare the page's Access in its page.go and keep auth.protection for handlers/
+
+### PW0207: a SignInOptional page shows signed-out visitors a form that needs sign-in
+
+- **Severity**: note
+- **Applies to**: every environment
+- **Reads**: project files
+- **Fix**: put the form inside {if viewer} with a sign-in link in the {else}, reading viewer with an optional load
+
 ## Storage (PW03xx)
 
 Whether the migration sources are well-formed, and, under `--online`, whether the database still matches them.

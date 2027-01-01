@@ -171,6 +171,34 @@ sidebar:
 - **読むもの**: ルート表
 - **直し方**: register a literal method-and-path pattern, per rule:static-route-discovery
 
+### PW0204: the top page is SignInRequired
+
+- **深刻度**: error
+- **対象**: すべての環境
+- **読むもの**: プロジェクトのファイル
+- **直し方**: make the top page SignInOptional: show what the service is and a way to sign in, and read the signed-in parts with optional loads
+
+### PW0205: a SignInRequired page has no Title
+
+- **深刻度**: warning
+- **対象**: すべての環境
+- **読むもの**: プロジェクトのファイル
+- **直し方**: give the page's Access a Title, and a Description of what signing in shows
+
+### PW0206: auth.protection.include covers a page
+
+- **深刻度**: error
+- **対象**: すべての環境
+- **読むもの**: マージ済み設定、プロジェクトのファイル
+- **直し方**: declare the page's Access in its page.go and keep auth.protection for handlers/
+
+### PW0207: a SignInOptional page shows signed-out visitors a form that needs sign-in
+
+- **深刻度**: note
+- **対象**: すべての環境
+- **読むもの**: プロジェクトのファイル
+- **直し方**: put the form inside {if viewer} with a sign-in link in the {else}, reading viewer with an optional load
+
 ## ストレージ (PW03xx)
 
 マイグレーションのソースが妥当かどうか。`--online` ではさらに、データベースがまだそれと一致しているかどうか。

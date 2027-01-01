@@ -1059,7 +1059,7 @@ func AssetURL(name string) url.URL { return url.URL{Path: pw.PublicAssetURL(name
 `,
 		"templates/errors.go":   errorRegistrationScaffold(),
 		"templates/400.pw.html": errorTemplate("templates", "Error400", "Bad Request"),
-		"templates/401.pw.html": errorTemplate("templates", "Error401", "Unauthorized"),
+		"templates/401.pw.html": signInTemplate("templates"),
 		"templates/403.pw.html": errorTemplate("templates", "Error403", "Forbidden"),
 		"templates/404.pw.html": errorTemplate("templates", "Error404", "Not Found"),
 		"templates/409.pw.html": errorTemplate("templates", "Error409", "Conflict"),
@@ -3418,7 +3418,11 @@ func errorRegistrationScaffold() string {
 
 // The shared leaf rather than a runtime: this file belongs to both builds, and
 // the error page registry is one process-wide table either of them reads.
-import "github.com/shibukawa/popcornweb/pwruntime"
+import (
+	"net/url"
+
+	"github.com/shibukawa/popcornweb/pwruntime"
+)
 
 // The framework renders one of these when a request fails and the client would
 // rather have a page than a problem document. It also renders one in place of a
@@ -3438,8 +3442,15 @@ func init() {
 			return Error400(Error400Params{Status: problem.Status, Title: problem.Title,
 				Detail: problem.Message, Code: problem.Code, Fields: fields})
 		case 401:
+			// A page that needs an account answers with its own title and
+			// description, and where to sign in.
+			signIn, err := url.Parse(problem.SignInURL)
+			if err != nil || problem.SignInURL == "" {
+				signIn = &url.URL{}
+			}
 			return Error401(Error401Params{Status: problem.Status, Title: problem.Title,
-				Detail: problem.Message, Code: problem.Code, Fields: fields})
+				Detail: problem.Message, Code: problem.Code, Fields: fields,
+				SignIn: *signIn, CanSignIn: problem.SignInURL != ""})
 		case 403:
 			return Error403(Error403Params{Status: problem.Status, Title: problem.Title,
 				Detail: problem.Message, Code: problem.Code, Fields: fields})
@@ -3463,6 +3474,31 @@ func init() {
 				Detail: problem.Message, Code: problem.Code, Fields: fields})
 		}
 	})
+}
+`
+}
+
+// signInTemplate is the 401 page. A page that needs an account answers a
+// signed-out visitor with it rather than a redirect, so it says what the page
+// is and offers the way in: the title and detail are the page's own, from its
+// pw.PageAccess, and signIn returns to it afterwards.
+func signInTemplate(pkg string) string {
+	return "package " + pkg + `
+
+export component Error401(status: int, title: string, detail: string, code: string, requestId: string, fields: string[], signIn: url, canSignIn: bool): html {
+  <main class="error">
+    <p class="error-status">{status}</p>
+    <h1 class="error-title">{title}</h1>
+    {if detail != ''}<p class="error-detail">{detail}</p>{/if}
+    {if canSignIn}<p class="error-sign-in"><a href="{signIn}">Sign in to continue</a></p>{/if}
+    <ul class="error-fields">
+    {for field in fields}
+      <li>{field}</li>
+    {/for}
+    </ul>
+    {if code != ''}<p class="error-code">{code}</p>{/if}
+    {if requestId != ''}<p class="error-request">Request {requestId}</p>{/if}
+  </main>
 }
 `
 }

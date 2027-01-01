@@ -87,6 +87,7 @@ func runChecks(ctx context.Context, context checkContext) ([]doctorFinding, []do
 	run.checkStorage(ctx)
 	run.checkReadiness()
 	routeLimit := run.checkRoutes()
+	run.checkPageAccess()
 	sortFindings(run.findings)
 	var limits []doctorLimit
 	if routeLimit != nil {

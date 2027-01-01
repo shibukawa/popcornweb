@@ -1,0 +1,278 @@
+package pwcli
+
+import (
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/shibukawa/popcornweb/internal/pwgen"
+	"github.com/shibukawa/popcornweb/pwruntime"
+	"github.com/shibukawa/tinybind-go/generator"
+	"github.com/shibukawa/tinybind-go/routetree"
+)
+
+// A page declares who it is drawn for in its page.go, as a variable named
+// Access of type pw.PageAccess (docs/design/page-access.md). This file reads
+// that declaration syntactically, the way a Tool's <Func>Options is read,
+// registers it under the route, and holds the page's loads to it.
+
+// pageAccessVariable is the name a page.go declares its access under.
+const pageAccessVariable = "Access"
+
+// pageAccessOutput is the generated file registering a route's declaration.
+const pageAccessOutput = "page_access"
+
+// pageAccess is what generation reads of a page's declaration.
+type pageAccess struct {
+	// Declared is false for a page.go that declares no Access, and for a page
+	// with no page.go, both of which are SignInNone.
+	Declared bool
+	SignIn   pwruntime.SignIn
+	Scope    string
+	Title    string
+	// Authorize is set when the declaration names an Authorize function.
+	Authorize bool
+}
+
+// readPageAccess reads the Access declaration of one page.go. A value that is
+// not a pw.PageAccess literal is refused: what the page asks of its caller has
+// to be readable here, because generation holds the page's loads to it.
+func readPageAccess(logicFile string) (pageAccess, error) {
+	if logicFile == "" {
+		return pageAccess{}, nil
+	}
+	fset := token.NewFileSet()
+	file, err := parser.ParseFile(fset, logicFile, nil, parser.SkipObjectResolution)
+	if err != nil {
+		// A page.go that does not parse is the compiler's to report.
+		return pageAccess{}, nil
+	}
+	for _, declaration := range file.Decls {
+		general, ok := declaration.(*ast.GenDecl)
+		if !ok || general.Tok != token.VAR {
+			continue
+		}
+		for _, spec := range general.Specs {
+			value, ok := spec.(*ast.ValueSpec)
+			if !ok {
+				continue
+			}
+			for index, name := range value.Names {
+				if name.Name != pageAccessVariable {
+					continue
+				}
+				at := fset.Position(name.Pos())
+				if index >= len(value.Values) {
+					return pageAccess{}, fmt.Errorf("%s:%d: Access has no value; write var Access = pw.PageAccess{SignIn: ...}", logicFile, at.Line)
+				}
+				return pageAccessLiteral(logicFile, at.Line, value.Values[index])
+			}
+		}
+	}
+	return pageAccess{}, nil
+}
+
+func pageAccessLiteral(file string, line int, expression ast.Expr) (pageAccess, error) {
+	literal, ok := expression.(*ast.CompositeLit)
+	if !ok || !isPageAccessType(literal.Type) {
+		return pageAccess{}, fmt.Errorf("%s:%d: Access must be a pw.PageAccess literal, because pw generate reads it to check the page's loads", file, line)
+	}
+	access := pageAccess{Declared: true}
+	for _, element := range literal.Elts {
+		field, ok := element.(*ast.KeyValueExpr)
+		if !ok {
+			return pageAccess{}, fmt.Errorf("%s:%d: write Access with field names, such as pw.PageAccess{SignIn: pw.SignInRequired}", file, line)
+		}
+		key, _ := field.Key.(*ast.Ident)
+		if key == nil {
+			continue
+		}
+		switch key.Name {
+		case "SignIn":
+			signIn, ok := signInConstant(field.Value)
+			if !ok {
+				return pageAccess{}, fmt.Errorf("%s:%d: Access.SignIn must be pw.SignInNone, pw.SignInOptional, or pw.SignInRequired", file, line)
+			}
+			access.SignIn = signIn
+		case "Scope":
+			text, ok := stringLiteral(field.Value)
+			if !ok {
+				return pageAccess{}, fmt.Errorf("%s:%d: Access.Scope must be a string literal", file, line)
+			}
+			access.Scope = text
+		case "Title":
+			// A title built from an expression is still a title.
+			text, ok := stringLiteral(field.Value)
+			if !ok {
+				text = "(computed)"
+			}
+			access.Title = text
+		case "Authorize":
+			access.Authorize = true
+		}
+	}
+	return access, nil
+}
+
+func isPageAccessType(expression ast.Expr) bool {
+	switch typed := expression.(type) {
+	case *ast.SelectorExpr:
+		return typed.Sel.Name == "PageAccess"
+	case *ast.Ident:
+		return typed.Name == "PageAccess"
+	}
+	return false
+}
+
+func signInConstant(expression ast.Expr) (pwruntime.SignIn, bool) {
+	var name string
+	switch typed := expression.(type) {
+	case *ast.SelectorExpr:
+		name = typed.Sel.Name
+	case *ast.Ident:
+		name = typed.Name
+	}
+	switch name {
+	case "SignInNone":
+		return pwruntime.SignInNone, true
+	case "SignInOptional":
+		return pwruntime.SignInOptional, true
+	case "SignInRequired":
+		return pwruntime.SignInRequired, true
+	}
+	return 0, false
+}
+
+func stringLiteral(expression ast.Expr) (string, bool) {
+	literal, ok := expression.(*ast.BasicLit)
+	if !ok || literal.Kind != token.STRING {
+		return "", false
+	}
+	text, err := strconv.Unquote(literal.Value)
+	return text, err == nil
+}
+
+// pageAccessArtifact registers a route's declaration under its pattern, from
+// the route's own package, so the registry needs no import of it.
+func pageAccessArtifact(route routetree.Route) generator.Artifact {
+	content := "// Code generated by Popcorn Web; DO NOT EDIT.\n\npackage " + route.Package + "\n\nimport \"github.com/shibukawa/popcornweb/pwruntime\"\n\n" +
+		"func init() {\n\tpwruntime.RegisterPageAccess(" + strconv.Quote(route.Pattern()) + ", " + pageAccessVariable + ")\n}\n"
+	return generator.Artifact{
+		Kind:        generator.ArtifactHTMLTemplate,
+		SourcePath:  route.LogicFile,
+		OutputBase:  pageAccessOutput,
+		PackageName: route.Package,
+		Content:     []byte(content),
+	}
+}
+
+// pageResource is what the access checks need of one Resource.
+type pageResource struct {
+	ID        string
+	Public    bool
+	Scope     string
+	Authorize bool
+}
+
+// mayNeedSignIn reports a Resource a signed-out caller may be refused. The
+// reading is cautious: an Authorize cannot be read, so one that admits a
+// signed-out caller still counts.
+func (r pageResource) mayNeedSignIn() bool {
+	return !r.Public && (r.Scope != "" || r.Authorize)
+}
+
+// collectPageResources scans the project's resources/ trees, keyed by the
+// callee a template's load names: the package's import path and the function.
+func collectPageResources(root string, scope generationScope, module, moduleDir string) (map[string]pageResource, error) {
+	resources := map[string]pageResource{}
+	err := walkCapabilities(root, scope.Resources, scope, pwgen.KindResource, func(directory string, capability pwgen.Capability) {
+		importPath, err := treeImportPath(module, moduleDir, directory)
+		if err != nil {
+			return
+		}
+		resources[importPath+"."+capability.Func] = pageResource{
+			ID: capability.ID, Public: capability.Public, Scope: capability.Scope, Authorize: capability.Authorize,
+		}
+	})
+	return resources, err
+}
+
+// walkCapabilities visits each operation of one kind the given trees declare.
+func walkCapabilities(root string, sources []string, scope generationScope, want pwgen.CapabilityKind, visit func(directory string, capability pwgen.Capability)) error {
+	seen := map[string]bool{}
+	return walkSources(root, sources, func(path string, entry fs.DirEntry) error {
+		directory := filepath.Dir(path)
+		if seen[directory] || !strings.HasSuffix(entry.Name(), ".go") {
+			return nil
+		}
+		seen[directory] = true
+		purposes := directoryPurposes(root, scope, directory)
+		kind, ok := purposes.capabilityKind()
+		if !ok || kind != want {
+			return nil
+		}
+		capabilities, err := pwgen.ScanCapabilities(directory, kind, purposes.capabilityPrefix)
+		if err != nil {
+			return err
+		}
+		for _, capability := range capabilities {
+			visit(directory, capability)
+		}
+		return nil
+	})
+}
+
+// pageLoad is one load a route's templates declare.
+type pageLoad struct {
+	Name     string
+	Callee   string
+	Optional bool
+	Template string
+}
+
+// checkPageAccess is the generation-time half of a page's declaration: the
+// top page is never SignInRequired, and each load that may need an account is
+// one the declaration can draw.
+func checkPageAccess(path string, access pageAccess, loads []pageLoad, resources map[string]pageResource) []string {
+	var problems []string
+	if path == "/" && access.SignIn == pwruntime.SignInRequired {
+		problems = append(problems, "page /: the top page cannot be SignInRequired; make it SignInOptional and show "+
+			"what the service is and a way to sign in, with the signed-in parts in optional loads")
+	}
+	for _, load := range loads {
+		resource, ok := resources[load.Callee]
+		if !ok || !resource.mayNeedSignIn() {
+			continue
+		}
+		at := fmt.Sprintf("page %s, %s: load %s reads %s, which a signed-out caller may be refused", path, load.Template, load.Name, resource.ID)
+		switch access.SignIn {
+		case pwruntime.SignInNone:
+			problems = append(problems, at+"; declare var Access = pw.PageAccess{SignIn: pw.SignInOptional} in page.go "+
+				"and write the load as `load "+load.Name+"? = ...` with what a signed-out visitor sees, "+
+				"or declare SignIn: pw.SignInRequired if the page is nothing without an account")
+		case pwruntime.SignInOptional:
+			if !load.Optional {
+				problems = append(problems, at+"; the page is SignInOptional, so write it `load "+load.Name+"? = ...` "+
+					"and show what a signed-out visitor sees in the {else} of {if "+load.Name+"}")
+			}
+		}
+	}
+	return problems
+}
+
+// routeLoads are the loads a generated route declares, layouts included.
+func routeLoads(route routetree.Route) []pageLoad {
+	loads := make([]pageLoad, 0, len(route.Capabilities.Loads))
+	for _, load := range route.Capabilities.Loads {
+		loads = append(loads, pageLoad{
+			Name: load.Name, Callee: load.ImportPath + "." + load.Function, Optional: load.Optional,
+			Template: load.Template,
+		})
+	}
+	return loads
+}

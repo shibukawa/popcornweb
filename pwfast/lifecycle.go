@@ -318,6 +318,9 @@ func Middlewares(handler fasthttp.RequestHandler, options RuntimeOptions) (fasth
 	if err != nil {
 		return nil, err
 	}
+	// A page that needs an account answers a signed-out agent with this
+	// endpoint's challenge, so the two refuse alike.
+	pwruntime.SetSignInChallenge(mcp.SignInChallenge)
 	// Above the guard, beside the probes, for the reason the other transport
 	// gives: a client reads the metadata before it holds a credential.
 	if mcp != nil {

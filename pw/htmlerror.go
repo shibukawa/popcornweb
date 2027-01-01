@@ -107,7 +107,8 @@ func publicProblem(problem Problem) Problem {
 	if Development() {
 		return problem
 	}
-	public := Problem{Status: problem.Status, Title: problem.Title}
+	// The way to sign in is the page's to show wherever it is served.
+	public := Problem{Status: problem.Status, Title: problem.Title, SignInURL: problem.SignInURL}
 	// What an operation wrote for its caller is the page's to show: a
 	// ToolFailure's message, and the binder's account of which input was
 	// wrong. Anything else stays the status and the title.

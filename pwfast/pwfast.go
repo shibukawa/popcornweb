@@ -189,6 +189,10 @@ func WriteProblem(r *fasthttp.RequestCtx, err error) {
 	body.WriteString(strconv.Quote(problem.Message))
 	body.WriteString(`,"code":`)
 	body.WriteString(strconv.Quote(problem.Code))
+	if problem.SignInURL != "" {
+		body.WriteString(`,"sign_in_url":`)
+		body.WriteString(strconv.Quote(problem.SignInURL))
+	}
 	if len(problem.Fields) > 0 {
 		body.WriteString(`,"errors":[`)
 		for index, field := range problem.Fields {

@@ -163,10 +163,11 @@ func LocalPath(location string) bool {
 // CallerFacingProblem reports a problem whose message an operation wrote for
 // its caller, which an error page may show outside development: a
 // ToolFailure's, invalid arguments, which say which input was wrong, and a
-// refusal that tells a person to approve the action in their agent.
+// refusal that tells a person to approve the action in their agent, and a
+// page's own account of itself to a caller it asks to sign in.
 func CallerFacingProblem(problem Problem) bool {
 	switch problem.Code {
-	case "tool_failed", "invalid_arguments", "approval_required", "extension_required":
+	case "tool_failed", "invalid_arguments", "approval_required", "extension_required", "sign_in_required":
 		return true
 	}
 	return false

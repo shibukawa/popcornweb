@@ -52,7 +52,14 @@ func WriteHTMLChain(r *fasthttp.RequestCtx, wrappers []HTMLWrapper, leaf HTMLFra
 	// The token goes ahead of the caller's options, so one a caller passed
 	// still wins, and it is resolved before the live branch because that
 	// branch renders after this request value is gone.
-	options = append(appendCSRFOption(make([]HTMLOption, 0, len(options)+1), r), options...)
+	// The page's own declaration comes first of all, before anything on it is
+	// loaded and before a live delivery answers from it.
+	access, refused := pwruntime.CheckPage(r, routeOf(r), string(r.RequestURI()))
+	if refused != nil {
+		WriteProblem(r, *refused)
+		return
+	}
+	options = append(append(appendCSRFOption(make([]HTMLOption, 0, len(options)+len(access)+1), r), access...), options...)
 	if ServeLive(r, wrappers, leaf, options...) {
 		return
 	}
