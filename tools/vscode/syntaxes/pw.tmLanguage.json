@@ -276,8 +276,8 @@
     },
 
     "load-decl": {
-      "comment": "load name = alias.Func(field: expr, ...) reads a Resource function of an imported package.",
-      "begin": "\\b(load)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(=)",
+      "comment": "load name = alias.Func(field: expr, ...) reads a Resource function of an imported package; load name? = ... may be absent.",
+      "begin": "\\b(load)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(\\?)?\\s*(=)",
       "beginCaptures": {
         "1": {
           "name": "storage.type.pw"
@@ -286,6 +286,9 @@
           "name": "variable.other.declaration.pw"
         },
         "3": {
+          "name": "keyword.operator.optional.pw"
+        },
+        "4": {
           "name": "keyword.operator.assignment.pw"
         }
       },
