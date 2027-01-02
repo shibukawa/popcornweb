@@ -461,6 +461,47 @@ func TestAgentOverMCP(t *testing.T) {
 	}
 }
 
+// A person's bids are drawn only for them. The lobby links to them, the page
+// marks the bid that leads, and a signed-out visitor is answered 401 with a
+// way to sign in rather than an empty list.
+func TestYourBids(t *testing.T) {
+	server := app(t)
+	alice := signIn(t, server, "alice")
+	alice.submit("/", "rooms.create", url.Values{"title": {"Attic sale"}, "subject": {"Lamp"}, "starting_amount": {"3"}})
+	bob := signIn(t, server, "bob")
+	if status, page := bob.submit("/rooms/1", "rooms.join", url.Values{"room_id": {"1"}}); status != http.StatusOK {
+		t.Fatalf("join: %d\n%s", status, page)
+	}
+	if status, page := bob.submit("/rooms/1", "rooms.bid", url.Values{"room_id": {"1"}, "amount": {"5"}}); status != http.StatusOK {
+		t.Fatalf("bid: %d\n%s", status, page)
+	}
+	if _, page := bob.get("/"); !strings.Contains(page, `href="/me/bids"`) {
+		t.Errorf("the lobby does not link to the bids:\n%s", page)
+	}
+	status, page := bob.get("/me/bids")
+	if status != http.StatusOK || !strings.Contains(page, "Attic sale") || !strings.Contains(page, "$5<span") ||
+		!strings.Contains(page, "Leading") || !strings.Contains(page, `href="/rooms/1"`) {
+		t.Fatalf("bob's bids: %d\n%s", status, page)
+	}
+	if _, page := alice.get("/me/bids"); !strings.Contains(page, "No bids yet") {
+		t.Errorf("alice sees bids that are not hers:\n%s", page)
+	}
+
+	visitor := &browser{t: t, base: server.URL, client: &http.Client{}}
+	status, page = visitor.get("/me/bids")
+	if status != http.StatusUnauthorized || !strings.Contains(page, "Sign in to continue") || strings.Contains(page, "Attic sale") {
+		t.Fatalf("a signed-out visitor: %d\n%s", status, page)
+	}
+	response, err := visitor.client.Get(server.URL + "/_r/me/bids")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Errorf("anonymous GET /_r/me/bids: %d", response.StatusCode)
+	}
+}
+
 // An agent's token carries the account ID alone, so me.get names the account
 // from what sign-in stored: the same name the rooms show the person.
 func TestAgentTokenReadsTheStoredName(t *testing.T) {

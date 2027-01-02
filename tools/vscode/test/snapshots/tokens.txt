@@ -761,6 +761,545 @@
 4	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 5	"}"	punctuation.definition.block.end.pw
 
+## examples/auction/pages/me/bids/page.pw.html [source.pw.html]
+1	"package"	keyword.control.import.pw
+1	"bids"	entity.name.namespace.pw
+3	"// The page reads the Resources me.get for its header and me.bids for the list."	comment.line.pw
+4	"// It is SignInRequired (page.go), so both loads always have a signed-in"	comment.line.pw
+5	"// account behind them and neither needs the optional form."	comment.line.pw
+6	"import"	keyword.control.import.pw
+6	"\""	string.quoted.double.pw punctuation.definition.string.begin.pw
+6	"auction/resources/me"	string.quoted.double.pw
+6	"\""	string.quoted.double.pw punctuation.definition.string.end.pw
+8	"load"	storage.type.pw
+8	"viewer"	variable.other.declaration.pw
+8	"="	keyword.operator.assignment.pw
+8	"me"	variable.other.pw
+8	"."	punctuation.accessor.pw
+8	"Get"	variable.other.property.pw
+8	"("	meta.brace.round.pw
+8	")"	meta.brace.round.pw
+9	"load"	storage.type.pw
+9	"list"	variable.other.declaration.pw
+9	"="	keyword.operator.assignment.pw
+9	"me"	variable.other.pw
+9	"."	punctuation.accessor.pw
+9	"Bids"	variable.other.property.pw
+9	"("	meta.brace.round.pw
+9	")"	meta.brace.round.pw
+11	"external"	storage.type.pw
+11	"RoomPath"	entity.name.function.pw
+11	"("	punctuation.definition.parameters.begin.pw
+11	"roomID"	variable.parameter.pw
+11	":"	punctuation.separator.type.pw
+11	"int"	support.type.pw
+11	")"	punctuation.definition.parameters.end.pw
+11	":"	punctuation.separator.type.pw
+11	"url"	support.type.pw
+13	"external"	storage.type.pw
+13	"FormatDollars"	entity.name.function.pw
+13	"("	punctuation.definition.parameters.begin.pw
+13	"cents"	variable.parameter.pw
+13	":"	punctuation.separator.type.pw
+13	"int"	support.type.pw
+13	")"	punctuation.definition.parameters.end.pw
+13	":"	punctuation.separator.type.pw
+13	"string"	support.type.pw
+15	"external"	storage.type.pw
+15	"FormatCents"	entity.name.function.pw
+15	"("	punctuation.definition.parameters.begin.pw
+15	"cents"	variable.parameter.pw
+15	":"	punctuation.separator.type.pw
+15	"int"	support.type.pw
+15	")"	punctuation.definition.parameters.end.pw
+15	":"	punctuation.separator.type.pw
+15	"string"	support.type.pw
+17	"external"	storage.type.pw
+17	"FormatCreatedAt"	entity.name.function.pw
+17	"("	punctuation.definition.parameters.begin.pw
+17	"createdAt"	variable.parameter.pw
+17	":"	punctuation.separator.type.pw
+17	"datetime"	support.type.pw
+17	")"	punctuation.definition.parameters.end.pw
+17	":"	punctuation.separator.type.pw
+17	"string"	support.type.pw
+19	"export"	storage.modifier.pw
+19	"component"	keyword.declaration.pw
+19	"Page"	entity.name.function.pw
+19	"("	punctuation.definition.parameters.begin.pw
+19	")"	punctuation.definition.parameters.end.pw
+19	":"	punctuation.separator.type.pw
+19	"html"	support.type.output.pw
+19	"{"	punctuation.definition.block.begin.pw
+20	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+20	"main"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+20	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+20	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+20	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+20	"min-h-screen bg-stone-50 text-stone-950"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+20	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+20	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+21	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+21	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+21	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+21	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+21	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+21	"mx-auto max-w-4xl px-5 py-8 sm:px-8 lg:px-10"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+21	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+21	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+22	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+22	"header"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+22	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+22	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+22	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+22	"flex flex-col gap-5 border-b border-stone-200 pb-8 sm:flex-row sm:items-center sm:justify-between"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+22	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+22	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+23	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+23	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+23	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+23	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+23	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+23	"flex items-center gap-4"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+23	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+23	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+24	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+24	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+25	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+25	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+25	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+25	"grid size-11 place-items-center rounded-2xl bg-amber-400 text-xl font-black text-stone-950 no-underline shadow-sm"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+25	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+26	"href"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+26	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+26	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+26	"/"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+26	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+26	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+26	"A"	meta.embedded.block.html
+26	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+26	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+26	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+27	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+27	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+27	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+28	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+28	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+28	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+28	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+28	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+28	"text-xs font-bold tracking-[0.2em] text-amber-700 uppercase"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+28	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+28	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+28	"Auction room"	meta.embedded.block.html
+28	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+28	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+28	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+29	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+29	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+29	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+29	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+29	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+29	"mt-1 text-2xl font-black tracking-tight sm:text-3xl"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+29	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+29	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+29	"Your bids"	meta.embedded.block.html
+29	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+29	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+29	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+30	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+30	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+30	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+31	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+31	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+31	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+32	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+32	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+32	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+32	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+32	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+32	"flex items-center gap-4"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+32	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+32	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+33	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+33	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+33	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+33	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+33	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+33	"text-right"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+33	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+33	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+34	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+34	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+34	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+34	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+34	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+34	"text-sm font-bold"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+34	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+34	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+34	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+34	"viewer"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+34	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+34	"DisplayName"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+34	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+34	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+34	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+34	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+35	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+35	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+35	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+35	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+35	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+35	"max-w-52 truncate text-xs text-stone-500"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+35	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+35	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+35	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+35	"viewer"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+35	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+35	"Email"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+35	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+35	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+35	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+35	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+36	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+36	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+36	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+37	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+37	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+37	"method"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+37	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+37	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+37	"post"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+37	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+37	"action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+37	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+37	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+37	"/auth/logout"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+37	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+37	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+38	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+38	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+39	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+39	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+39	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+39	"rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-semibold shadow-sm transition hover:border-stone-950 hover:bg-stone-950 hover:text-white"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+39	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+40	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+40	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+40	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+40	"submit"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+40	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+40	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+40	"Log out"	meta.embedded.block.html
+40	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+40	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+40	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+41	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+41	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+41	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+42	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+42	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+42	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+43	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+43	"header"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+43	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+44	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+44	"section"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+44	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+44	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+44	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+44	"mt-8 space-y-3"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+44	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+44	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+45	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+45	"if"	meta.embedded.block.html keyword.control.pw
+45	"list"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+45	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+45	"Count"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+45	">"	meta.embedded.block.html meta.embedded.expression.pw keyword.operator.pw
+45	"0"	meta.embedded.block.html meta.embedded.expression.pw constant.numeric.pw
+45	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+46	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+46	"for"	meta.embedded.block.html keyword.control.pw
+46	"bid"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+46	"in"	meta.embedded.block.html meta.embedded.expression.pw keyword.control.pw
+46	"list"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+46	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+46	"Bids"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+46	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+47	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+47	"article"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+47	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+47	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+47	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+47	"flex items-center justify-between gap-5 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+47	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+47	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+48	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+48	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+48	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+48	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+48	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+48	"min-w-0"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+48	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+48	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+49	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+49	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+49	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+49	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+49	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+49	"mb-2 flex flex-wrap items-center gap-2"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+49	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+49	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+50	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+50	"if"	meta.embedded.block.html keyword.control.pw
+50	"bid"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+50	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+50	"RoomStatus"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+50	"=="	meta.embedded.block.html meta.embedded.expression.pw keyword.operator.pw
+50	"\""	meta.embedded.block.html meta.embedded.expression.pw string.quoted.double.pw punctuation.definition.string.begin.pw
+50	"open"	meta.embedded.block.html meta.embedded.expression.pw string.quoted.double.pw
+50	"\""	meta.embedded.block.html meta.embedded.expression.pw string.quoted.double.pw punctuation.definition.string.end.pw
+50	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+51	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+51	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+51	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+51	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+51	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+51	"rounded-full bg-emerald-50 px-2.5 py-1 text-[0.68rem] font-black tracking-wider text-emerald-700 uppercase"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+51	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+51	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+51	"Live"	meta.embedded.block.html
+51	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+51	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+51	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+52	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+52	"if"	meta.embedded.block.html keyword.control.pw
+52	"bid"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+52	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+52	"IsHighest"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+52	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+52	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+52	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+52	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+52	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+52	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+52	"rounded-full bg-amber-100 px-2.5 py-1 text-[0.68rem] font-black text-amber-800"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+52	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+52	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+52	"Leading"	meta.embedded.block.html
+52	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+52	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+52	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+52	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+52	"/"	meta.embedded.block.html keyword.control.pw
+52	"if"	meta.embedded.block.html keyword.control.pw
+52	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+53	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+53	"else"	meta.embedded.block.html keyword.control.pw
+53	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+54	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+54	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+54	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+54	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+54	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+54	"rounded-full bg-stone-100 px-2.5 py-1 text-[0.68rem] font-black tracking-wider text-stone-600 uppercase"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+54	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+54	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+54	"Closed"	meta.embedded.block.html
+54	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+54	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+54	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+55	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+55	"if"	meta.embedded.block.html keyword.control.pw
+55	"bid"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+55	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+55	"IsHighest"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+55	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+55	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+55	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+55	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+55	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+55	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+55	"rounded-full bg-amber-100 px-2.5 py-1 text-[0.68rem] font-black text-amber-800"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+55	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+55	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+55	"Won"	meta.embedded.block.html
+55	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+55	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+55	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+55	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+55	"/"	meta.embedded.block.html keyword.control.pw
+55	"if"	meta.embedded.block.html keyword.control.pw
+55	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+56	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+56	"/"	meta.embedded.block.html keyword.control.pw
+56	"if"	meta.embedded.block.html keyword.control.pw
+56	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+57	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+57	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+57	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+58	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+58	"h2"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+58	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+58	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+58	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+58	"truncate text-lg font-black tracking-tight"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+58	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+58	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+58	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+58	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+59	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+59	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+59	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+59	"text-inherit no-underline hover:text-amber-700"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+59	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+60	"href"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+60	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+60	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+60	"{"	meta.embedded.block.html meta.tag.html string.quoted.double.html punctuation.section.embedded.pw
+60	"RoomPath"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw entity.name.function.pw
+60	"("	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw meta.brace.round.pw
+60	"bid"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw variable.other.pw
+60	"."	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw punctuation.accessor.pw
+60	"RoomID"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw variable.other.property.pw
+60	")"	meta.embedded.block.html meta.tag.html string.quoted.double.html meta.embedded.expression.pw meta.brace.round.pw
+60	"}"	meta.embedded.block.html meta.tag.html string.quoted.double.html punctuation.section.embedded.pw
+60	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+60	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+60	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+60	"bid"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+60	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+60	"RoomTitle"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+60	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+60	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+60	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+60	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+60	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+60	"h2"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+60	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+61	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+61	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+61	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+61	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+61	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+61	"mt-1 truncate text-sm text-stone-600"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+61	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+61	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+61	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+61	"bid"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+61	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+61	"Subject"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+61	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+61	" · "	meta.embedded.block.html
+61	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+61	"FormatCreatedAt"	meta.embedded.block.html meta.embedded.expression.pw entity.name.function.pw
+61	"("	meta.embedded.block.html meta.embedded.expression.pw meta.brace.round.pw
+61	"bid"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+61	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+61	"CreatedAt"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+61	")"	meta.embedded.block.html meta.embedded.expression.pw meta.brace.round.pw
+61	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+61	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+61	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+61	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+62	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+62	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+62	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+63	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+63	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+63	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+63	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+63	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+63	"text-xl font-black tabular-nums"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+63	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+63	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+63	"$"	meta.embedded.block.html
+63	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+63	"FormatDollars"	meta.embedded.block.html meta.embedded.expression.pw entity.name.function.pw
+63	"("	meta.embedded.block.html meta.embedded.expression.pw meta.brace.round.pw
+63	"bid"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+63	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+63	"Amount"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+63	")"	meta.embedded.block.html meta.embedded.expression.pw meta.brace.round.pw
+63	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+63	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+63	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+63	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+63	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+63	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+63	"text-sm"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+63	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+63	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+63	"."	meta.embedded.block.html
+63	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+63	"FormatCents"	meta.embedded.block.html meta.embedded.expression.pw entity.name.function.pw
+63	"("	meta.embedded.block.html meta.embedded.expression.pw meta.brace.round.pw
+63	"bid"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+63	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+63	"Amount"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+63	")"	meta.embedded.block.html meta.embedded.expression.pw meta.brace.round.pw
+63	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+63	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+63	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+63	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+63	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+63	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+63	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+64	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+64	"article"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+64	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+65	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+65	"/"	meta.embedded.block.html keyword.control.pw
+65	"for"	meta.embedded.block.html keyword.control.pw
+65	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+66	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+66	"else"	meta.embedded.block.html keyword.control.pw
+66	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+67	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+67	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+67	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+67	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+67	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+67	"rounded-3xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-stone-500"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+67	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+67	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+67	"No bids yet. "	meta.embedded.block.html
+67	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+67	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+67	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+67	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+67	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+67	"font-bold text-amber-700"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+67	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+67	"href"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+67	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+67	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+67	"/"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+67	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+67	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+67	"Find a room"	meta.embedded.block.html
+67	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+67	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+67	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+67	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+67	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+67	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+68	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+68	"/"	meta.embedded.block.html keyword.control.pw
+68	"if"	meta.embedded.block.html keyword.control.pw
+68	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+69	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+69	"section"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+69	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+70	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+70	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+70	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+71	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+71	"main"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+71	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+72	"}"	punctuation.definition.block.end.pw
+
 ## examples/auction/pages/page.pw.html [source.pw.html]
 1	"package"	keyword.control.import.pw
 1	"pages"	entity.name.namespace.pw
@@ -1571,125 +2110,134 @@
 126	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 126	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 127	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-127	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+127	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 127	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 127	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 127	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-127	"text-right"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+127	"text-sm font-bold text-amber-700 no-underline hover:text-amber-900"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+127	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+127	"href"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+127	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+127	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+127	"/me/bids"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 127	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 127	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+127	"Your bids"	meta.embedded.block.html
+127	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+127	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+127	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 128	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-128	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+128	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 128	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 128	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 128	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-128	"text-sm font-bold"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+128	"text-right"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 128	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-128	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-128	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-128	"viewer"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
-128	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
-128	"DisplayName"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
-128	"}"	meta.embedded.block.html punctuation.section.embedded.pw
-128	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-128	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 128	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 129	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
 129	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 129	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 129	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 129	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-129	"max-w-52 truncate text-xs text-stone-500"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+129	"text-sm font-bold"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 129	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 129	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 129	"{"	meta.embedded.block.html punctuation.section.embedded.pw
 129	"viewer"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
 129	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
-129	"Email"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+129	"DisplayName"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
 129	"}"	meta.embedded.block.html punctuation.section.embedded.pw
 129	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
 129	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 129	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-130	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-130	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+130	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+130	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+130	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+130	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+130	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+130	"max-w-52 truncate text-xs text-stone-500"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+130	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 130	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-131	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-131	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-131	"method"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-131	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-131	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-131	"post"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-131	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-131	"action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-131	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-131	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-131	"/auth/logout"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-131	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+130	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+130	"viewer"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+130	"."	meta.embedded.block.html meta.embedded.expression.pw punctuation.accessor.pw
+130	"Email"	meta.embedded.block.html meta.embedded.expression.pw variable.other.property.pw
+130	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+130	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+130	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+130	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+131	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+131	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 131	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 132	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-132	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-133	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-133	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-133	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-133	"rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-semibold shadow-sm transition hover:border-stone-950 hover:bg-stone-950 hover:text-white"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-133	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-134	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+132	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+132	"method"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+132	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+132	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+132	"post"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+132	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+132	"action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+132	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+132	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+132	"/auth/logout"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+132	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+132	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+133	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+133	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+134	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 134	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 134	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-134	"submit"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+134	"rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-semibold shadow-sm transition hover:border-stone-950 hover:bg-stone-950 hover:text-white"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 134	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-134	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-134	"Log out"	meta.embedded.block.html
-134	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-134	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-134	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+135	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+135	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+135	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+135	"submit"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+135	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+135	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+135	"Log out"	meta.embedded.block.html
 135	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-135	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+135	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 135	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 136	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-136	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+136	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 136	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-137	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-137	"else"	meta.embedded.block.html keyword.control.pw
-137	"}"	meta.embedded.block.html punctuation.section.embedded.pw
-138	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-138	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-139	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-139	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-139	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-139	"rounded-full bg-stone-950 px-5 py-2.5 text-sm font-bold text-white no-underline shadow-sm transition hover:bg-stone-800"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-139	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-140	"href"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+137	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+137	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+137	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+138	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+138	"else"	meta.embedded.block.html keyword.control.pw
+138	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+139	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+139	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+140	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 140	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 140	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-140	"/auth/login?next=/"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+140	"rounded-full bg-stone-950 px-5 py-2.5 text-sm font-bold text-white no-underline shadow-sm transition hover:bg-stone-800"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 140	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-140	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-140	"Sign in"	meta.embedded.block.html
-140	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-140	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-140	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-141	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-141	"/"	meta.embedded.block.html keyword.control.pw
-141	"if"	meta.embedded.block.html keyword.control.pw
-141	"}"	meta.embedded.block.html punctuation.section.embedded.pw
-142	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-142	"header"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-142	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-144	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-144	"section"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-144	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-144	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-144	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-144	"grid gap-8 py-10 lg:grid-cols-[minmax(0,1fr)_22rem]"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-144	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-144	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+141	"href"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+141	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+141	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+141	"/auth/login?next=/"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+141	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+141	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+141	"Sign in"	meta.embedded.block.html
+141	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+141	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+141	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+142	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+142	"/"	meta.embedded.block.html keyword.control.pw
+142	"if"	meta.embedded.block.html keyword.control.pw
+142	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+143	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+143	"header"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+143	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 145	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-145	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+145	"section"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 145	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 145	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 145	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-145	"min-w-0"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+145	"grid gap-8 py-10 lg:grid-cols-[minmax(0,1fr)_22rem]"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 145	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 145	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 146	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
@@ -1697,451 +2245,459 @@
 146	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 146	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 146	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-146	"mb-6 flex items-end justify-between gap-4"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+146	"min-w-0"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 146	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 146	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 147	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
 147	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+147	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+147	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+147	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+147	"mb-6 flex items-end justify-between gap-4"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+147	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 147	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 148	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-148	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-148	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-148	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-148	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-148	"mb-2 text-xs font-bold tracking-[0.2em] text-amber-700 uppercase"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-148	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-148	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-148	"Open rooms"	meta.embedded.block.html
-148	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-148	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+148	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 148	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 149	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-149	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+149	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 149	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 149	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 149	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-149	"text-3xl font-black tracking-tight sm:text-4xl"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+149	"mb-2 text-xs font-bold tracking-[0.2em] text-amber-700 uppercase"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 149	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 149	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-149	"Live auctions"	meta.embedded.block.html
+149	"Open rooms"	meta.embedded.block.html
 149	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-149	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+149	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 149	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 150	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-150	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+150	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 150	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 150	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 150	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-150	"mt-3 text-sm leading-6 text-stone-600"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+150	"text-3xl font-black tracking-tight sm:text-4xl"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 150	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 150	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-150	"New rooms arrive on their own — keep this page open."	meta.embedded.block.html
+150	"Live auctions"	meta.embedded.block.html
 150	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-150	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+150	"h1"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 150	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-151	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-151	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+151	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+151	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+151	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+151	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+151	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+151	"mt-3 text-sm leading-6 text-stone-600"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+151	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 151	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-152	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-152	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-152	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-152	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-152	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-152	"hidden items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 sm:inline-flex"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-152	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+151	"New rooms arrive on their own — keep this page open."	meta.embedded.block.html
+151	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+151	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+151	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+152	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+152	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 152	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 153	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
 153	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 153	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 153	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 153	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-153	"size-2 rounded-full bg-emerald-500"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+153	"hidden items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700 sm:inline-flex"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 153	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 153	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-153	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-153	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-153	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-153	"LIVE"	meta.embedded.block.html
+154	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+154	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+154	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+154	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+154	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+154	"size-2 rounded-full bg-emerald-500"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+154	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+154	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 154	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
 154	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 154	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+154	"LIVE"	meta.embedded.block.html
 155	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-155	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+155	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 155	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-157	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-157	"if"	meta.embedded.block.html keyword.control.pw
-157	"viewer"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
-157	"}"	meta.embedded.block.html punctuation.section.embedded.pw
-158	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-158	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-158	"server-action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-158	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-158	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-158	"rooms.join"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-158	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-158	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-159	"<"	meta.embedded.block.html punctuation.definition.tag.begin.html
-159	"OpenRooms"	meta.embedded.block.html entity.name.tag.component.pw
-159	"signedIn"	meta.embedded.block.html entity.other.attribute-name.html
-159	"="	meta.embedded.block.html punctuation.separator.key-value.html
-159	"\""	meta.embedded.block.html punctuation.definition.string.begin.html
-159	"{"	meta.embedded.block.html string.quoted.double.html punctuation.section.embedded.pw
-159	"true"	meta.embedded.block.html string.quoted.double.html meta.embedded.expression.pw constant.language.pw
-159	"}"	meta.embedded.block.html string.quoted.double.html punctuation.section.embedded.pw
-159	"\""	meta.embedded.block.html punctuation.definition.string.end.html
-159	"/>"	meta.embedded.block.html punctuation.definition.tag.end.html
-160	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-160	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-160	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-161	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-161	"else"	meta.embedded.block.html keyword.control.pw
-161	"}"	meta.embedded.block.html punctuation.section.embedded.pw
-162	"<"	meta.embedded.block.html punctuation.definition.tag.begin.html
-162	"OpenRooms"	meta.embedded.block.html entity.name.tag.component.pw
-162	"signedIn"	meta.embedded.block.html entity.other.attribute-name.html
-162	"="	meta.embedded.block.html punctuation.separator.key-value.html
-162	"\""	meta.embedded.block.html punctuation.definition.string.begin.html
-162	"{"	meta.embedded.block.html string.quoted.double.html punctuation.section.embedded.pw
-162	"false"	meta.embedded.block.html string.quoted.double.html meta.embedded.expression.pw constant.language.pw
-162	"}"	meta.embedded.block.html string.quoted.double.html punctuation.section.embedded.pw
-162	"\""	meta.embedded.block.html punctuation.definition.string.end.html
-162	"/>"	meta.embedded.block.html punctuation.definition.tag.end.html
-163	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-163	"/"	meta.embedded.block.html keyword.control.pw
-163	"if"	meta.embedded.block.html keyword.control.pw
-163	"}"	meta.embedded.block.html punctuation.section.embedded.pw
-164	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-164	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-164	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-166	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-166	"aside"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-166	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+156	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+156	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+156	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+158	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+158	"if"	meta.embedded.block.html keyword.control.pw
+158	"viewer"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+158	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+159	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+159	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+159	"server-action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+159	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+159	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+159	"rooms.join"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+159	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+159	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+160	"<"	meta.embedded.block.html punctuation.definition.tag.begin.html
+160	"OpenRooms"	meta.embedded.block.html entity.name.tag.component.pw
+160	"signedIn"	meta.embedded.block.html entity.other.attribute-name.html
+160	"="	meta.embedded.block.html punctuation.separator.key-value.html
+160	"\""	meta.embedded.block.html punctuation.definition.string.begin.html
+160	"{"	meta.embedded.block.html string.quoted.double.html punctuation.section.embedded.pw
+160	"true"	meta.embedded.block.html string.quoted.double.html meta.embedded.expression.pw constant.language.pw
+160	"}"	meta.embedded.block.html string.quoted.double.html punctuation.section.embedded.pw
+160	"\""	meta.embedded.block.html punctuation.definition.string.end.html
+160	"/>"	meta.embedded.block.html punctuation.definition.tag.end.html
+161	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+161	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+161	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+162	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+162	"else"	meta.embedded.block.html keyword.control.pw
+162	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+163	"<"	meta.embedded.block.html punctuation.definition.tag.begin.html
+163	"OpenRooms"	meta.embedded.block.html entity.name.tag.component.pw
+163	"signedIn"	meta.embedded.block.html entity.other.attribute-name.html
+163	"="	meta.embedded.block.html punctuation.separator.key-value.html
+163	"\""	meta.embedded.block.html punctuation.definition.string.begin.html
+163	"{"	meta.embedded.block.html string.quoted.double.html punctuation.section.embedded.pw
+163	"false"	meta.embedded.block.html string.quoted.double.html meta.embedded.expression.pw constant.language.pw
+163	"}"	meta.embedded.block.html string.quoted.double.html punctuation.section.embedded.pw
+163	"\""	meta.embedded.block.html punctuation.definition.string.end.html
+163	"/>"	meta.embedded.block.html punctuation.definition.tag.end.html
+164	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+164	"/"	meta.embedded.block.html keyword.control.pw
+164	"if"	meta.embedded.block.html keyword.control.pw
+164	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+165	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+165	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+165	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 167	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-167	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-167	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-167	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-167	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-167	"sticky top-8 rounded-3xl bg-stone-950 p-6 text-white shadow-xl shadow-stone-300/40"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-167	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+167	"aside"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 167	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 168	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-168	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+168	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 168	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 168	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 168	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-168	"text-xs font-bold tracking-[0.2em] text-amber-400 uppercase"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+168	"sticky top-8 rounded-3xl bg-stone-950 p-6 text-white shadow-xl shadow-stone-300/40"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 168	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 168	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-168	"Create a room"	meta.embedded.block.html
-168	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-168	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-168	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 169	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-169	"h2"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+169	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 169	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 169	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 169	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-169	"mt-2 text-2xl font-black tracking-tight"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+169	"text-xs font-bold tracking-[0.2em] text-amber-400 uppercase"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 169	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 169	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-169	"New room"	meta.embedded.block.html
+169	"Create a room"	meta.embedded.block.html
 169	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-169	"h2"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+169	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 169	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 170	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-170	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+170	"h2"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 170	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 170	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 170	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-170	"mt-2 text-sm leading-6 text-stone-400"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+170	"mt-2 text-2xl font-black tracking-tight"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 170	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 170	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-170	"Name the item, set a starting amount, and bidding opens right away."	meta.embedded.block.html
+170	"New room"	meta.embedded.block.html
 170	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-170	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+170	"h2"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 170	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-171	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-171	"if"	meta.embedded.block.html keyword.control.pw
-171	"viewer"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
-171	"}"	meta.embedded.block.html punctuation.section.embedded.pw
-172	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-172	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-172	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-172	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-172	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-172	"mt-6 space-y-4"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-172	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-172	"server-action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-172	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-172	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-172	"rooms.create"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-172	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-172	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+171	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+171	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+171	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+171	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+171	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+171	"mt-2 text-sm leading-6 text-stone-400"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+171	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+171	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+171	"Name the item, set a starting amount, and bidding opens right away."	meta.embedded.block.html
+171	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+171	"p"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+171	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+172	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+172	"if"	meta.embedded.block.html keyword.control.pw
+172	"viewer"	meta.embedded.block.html meta.embedded.expression.pw variable.other.pw
+172	"}"	meta.embedded.block.html punctuation.section.embedded.pw
 173	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-173	"label"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+173	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 173	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 173	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 173	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-173	"block"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+173	"mt-6 space-y-4"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+173	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+173	"server-action"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+173	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+173	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+173	"rooms.create"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 173	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 173	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 174	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-174	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+174	"label"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 174	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 174	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 174	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-174	"mb-1.5 block text-xs font-bold text-stone-300"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+174	"block"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 174	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 174	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-174	"Room name"	meta.embedded.block.html
-174	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-174	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-174	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 175	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-175	"input"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-176	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-176	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-176	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-176	"w-full rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-176	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-177	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+175	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+175	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+175	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+175	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+175	"mb-1.5 block text-xs font-bold text-stone-300"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+175	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+175	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+175	"Room name"	meta.embedded.block.html
+175	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+175	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+175	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+176	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+176	"input"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+177	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 177	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 177	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-177	"title"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+177	"w-full rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 177	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-178	"required"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-179	"maxlength"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-179	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-179	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-179	"80"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-179	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-180	"placeholder"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+178	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+178	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+178	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+178	"title"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+178	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+179	"required"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+180	"maxlength"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 180	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 180	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-180	"Weekend auction"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+180	"80"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 180	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-180	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-181	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-181	"label"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+181	"placeholder"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+181	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+181	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+181	"Weekend auction"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+181	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 181	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-182	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+182	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
 182	"label"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-182	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-182	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-182	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-182	"block"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-182	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 182	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 183	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-183	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+183	"label"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 183	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 183	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 183	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-183	"mb-1.5 block text-xs font-bold text-stone-300"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+183	"block"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 183	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 183	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-183	"Item for sale"	meta.embedded.block.html
-183	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-183	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-183	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 184	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-184	"input"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-185	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-185	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-185	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-185	"w-full rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-185	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-186	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+184	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+184	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+184	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+184	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+184	"mb-1.5 block text-xs font-bold text-stone-300"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+184	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+184	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+184	"Item for sale"	meta.embedded.block.html
+184	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+184	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+184	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+185	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+185	"input"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+186	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 186	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 186	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-186	"subject"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+186	"w-full rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 186	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-187	"required"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-188	"maxlength"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-188	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-188	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-188	"120"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-188	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-189	"placeholder"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+187	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+187	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+187	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+187	"subject"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+187	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+188	"required"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+189	"maxlength"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 189	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 189	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-189	"Vintage wristwatch"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+189	"120"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 189	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-189	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-190	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-190	"label"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+190	"placeholder"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+190	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+190	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+190	"Vintage wristwatch"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+190	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 190	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-191	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+191	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
 191	"label"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-191	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-191	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-191	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-191	"block"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-191	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 191	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 192	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-192	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+192	"label"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 192	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 192	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 192	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-192	"mb-1.5 block text-xs font-bold text-stone-300"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+192	"block"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 192	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 192	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-192	"Description"	meta.embedded.block.html
-192	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-192	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-192	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 193	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-193	"textarea"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-194	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-194	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-194	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-194	"w-full resize-none rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-194	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-195	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+193	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+193	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+193	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+193	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+193	"mb-1.5 block text-xs font-bold text-stone-300"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+193	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+193	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+193	"Description"	meta.embedded.block.html
+193	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+193	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+193	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+194	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+194	"textarea"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+195	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 195	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 195	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-195	"subject_description"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+195	"w-full resize-none rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 195	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-196	"rows"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+196	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 196	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 196	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-196	"3"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+196	"subject_description"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 196	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-197	"maxlength"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+197	"rows"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 197	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 197	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-197	"1000"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+197	"3"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 197	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-198	"placeholder"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+198	"maxlength"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 198	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 198	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-198	"Condition, marks, anything a bidder should know"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+198	"1000"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 198	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-198	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-198	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-198	"textarea"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-198	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-199	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-199	"label"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+199	"placeholder"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+199	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+199	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+199	"Condition, marks, anything a bidder should know"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+199	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 199	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-200	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+199	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+199	"textarea"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+199	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+200	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
 200	"label"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-200	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-200	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-200	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-200	"block"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-200	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 200	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 201	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-201	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+201	"label"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 201	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 201	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 201	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-201	"mb-1.5 block text-xs font-bold text-stone-300"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+201	"block"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 201	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 201	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-201	"Starting amount (USD)"	meta.embedded.block.html
-201	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-201	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-201	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 202	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-202	"input"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-203	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-203	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-203	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-203	"w-full rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-203	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-204	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+202	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+202	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+202	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+202	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+202	"mb-1.5 block text-xs font-bold text-stone-300"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+202	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+202	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+202	"Starting amount (USD)"	meta.embedded.block.html
+202	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+202	"span"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+202	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+203	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+203	"input"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+204	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 204	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 204	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-204	"starting_amount"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+204	"w-full rounded-xl border border-stone-700 bg-stone-900 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-600 focus:border-amber-400"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 204	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-205	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+205	"name"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 205	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 205	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-205	"number"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+205	"starting_amount"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 205	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-206	"min"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+206	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 206	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 206	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-206	"0"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+206	"number"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 206	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-207	"step"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+207	"min"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 207	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 207	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-207	"0.01"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+207	"0"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 207	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-208	"required"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-209	"value"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-209	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-209	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-209	"0"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-209	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-209	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-210	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-210	"label"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+208	"step"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+208	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+208	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+208	"0.01"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+208	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+209	"required"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+210	"value"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+210	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+210	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+210	"0"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+210	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 210	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-211	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-211	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-212	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-212	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-212	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-212	"w-full rounded-xl bg-amber-400 px-4 py-3.5 text-sm font-black text-stone-950 shadow-sm transition hover:bg-amber-300"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-212	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-213	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+211	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+211	"label"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+211	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+212	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+212	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+213	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 213	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 213	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-213	"submit"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+213	"w-full rounded-xl bg-amber-400 px-4 py-3.5 text-sm font-black text-stone-950 shadow-sm transition hover:bg-amber-300"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 213	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-213	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-213	"Create room"	meta.embedded.block.html
-213	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-213	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-213	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-214	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-214	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+214	"type"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+214	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+214	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+214	"submit"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+214	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
 214	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-215	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-215	"else"	meta.embedded.block.html keyword.control.pw
-215	"}"	meta.embedded.block.html punctuation.section.embedded.pw
-216	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-216	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-217	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
-217	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
-217	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-217	"mt-6 block rounded-xl bg-amber-400 px-4 py-3.5 text-center text-sm font-black text-stone-950 no-underline shadow-sm transition hover:bg-amber-300"	meta.embedded.block.html meta.tag.html string.quoted.double.html
-217	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-218	"href"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+214	"Create room"	meta.embedded.block.html
+214	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+214	"button"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+214	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+215	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+215	"form"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+215	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+216	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+216	"else"	meta.embedded.block.html keyword.control.pw
+216	"}"	meta.embedded.block.html punctuation.section.embedded.pw
+217	"<"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+217	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+218	"class"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
 218	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
 218	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
-218	"/auth/login?next=/"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+218	"mt-6 block rounded-xl bg-amber-400 px-4 py-3.5 text-center text-sm font-black text-stone-950 no-underline shadow-sm transition hover:bg-amber-300"	meta.embedded.block.html meta.tag.html string.quoted.double.html
 218	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
-218	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-218	"Sign in to open a room"	meta.embedded.block.html
-218	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-218	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-218	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-219	"{"	meta.embedded.block.html punctuation.section.embedded.pw
-219	"/"	meta.embedded.block.html keyword.control.pw
-219	"if"	meta.embedded.block.html keyword.control.pw
-219	"}"	meta.embedded.block.html punctuation.section.embedded.pw
-220	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-220	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
-220	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+219	"href"	meta.embedded.block.html meta.tag.html entity.other.attribute-name.html
+219	"="	meta.embedded.block.html meta.tag.html punctuation.separator.key-value.html
+219	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.begin.html
+219	"/auth/login?next=/"	meta.embedded.block.html meta.tag.html string.quoted.double.html
+219	"\""	meta.embedded.block.html meta.tag.html punctuation.definition.string.end.html
+219	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+219	"Sign in to open a room"	meta.embedded.block.html
+219	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+219	"a"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+219	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+220	"{"	meta.embedded.block.html punctuation.section.embedded.pw
+220	"/"	meta.embedded.block.html keyword.control.pw
+220	"if"	meta.embedded.block.html keyword.control.pw
+220	"}"	meta.embedded.block.html punctuation.section.embedded.pw
 221	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-221	"aside"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+221	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 221	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 222	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-222	"section"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+222	"aside"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 222	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 223	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-223	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+223	"section"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 223	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
 224	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
-224	"main"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+224	"div"	meta.embedded.block.html meta.tag.html entity.name.tag.html
 224	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
-225	"}"	punctuation.definition.block.end.pw
+225	"</"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.begin.html
+225	"main"	meta.embedded.block.html meta.tag.html entity.name.tag.html
+225	">"	meta.embedded.block.html meta.tag.html punctuation.definition.tag.end.html
+226	"}"	punctuation.definition.block.end.pw
 
 ## examples/auction/pages/rooms/id_/page.pw.html [source.pw.html]
 1	"package"	keyword.control.import.pw
@@ -4288,569 +4844,640 @@
 3	"int"	support.type.pw
 3	"}"	punctuation.definition.block.end.pw
 5	"type"	storage.type.pw
-5	"StoredAccount"	entity.name.type.pw
+5	"AccountBid"	entity.name.type.pw
 5	"{"	punctuation.definition.block.begin.pw
-6	"accountID"	variable.other.property.pw
+6	"id"	variable.other.property.pw
 6	":"	punctuation.separator.type.pw
-6	"string"	support.type.pw
-7	"displayName"	variable.other.property.pw
+6	"int"	support.type.pw
+7	"roomID"	variable.other.property.pw
 7	":"	punctuation.separator.type.pw
-7	"string"	support.type.pw
-8	"email"	variable.other.property.pw
+7	"int"	support.type.pw
+8	"roomTitle"	variable.other.property.pw
 8	":"	punctuation.separator.type.pw
 8	"string"	support.type.pw
-9	"}"	punctuation.definition.block.end.pw
-11	"type"	storage.type.pw
-11	"LobbyRoom"	entity.name.type.pw
-11	"{"	punctuation.definition.block.begin.pw
-12	"id"	variable.other.property.pw
+9	"subject"	variable.other.property.pw
+9	":"	punctuation.separator.type.pw
+9	"string"	support.type.pw
+10	"roomStatus"	variable.other.property.pw
+10	":"	punctuation.separator.type.pw
+10	"string"	support.type.pw
+11	"amount"	variable.other.property.pw
+11	":"	punctuation.separator.type.pw
+11	"int"	support.type.pw
+12	"createdAt"	variable.other.property.pw
 12	":"	punctuation.separator.type.pw
-12	"int"	support.type.pw
-13	"creatorAccountID"	variable.other.property.pw
+12	"datetime"	support.type.pw
+13	"isHighest"	variable.other.property.pw
 13	":"	punctuation.separator.type.pw
-13	"string"	support.type.pw
-14	"creatorDisplayName"	variable.other.property.pw
-14	":"	punctuation.separator.type.pw
-14	"string"	support.type.pw
-15	"title"	variable.other.property.pw
-15	":"	punctuation.separator.type.pw
-15	"string"	support.type.pw
-16	"subject"	variable.other.property.pw
-16	":"	punctuation.separator.type.pw
-16	"string"	support.type.pw
-17	"subjectDescription"	variable.other.property.pw
+13	"bool"	support.type.pw
+14	"}"	punctuation.definition.block.end.pw
+16	"type"	storage.type.pw
+16	"StoredAccount"	entity.name.type.pw
+16	"{"	punctuation.definition.block.begin.pw
+17	"accountID"	variable.other.property.pw
 17	":"	punctuation.separator.type.pw
 17	"string"	support.type.pw
-18	"status"	variable.other.property.pw
+18	"displayName"	variable.other.property.pw
 18	":"	punctuation.separator.type.pw
 18	"string"	support.type.pw
-19	"startingAmount"	variable.other.property.pw
+19	"email"	variable.other.property.pw
 19	":"	punctuation.separator.type.pw
-19	"int"	support.type.pw
-20	"createdAt"	variable.other.property.pw
-20	":"	punctuation.separator.type.pw
-20	"datetime"	support.type.pw
-21	"participantCount"	variable.other.property.pw
-21	":"	punctuation.separator.type.pw
-21	"int"	support.type.pw
-22	"isCreator"	variable.other.property.pw
-22	":"	punctuation.separator.type.pw
-22	"bool"	support.type.pw
-23	"isParticipant"	variable.other.property.pw
+19	"string"	support.type.pw
+20	"}"	punctuation.definition.block.end.pw
+22	"type"	storage.type.pw
+22	"LobbyRoom"	entity.name.type.pw
+22	"{"	punctuation.definition.block.begin.pw
+23	"id"	variable.other.property.pw
 23	":"	punctuation.separator.type.pw
-23	"bool"	support.type.pw
-24	"}"	punctuation.definition.block.end.pw
-26	"type"	storage.type.pw
-26	"AuctionRoom"	entity.name.type.pw
-26	"{"	punctuation.definition.block.begin.pw
-27	"id"	variable.other.property.pw
+23	"int"	support.type.pw
+24	"creatorAccountID"	variable.other.property.pw
+24	":"	punctuation.separator.type.pw
+24	"string"	support.type.pw
+25	"creatorDisplayName"	variable.other.property.pw
+25	":"	punctuation.separator.type.pw
+25	"string"	support.type.pw
+26	"title"	variable.other.property.pw
+26	":"	punctuation.separator.type.pw
+26	"string"	support.type.pw
+27	"subject"	variable.other.property.pw
 27	":"	punctuation.separator.type.pw
-27	"int"	support.type.pw
-28	"creatorAccountID"	variable.other.property.pw
+27	"string"	support.type.pw
+28	"subjectDescription"	variable.other.property.pw
 28	":"	punctuation.separator.type.pw
 28	"string"	support.type.pw
-29	"creatorName"	variable.other.property.pw
+29	"status"	variable.other.property.pw
 29	":"	punctuation.separator.type.pw
 29	"string"	support.type.pw
-30	"title"	variable.other.property.pw
+30	"startingAmount"	variable.other.property.pw
 30	":"	punctuation.separator.type.pw
-30	"string"	support.type.pw
-31	"subject"	variable.other.property.pw
+30	"int"	support.type.pw
+31	"createdAt"	variable.other.property.pw
 31	":"	punctuation.separator.type.pw
-31	"string"	support.type.pw
-32	"subjectDescription"	variable.other.property.pw
+31	"datetime"	support.type.pw
+32	"participantCount"	variable.other.property.pw
 32	":"	punctuation.separator.type.pw
-32	"string"	support.type.pw
-33	"status"	variable.other.property.pw
+32	"int"	support.type.pw
+33	"isCreator"	variable.other.property.pw
 33	":"	punctuation.separator.type.pw
-33	"string"	support.type.pw
-34	"startingAmount"	variable.other.property.pw
+33	"bool"	support.type.pw
+34	"isParticipant"	variable.other.property.pw
 34	":"	punctuation.separator.type.pw
-34	"int"	support.type.pw
-35	"currentAmount"	variable.other.property.pw
-35	":"	punctuation.separator.type.pw
-35	"int"	support.type.pw
-36	"hasWinningBid"	variable.other.property.pw
-36	":"	punctuation.separator.type.pw
-36	"bool"	support.type.pw
-37	"winningBidderName"	variable.other.property.pw
-37	":"	punctuation.separator.type.pw
-37	"string"	support.type.pw
-38	"createdAt"	variable.other.property.pw
+34	"bool"	support.type.pw
+35	"}"	punctuation.definition.block.end.pw
+37	"type"	storage.type.pw
+37	"AuctionRoom"	entity.name.type.pw
+37	"{"	punctuation.definition.block.begin.pw
+38	"id"	variable.other.property.pw
 38	":"	punctuation.separator.type.pw
-38	"datetime"	support.type.pw
-39	"participantCount"	variable.other.property.pw
+38	"int"	support.type.pw
+39	"creatorAccountID"	variable.other.property.pw
 39	":"	punctuation.separator.type.pw
-39	"int"	support.type.pw
-40	"viewerIsCreator"	variable.other.property.pw
+39	"string"	support.type.pw
+40	"creatorName"	variable.other.property.pw
 40	":"	punctuation.separator.type.pw
-40	"bool"	support.type.pw
-41	"viewerIsParticipant"	variable.other.property.pw
+40	"string"	support.type.pw
+41	"title"	variable.other.property.pw
 41	":"	punctuation.separator.type.pw
-41	"bool"	support.type.pw
-42	"}"	punctuation.definition.block.end.pw
-44	"type"	storage.type.pw
-44	"AuctionEvent"	entity.name.type.pw
-44	"{"	punctuation.definition.block.begin.pw
-45	"id"	variable.other.property.pw
+41	"string"	support.type.pw
+42	"subject"	variable.other.property.pw
+42	":"	punctuation.separator.type.pw
+42	"string"	support.type.pw
+43	"subjectDescription"	variable.other.property.pw
+43	":"	punctuation.separator.type.pw
+43	"string"	support.type.pw
+44	"status"	variable.other.property.pw
+44	":"	punctuation.separator.type.pw
+44	"string"	support.type.pw
+45	"startingAmount"	variable.other.property.pw
 45	":"	punctuation.separator.type.pw
 45	"int"	support.type.pw
-46	"eventType"	variable.other.property.pw
+46	"currentAmount"	variable.other.property.pw
 46	":"	punctuation.separator.type.pw
-46	"string"	support.type.pw
-47	"amount"	variable.other.property.pw
+46	"int"	support.type.pw
+47	"hasWinningBid"	variable.other.property.pw
 47	":"	punctuation.separator.type.pw
-47	"int"	support.type.pw
-48	"authorName"	variable.other.property.pw
+47	"bool"	support.type.pw
+48	"winningBidderName"	variable.other.property.pw
 48	":"	punctuation.separator.type.pw
 48	"string"	support.type.pw
-49	"message"	variable.other.property.pw
+49	"createdAt"	variable.other.property.pw
 49	":"	punctuation.separator.type.pw
-49	"string"	support.type.pw
-50	"createdAt"	variable.other.property.pw
+49	"datetime"	support.type.pw
+50	"participantCount"	variable.other.property.pw
 50	":"	punctuation.separator.type.pw
-50	"datetime"	support.type.pw
-51	"}"	punctuation.definition.block.end.pw
-53	"export"	storage.modifier.pw
-53	"statement"	keyword.declaration.pw
-53	"UpsertAccount"	entity.name.function.pw
-53	"("	punctuation.definition.parameters.begin.pw
-53	"id"	variable.parameter.pw
-53	":"	punctuation.separator.type.pw
-53	"string"	support.type.pw
-53	","	punctuation.separator.parameter.pw
-53	"displayName"	variable.parameter.pw
-53	":"	punctuation.separator.type.pw
-53	"string"	support.type.pw
-53	","	punctuation.separator.parameter.pw
-53	"email"	variable.parameter.pw
-53	":"	punctuation.separator.type.pw
-53	"string"	support.type.pw
-53	")"	punctuation.definition.parameters.end.pw
-53	":"	punctuation.separator.type.pw
-53	"sql.exec"	support.type.output.pw
-53	"{"	punctuation.definition.block.begin.pw
-54	"  INSERT INTO accounts (id, display_name, email)"	meta.embedded.block.sql
-55	"  VALUES ("	meta.embedded.block.sql
-55	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-55	"id"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-55	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-55	", "	meta.embedded.block.sql
-55	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-55	"displayName"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-55	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-55	", "	meta.embedded.block.sql
-55	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-55	"email"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-55	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-55	")"	meta.embedded.block.sql
-56	"  ON CONFLICT"	meta.embedded.block.sql
-57	"    (id) DO UPDATE SET display_name = excluded.display_name, email = excluded.email, updated_at = CURRENT_TIMESTAMP"	meta.embedded.block.sql
-58	"}"	punctuation.definition.block.end.pw
-60	"export"	storage.modifier.pw
-60	"statement"	keyword.declaration.pw
-60	"GetAccount"	entity.name.function.pw
-60	"("	punctuation.definition.parameters.begin.pw
-60	"id"	variable.parameter.pw
+50	"int"	support.type.pw
+51	"viewerIsCreator"	variable.other.property.pw
+51	":"	punctuation.separator.type.pw
+51	"bool"	support.type.pw
+52	"viewerIsParticipant"	variable.other.property.pw
+52	":"	punctuation.separator.type.pw
+52	"bool"	support.type.pw
+53	"}"	punctuation.definition.block.end.pw
+55	"type"	storage.type.pw
+55	"AuctionEvent"	entity.name.type.pw
+55	"{"	punctuation.definition.block.begin.pw
+56	"id"	variable.other.property.pw
+56	":"	punctuation.separator.type.pw
+56	"int"	support.type.pw
+57	"eventType"	variable.other.property.pw
+57	":"	punctuation.separator.type.pw
+57	"string"	support.type.pw
+58	"amount"	variable.other.property.pw
+58	":"	punctuation.separator.type.pw
+58	"int"	support.type.pw
+59	"authorName"	variable.other.property.pw
+59	":"	punctuation.separator.type.pw
+59	"string"	support.type.pw
+60	"message"	variable.other.property.pw
 60	":"	punctuation.separator.type.pw
 60	"string"	support.type.pw
-60	")"	punctuation.definition.parameters.end.pw
-60	":"	punctuation.separator.type.pw
-60	"sql.one"	support.type.output.pw
-60	"<"	punctuation.definition.typeparameters.begin.pw
-60	"StoredAccount"	entity.name.type.pw
-60	">"	punctuation.definition.typeparameters.end.pw
-60	"{"	punctuation.definition.block.begin.pw
-61	"  SELECT id AS accountID, display_name AS displayName, email"	meta.embedded.block.sql
-62	"  FROM accounts"	meta.embedded.block.sql
-63	"  WHERE id = "	meta.embedded.block.sql
-63	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-63	"id"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-63	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-64	"}"	punctuation.definition.block.end.pw
-66	"export"	storage.modifier.pw
-66	"statement"	keyword.declaration.pw
-66	"CreateRoom"	entity.name.function.pw
-66	"("	punctuation.definition.parameters.begin.pw
-66	"creatorAccountID"	variable.parameter.pw
-66	":"	punctuation.separator.type.pw
-66	"string"	support.type.pw
-66	","	punctuation.separator.parameter.pw
-66	"title"	variable.parameter.pw
-66	":"	punctuation.separator.type.pw
-66	"string"	support.type.pw
-66	","	punctuation.separator.parameter.pw
-66	"subject"	variable.parameter.pw
-66	":"	punctuation.separator.type.pw
-66	"string"	support.type.pw
-66	","	punctuation.separator.parameter.pw
-66	"subjectDescription"	variable.parameter.pw
-66	":"	punctuation.separator.type.pw
-66	"string"	support.type.pw
-66	","	punctuation.separator.parameter.pw
-66	"startingAmount"	variable.parameter.pw
-66	":"	punctuation.separator.type.pw
-66	"int"	support.type.pw
-66	")"	punctuation.definition.parameters.end.pw
-66	":"	punctuation.separator.type.pw
-66	"sql.one"	support.type.output.pw
-66	"<"	punctuation.definition.typeparameters.begin.pw
-66	"CreatedRoom"	entity.name.type.pw
-66	">"	punctuation.definition.typeparameters.end.pw
-66	"{"	punctuation.definition.block.begin.pw
-67	"  INSERT INTO rooms (creator_account_id, title, subject, subject_description, starting_amount)"	meta.embedded.block.sql
-68	"  VALUES ("	meta.embedded.block.sql
-68	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-68	"creatorAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-68	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-68	", "	meta.embedded.block.sql
-68	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-68	"title"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-68	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-68	", "	meta.embedded.block.sql
-68	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-68	"subject"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-68	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-68	", "	meta.embedded.block.sql
-68	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-68	"subjectDescription"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-68	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-68	", "	meta.embedded.block.sql
-68	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-68	"startingAmount"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-68	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-68	")"	meta.embedded.block.sql
-69	"  RETURNING id"	meta.embedded.block.sql
-70	"}"	punctuation.definition.block.end.pw
-72	"export"	storage.modifier.pw
-72	"statement"	keyword.declaration.pw
-72	"JoinRoom"	entity.name.function.pw
-72	"("	punctuation.definition.parameters.begin.pw
-72	"roomID"	variable.parameter.pw
-72	":"	punctuation.separator.type.pw
-72	"int"	support.type.pw
-72	","	punctuation.separator.parameter.pw
-72	"accountID"	variable.parameter.pw
-72	":"	punctuation.separator.type.pw
-72	"string"	support.type.pw
-72	")"	punctuation.definition.parameters.end.pw
-72	":"	punctuation.separator.type.pw
-72	"sql.exec"	support.type.output.pw
-72	"{"	punctuation.definition.block.begin.pw
-73	"  INSERT INTO room_participants (room_id, account_id)"	meta.embedded.block.sql
-74	"  SELECT id, "	meta.embedded.block.sql
+61	"createdAt"	variable.other.property.pw
+61	":"	punctuation.separator.type.pw
+61	"datetime"	support.type.pw
+62	"}"	punctuation.definition.block.end.pw
+64	"export"	storage.modifier.pw
+64	"statement"	keyword.declaration.pw
+64	"UpsertAccount"	entity.name.function.pw
+64	"("	punctuation.definition.parameters.begin.pw
+64	"id"	variable.parameter.pw
+64	":"	punctuation.separator.type.pw
+64	"string"	support.type.pw
+64	","	punctuation.separator.parameter.pw
+64	"displayName"	variable.parameter.pw
+64	":"	punctuation.separator.type.pw
+64	"string"	support.type.pw
+64	","	punctuation.separator.parameter.pw
+64	"email"	variable.parameter.pw
+64	":"	punctuation.separator.type.pw
+64	"string"	support.type.pw
+64	")"	punctuation.definition.parameters.end.pw
+64	":"	punctuation.separator.type.pw
+64	"sql.exec"	support.type.output.pw
+64	"{"	punctuation.definition.block.begin.pw
+65	"  INSERT INTO accounts (id, display_name, email)"	meta.embedded.block.sql
+66	"  VALUES ("	meta.embedded.block.sql
+66	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+66	"id"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+66	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+66	", "	meta.embedded.block.sql
+66	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+66	"displayName"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+66	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+66	", "	meta.embedded.block.sql
+66	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+66	"email"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+66	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+66	")"	meta.embedded.block.sql
+67	"  ON CONFLICT"	meta.embedded.block.sql
+68	"    (id) DO UPDATE SET display_name = excluded.display_name, email = excluded.email, updated_at = CURRENT_TIMESTAMP"	meta.embedded.block.sql
+69	"}"	punctuation.definition.block.end.pw
+71	"export"	storage.modifier.pw
+71	"statement"	keyword.declaration.pw
+71	"GetAccount"	entity.name.function.pw
+71	"("	punctuation.definition.parameters.begin.pw
+71	"id"	variable.parameter.pw
+71	":"	punctuation.separator.type.pw
+71	"string"	support.type.pw
+71	")"	punctuation.definition.parameters.end.pw
+71	":"	punctuation.separator.type.pw
+71	"sql.one"	support.type.output.pw
+71	"<"	punctuation.definition.typeparameters.begin.pw
+71	"StoredAccount"	entity.name.type.pw
+71	">"	punctuation.definition.typeparameters.end.pw
+71	"{"	punctuation.definition.block.begin.pw
+72	"  SELECT id AS accountID, display_name AS displayName, email"	meta.embedded.block.sql
+73	"  FROM accounts"	meta.embedded.block.sql
+74	"  WHERE id = "	meta.embedded.block.sql
 74	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-74	"accountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+74	"id"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
 74	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-75	"  FROM rooms"	meta.embedded.block.sql
-76	"  WHERE id = "	meta.embedded.block.sql
-76	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-76	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-76	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-76	" AND status = "	meta.embedded.block.sql
-76	"'"	meta.embedded.block.sql string.quoted.single.sql
-76	"open"	meta.embedded.block.sql string.quoted.single.sql
-76	"'"	meta.embedded.block.sql string.quoted.single.sql
-76	" AND creator_account_id <> "	meta.embedded.block.sql
-76	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-76	"accountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-76	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-77	"  ON CONFLICT (room_id, account_id) DO NOTHING"	meta.embedded.block.sql
-78	"}"	punctuation.definition.block.end.pw
-80	"export"	storage.modifier.pw
-80	"statement"	keyword.declaration.pw
-80	"ListOpenRooms"	entity.name.function.pw
-80	"("	punctuation.definition.parameters.begin.pw
-80	"viewerAccountID"	variable.parameter.pw
-80	":"	punctuation.separator.type.pw
-80	"string"	support.type.pw
-80	")"	punctuation.definition.parameters.end.pw
-80	":"	punctuation.separator.type.pw
-80	"sql.many"	support.type.output.pw
-80	"<"	punctuation.definition.typeparameters.begin.pw
-80	"LobbyRoom"	entity.name.type.pw
-80	">"	punctuation.definition.typeparameters.end.pw
-80	"{"	punctuation.definition.block.begin.pw
-81	"  SELECT"	meta.embedded.block.sql
-82	"    room.id,"	meta.embedded.block.sql
-83	"    room.creator_account_id AS creatorAccountID,"	meta.embedded.block.sql
-84	"    creator.display_name AS creatorDisplayName,"	meta.embedded.block.sql
-85	"    room.title,"	meta.embedded.block.sql
-86	"    room.subject,"	meta.embedded.block.sql
-87	"    room.subject_description AS subjectDescription,"	meta.embedded.block.sql
-88	"    room.status,"	meta.embedded.block.sql
-89	"    room.starting_amount AS startingAmount,"	meta.embedded.block.sql
-90	"    room.created_at AS createdAt,"	meta.embedded.block.sql
-91	"    COUNT(participant.account_id) AS participantCount,"	meta.embedded.block.sql
-92	"    room.creator_account_id = "	meta.embedded.block.sql
-92	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-92	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-92	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-92	" AS isCreator,"	meta.embedded.block.sql
-93	"    EXISTS ("	meta.embedded.block.sql
-94	"      SELECT 1"	meta.embedded.block.sql
-95	"      FROM room_participants AS viewer_participation"	meta.embedded.block.sql
-96	"      WHERE"	meta.embedded.block.sql
-97	"        viewer_participation.room_id = room.id"	meta.embedded.block.sql
-98	"        AND viewer_participation.account_id = "	meta.embedded.block.sql
-98	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-98	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-98	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-99	"    ) AS isParticipant"	meta.embedded.block.sql
-100	"  FROM rooms AS room"	meta.embedded.block.sql
-101	"  JOIN accounts AS creator"	meta.embedded.block.sql
-102	"    ON creator.id = room.creator_account_id"	meta.embedded.block.sql
-103	"  LEFT JOIN room_participants AS participant"	meta.embedded.block.sql
-104	"    ON participant.room_id = room.id"	meta.embedded.block.sql
-105	"  WHERE room.status = "	meta.embedded.block.sql
-105	"'"	meta.embedded.block.sql string.quoted.single.sql
-105	"open"	meta.embedded.block.sql string.quoted.single.sql
-105	"'"	meta.embedded.block.sql string.quoted.single.sql
-106	"  GROUP BY"	meta.embedded.block.sql
-107	"    room.id,"	meta.embedded.block.sql
-108	"    room.creator_account_id,"	meta.embedded.block.sql
-109	"    creator.display_name,"	meta.embedded.block.sql
-110	"    room.title,"	meta.embedded.block.sql
-111	"    room.subject,"	meta.embedded.block.sql
-112	"    room.subject_description,"	meta.embedded.block.sql
-113	"    room.status,"	meta.embedded.block.sql
-114	"    room.starting_amount,"	meta.embedded.block.sql
-115	"    room.created_at"	meta.embedded.block.sql
-116	"  ORDER BY room.created_at DESC, room.id DESC"	meta.embedded.block.sql
-117	"}"	punctuation.definition.block.end.pw
-119	"export"	storage.modifier.pw
-119	"statement"	keyword.declaration.pw
-119	"GetAuctionRoom"	entity.name.function.pw
-119	"("	punctuation.definition.parameters.begin.pw
-119	"roomID"	variable.parameter.pw
-119	":"	punctuation.separator.type.pw
-119	"int"	support.type.pw
-119	","	punctuation.separator.parameter.pw
-119	"viewerAccountID"	variable.parameter.pw
-119	":"	punctuation.separator.type.pw
-119	"string"	support.type.pw
-119	")"	punctuation.definition.parameters.end.pw
-119	":"	punctuation.separator.type.pw
-119	"sql.optional"	support.type.output.pw
-119	"<"	punctuation.definition.typeparameters.begin.pw
-119	"AuctionRoom"	entity.name.type.pw
-119	">"	punctuation.definition.typeparameters.end.pw
-119	"{"	punctuation.definition.block.begin.pw
-120	"  SELECT"	meta.embedded.block.sql
-121	"    room.id,"	meta.embedded.block.sql
-122	"    room.creator_account_id AS creatorAccountID,"	meta.embedded.block.sql
-123	"    creator.display_name AS creatorName,"	meta.embedded.block.sql
-124	"    room.title,"	meta.embedded.block.sql
-125	"    room.subject,"	meta.embedded.block.sql
-126	"    room.subject_description AS subjectDescription,"	meta.embedded.block.sql
-127	"    room.status,"	meta.embedded.block.sql
-128	"    room.starting_amount AS startingAmount,"	meta.embedded.block.sql
-129	"    COALESCE("	meta.embedded.block.sql
-130	"      ("	meta.embedded.block.sql
-131	"        SELECT MAX(history.current_amount)"	meta.embedded.block.sql
-132	"        FROM auction_history AS history"	meta.embedded.block.sql
-133	"        WHERE history.room_id = room.id AND history.event_type = "	meta.embedded.block.sql
-133	"'"	meta.embedded.block.sql string.quoted.single.sql
-133	"bid"	meta.embedded.block.sql string.quoted.single.sql
-133	"'"	meta.embedded.block.sql string.quoted.single.sql
-134	"      ), room.starting_amount"	meta.embedded.block.sql
-135	"    ) AS currentAmount,"	meta.embedded.block.sql
-136	"    EXISTS ("	meta.embedded.block.sql
-137	"      SELECT 1"	meta.embedded.block.sql
-138	"      FROM auction_history AS winning_bid"	meta.embedded.block.sql
-139	"      WHERE winning_bid.room_id = room.id AND winning_bid.event_type = "	meta.embedded.block.sql
-139	"'"	meta.embedded.block.sql string.quoted.single.sql
-139	"bid"	meta.embedded.block.sql string.quoted.single.sql
-139	"'"	meta.embedded.block.sql string.quoted.single.sql
-140	"    ) AS hasWinningBid,"	meta.embedded.block.sql
-141	"    COALESCE("	meta.embedded.block.sql
-142	"      ("	meta.embedded.block.sql
-143	"        SELECT winning_bidder.display_name"	meta.embedded.block.sql
-144	"        FROM auction_history AS winning_bid"	meta.embedded.block.sql
-145	"        JOIN accounts AS winning_bidder"	meta.embedded.block.sql
-146	"          ON winning_bidder.id = winning_bid.bidder_account_id"	meta.embedded.block.sql
-147	"        WHERE winning_bid.room_id = room.id AND winning_bid.event_type = "	meta.embedded.block.sql
-147	"'"	meta.embedded.block.sql string.quoted.single.sql
-147	"bid"	meta.embedded.block.sql string.quoted.single.sql
-147	"'"	meta.embedded.block.sql string.quoted.single.sql
-148	"        ORDER BY winning_bid.current_amount DESC, winning_bid.id DESC"	meta.embedded.block.sql
-149	"        LIMIT 1"	meta.embedded.block.sql
-150	"      ), "	meta.embedded.block.sql
-150	"'"	meta.embedded.block.sql string.quoted.single.sql
-150	"'"	meta.embedded.block.sql string.quoted.single.sql
-151	"    ) AS winningBidderName,"	meta.embedded.block.sql
-152	"    room.created_at AS createdAt,"	meta.embedded.block.sql
-153	"    ("	meta.embedded.block.sql
-154	"      SELECT COUNT(*)"	meta.embedded.block.sql
-155	"      FROM room_participants AS participant_count"	meta.embedded.block.sql
-156	"      WHERE participant_count.room_id = room.id"	meta.embedded.block.sql
-157	"    ) AS participantCount,"	meta.embedded.block.sql
-158	"    room.creator_account_id = "	meta.embedded.block.sql
-158	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-158	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-158	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-158	" AS viewerIsCreator,"	meta.embedded.block.sql
-159	"    EXISTS ("	meta.embedded.block.sql
-160	"      SELECT 1"	meta.embedded.block.sql
-161	"      FROM room_participants AS viewer_participation"	meta.embedded.block.sql
-162	"      WHERE"	meta.embedded.block.sql
-163	"        viewer_participation.room_id = room.id"	meta.embedded.block.sql
-164	"        AND viewer_participation.account_id = "	meta.embedded.block.sql
-164	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-164	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-164	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-165	"    ) AS viewerIsParticipant"	meta.embedded.block.sql
-166	"  FROM rooms AS room"	meta.embedded.block.sql
-167	"  JOIN accounts AS creator"	meta.embedded.block.sql
-168	"    ON creator.id = room.creator_account_id"	meta.embedded.block.sql
-169	"  WHERE room.id = "	meta.embedded.block.sql
-169	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-169	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-169	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-170	"}"	punctuation.definition.block.end.pw
-172	"export"	storage.modifier.pw
-172	"statement"	keyword.declaration.pw
-172	"ListAuctionHistory"	entity.name.function.pw
-172	"("	punctuation.definition.parameters.begin.pw
-172	"roomID"	variable.parameter.pw
-172	":"	punctuation.separator.type.pw
-172	"int"	support.type.pw
-172	")"	punctuation.definition.parameters.end.pw
-172	":"	punctuation.separator.type.pw
-172	"sql.many"	support.type.output.pw
-172	"<"	punctuation.definition.typeparameters.begin.pw
-172	"AuctionEvent"	entity.name.type.pw
-172	">"	punctuation.definition.typeparameters.end.pw
-172	"{"	punctuation.definition.block.begin.pw
-173	"  SELECT"	meta.embedded.block.sql
-174	"    history.id,"	meta.embedded.block.sql
-175	"    history.event_type AS eventType,"	meta.embedded.block.sql
-176	"    COALESCE(history.current_amount, 0) AS amount,"	meta.embedded.block.sql
-177	"    author.display_name AS authorName,"	meta.embedded.block.sql
-178	"    COALESCE(history.message, "	meta.embedded.block.sql
-178	"'"	meta.embedded.block.sql string.quoted.single.sql
-178	"'"	meta.embedded.block.sql string.quoted.single.sql
-178	") AS message,"	meta.embedded.block.sql
-179	"    history.created_at AS createdAt"	meta.embedded.block.sql
-180	"  FROM auction_history AS history"	meta.embedded.block.sql
-181	"  JOIN accounts AS author"	meta.embedded.block.sql
-182	"    ON author.id = COALESCE(history.bidder_account_id, history.host_account_id)"	meta.embedded.block.sql
-183	"  WHERE history.room_id = "	meta.embedded.block.sql
-183	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-183	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-183	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-184	"  ORDER BY history.id ASC"	meta.embedded.block.sql
-185	"}"	punctuation.definition.block.end.pw
-187	"export"	storage.modifier.pw
-187	"statement"	keyword.declaration.pw
-187	"PlaceBid"	entity.name.function.pw
-187	"("	punctuation.definition.parameters.begin.pw
-187	"roomID"	variable.parameter.pw
-187	":"	punctuation.separator.type.pw
-187	"int"	support.type.pw
-187	","	punctuation.separator.parameter.pw
-187	"bidderAccountID"	variable.parameter.pw
-187	":"	punctuation.separator.type.pw
-187	"string"	support.type.pw
-187	","	punctuation.separator.parameter.pw
-187	"amount"	variable.parameter.pw
-187	":"	punctuation.separator.type.pw
-187	"int"	support.type.pw
-187	")"	punctuation.definition.parameters.end.pw
-187	":"	punctuation.separator.type.pw
-187	"sql.exec"	support.type.output.pw
-187	"{"	punctuation.definition.block.begin.pw
-188	"  INSERT INTO auction_history (room_id, event_type, current_amount, bidder_account_id)"	meta.embedded.block.sql
-189	"  VALUES ("	meta.embedded.block.sql
-189	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-189	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-189	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-189	", "	meta.embedded.block.sql
-189	"'"	meta.embedded.block.sql string.quoted.single.sql
-189	"bid"	meta.embedded.block.sql string.quoted.single.sql
-189	"'"	meta.embedded.block.sql string.quoted.single.sql
-189	", "	meta.embedded.block.sql
-189	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-189	"amount"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-189	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-189	", "	meta.embedded.block.sql
-189	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-189	"bidderAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-189	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-189	")"	meta.embedded.block.sql
-190	"}"	punctuation.definition.block.end.pw
-192	"export"	storage.modifier.pw
-192	"statement"	keyword.declaration.pw
-192	"PostHostMessage"	entity.name.function.pw
-192	"("	punctuation.definition.parameters.begin.pw
-192	"roomID"	variable.parameter.pw
-192	":"	punctuation.separator.type.pw
-192	"int"	support.type.pw
-192	","	punctuation.separator.parameter.pw
-192	"hostAccountID"	variable.parameter.pw
-192	":"	punctuation.separator.type.pw
-192	"string"	support.type.pw
-192	","	punctuation.separator.parameter.pw
-192	"message"	variable.parameter.pw
-192	":"	punctuation.separator.type.pw
-192	"string"	support.type.pw
-192	")"	punctuation.definition.parameters.end.pw
-192	":"	punctuation.separator.type.pw
-192	"sql.exec"	support.type.output.pw
-192	"{"	punctuation.definition.block.begin.pw
-193	"  INSERT INTO auction_history (room_id, event_type, host_account_id, message)"	meta.embedded.block.sql
-194	"  VALUES ("	meta.embedded.block.sql
-194	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-194	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-194	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-194	", "	meta.embedded.block.sql
-194	"'"	meta.embedded.block.sql string.quoted.single.sql
-194	"host_message"	meta.embedded.block.sql string.quoted.single.sql
-194	"'"	meta.embedded.block.sql string.quoted.single.sql
-194	", "	meta.embedded.block.sql
-194	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-194	"hostAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-194	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-194	", "	meta.embedded.block.sql
-194	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-194	"message"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-194	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-194	")"	meta.embedded.block.sql
-195	"}"	punctuation.definition.block.end.pw
-197	"export"	storage.modifier.pw
-197	"statement"	keyword.declaration.pw
-197	"CloseAuctionRoom"	entity.name.function.pw
-197	"("	punctuation.definition.parameters.begin.pw
-197	"roomID"	variable.parameter.pw
-197	":"	punctuation.separator.type.pw
-197	"int"	support.type.pw
-197	","	punctuation.separator.parameter.pw
-197	"hostAccountID"	variable.parameter.pw
-197	":"	punctuation.separator.type.pw
-197	"string"	support.type.pw
-197	")"	punctuation.definition.parameters.end.pw
-197	":"	punctuation.separator.type.pw
-197	"sql.exec"	support.type.output.pw
-197	"{"	punctuation.definition.block.begin.pw
-198	"  UPDATE rooms"	meta.embedded.block.sql
-199	"  SET status = "	meta.embedded.block.sql
-199	"'"	meta.embedded.block.sql string.quoted.single.sql
-199	"closed"	meta.embedded.block.sql string.quoted.single.sql
-199	"'"	meta.embedded.block.sql string.quoted.single.sql
-199	", closed_at = CURRENT_TIMESTAMP"	meta.embedded.block.sql
-200	"  WHERE id = "	meta.embedded.block.sql
-200	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-200	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-200	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-200	" AND creator_account_id = "	meta.embedded.block.sql
-200	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-200	"hostAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-200	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-200	" AND status = "	meta.embedded.block.sql
-200	"'"	meta.embedded.block.sql string.quoted.single.sql
-200	"open"	meta.embedded.block.sql string.quoted.single.sql
-200	"'"	meta.embedded.block.sql string.quoted.single.sql
-201	"}"	punctuation.definition.block.end.pw
+75	"}"	punctuation.definition.block.end.pw
+77	"export"	storage.modifier.pw
+77	"statement"	keyword.declaration.pw
+77	"ListAccountBids"	entity.name.function.pw
+77	"("	punctuation.definition.parameters.begin.pw
+77	"accountID"	variable.parameter.pw
+77	":"	punctuation.separator.type.pw
+77	"string"	support.type.pw
+77	")"	punctuation.definition.parameters.end.pw
+77	":"	punctuation.separator.type.pw
+77	"sql.many"	support.type.output.pw
+77	"<"	punctuation.definition.typeparameters.begin.pw
+77	"AccountBid"	entity.name.type.pw
+77	">"	punctuation.definition.typeparameters.end.pw
+77	"{"	punctuation.definition.block.begin.pw
+78	"  SELECT"	meta.embedded.block.sql
+79	"    bid.id,"	meta.embedded.block.sql
+80	"    room.id AS roomID,"	meta.embedded.block.sql
+81	"    room.title AS roomTitle,"	meta.embedded.block.sql
+82	"    room.subject,"	meta.embedded.block.sql
+83	"    room.status AS roomStatus,"	meta.embedded.block.sql
+84	"    bid.current_amount AS amount,"	meta.embedded.block.sql
+85	"    bid.created_at AS createdAt,"	meta.embedded.block.sql
+86	"    bid.current_amount = ("	meta.embedded.block.sql
+87	"      SELECT MAX(other.current_amount)"	meta.embedded.block.sql
+88	"      FROM auction_history AS other"	meta.embedded.block.sql
+89	"      WHERE other.room_id = bid.room_id AND other.event_type = "	meta.embedded.block.sql
+89	"'"	meta.embedded.block.sql string.quoted.single.sql
+89	"bid"	meta.embedded.block.sql string.quoted.single.sql
+89	"'"	meta.embedded.block.sql string.quoted.single.sql
+90	"    ) AS isHighest"	meta.embedded.block.sql
+91	"  FROM auction_history AS bid"	meta.embedded.block.sql
+92	"  JOIN rooms AS room"	meta.embedded.block.sql
+93	"    ON room.id = bid.room_id"	meta.embedded.block.sql
+94	"  WHERE bid.event_type = "	meta.embedded.block.sql
+94	"'"	meta.embedded.block.sql string.quoted.single.sql
+94	"bid"	meta.embedded.block.sql string.quoted.single.sql
+94	"'"	meta.embedded.block.sql string.quoted.single.sql
+94	" AND bid.bidder_account_id = "	meta.embedded.block.sql
+94	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+94	"accountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+94	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+95	"  ORDER BY bid.created_at DESC, bid.id DESC"	meta.embedded.block.sql
+96	"}"	punctuation.definition.block.end.pw
+98	"export"	storage.modifier.pw
+98	"statement"	keyword.declaration.pw
+98	"CreateRoom"	entity.name.function.pw
+98	"("	punctuation.definition.parameters.begin.pw
+98	"creatorAccountID"	variable.parameter.pw
+98	":"	punctuation.separator.type.pw
+98	"string"	support.type.pw
+98	","	punctuation.separator.parameter.pw
+98	"title"	variable.parameter.pw
+98	":"	punctuation.separator.type.pw
+98	"string"	support.type.pw
+98	","	punctuation.separator.parameter.pw
+98	"subject"	variable.parameter.pw
+98	":"	punctuation.separator.type.pw
+98	"string"	support.type.pw
+98	","	punctuation.separator.parameter.pw
+98	"subjectDescription"	variable.parameter.pw
+98	":"	punctuation.separator.type.pw
+98	"string"	support.type.pw
+98	","	punctuation.separator.parameter.pw
+98	"startingAmount"	variable.parameter.pw
+98	":"	punctuation.separator.type.pw
+98	"int"	support.type.pw
+98	")"	punctuation.definition.parameters.end.pw
+98	":"	punctuation.separator.type.pw
+98	"sql.one"	support.type.output.pw
+98	"<"	punctuation.definition.typeparameters.begin.pw
+98	"CreatedRoom"	entity.name.type.pw
+98	">"	punctuation.definition.typeparameters.end.pw
+98	"{"	punctuation.definition.block.begin.pw
+99	"  INSERT INTO rooms (creator_account_id, title, subject, subject_description, starting_amount)"	meta.embedded.block.sql
+100	"  VALUES ("	meta.embedded.block.sql
+100	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+100	"creatorAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+100	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+100	", "	meta.embedded.block.sql
+100	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+100	"title"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+100	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+100	", "	meta.embedded.block.sql
+100	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+100	"subject"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+100	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+100	", "	meta.embedded.block.sql
+100	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+100	"subjectDescription"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+100	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+100	", "	meta.embedded.block.sql
+100	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+100	"startingAmount"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+100	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+100	")"	meta.embedded.block.sql
+101	"  RETURNING id"	meta.embedded.block.sql
+102	"}"	punctuation.definition.block.end.pw
+104	"export"	storage.modifier.pw
+104	"statement"	keyword.declaration.pw
+104	"JoinRoom"	entity.name.function.pw
+104	"("	punctuation.definition.parameters.begin.pw
+104	"roomID"	variable.parameter.pw
+104	":"	punctuation.separator.type.pw
+104	"int"	support.type.pw
+104	","	punctuation.separator.parameter.pw
+104	"accountID"	variable.parameter.pw
+104	":"	punctuation.separator.type.pw
+104	"string"	support.type.pw
+104	")"	punctuation.definition.parameters.end.pw
+104	":"	punctuation.separator.type.pw
+104	"sql.exec"	support.type.output.pw
+104	"{"	punctuation.definition.block.begin.pw
+105	"  INSERT INTO room_participants (room_id, account_id)"	meta.embedded.block.sql
+106	"  SELECT id, "	meta.embedded.block.sql
+106	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+106	"accountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+106	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+107	"  FROM rooms"	meta.embedded.block.sql
+108	"  WHERE id = "	meta.embedded.block.sql
+108	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+108	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+108	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+108	" AND status = "	meta.embedded.block.sql
+108	"'"	meta.embedded.block.sql string.quoted.single.sql
+108	"open"	meta.embedded.block.sql string.quoted.single.sql
+108	"'"	meta.embedded.block.sql string.quoted.single.sql
+108	" AND creator_account_id <> "	meta.embedded.block.sql
+108	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+108	"accountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+108	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+109	"  ON CONFLICT (room_id, account_id) DO NOTHING"	meta.embedded.block.sql
+110	"}"	punctuation.definition.block.end.pw
+112	"export"	storage.modifier.pw
+112	"statement"	keyword.declaration.pw
+112	"ListOpenRooms"	entity.name.function.pw
+112	"("	punctuation.definition.parameters.begin.pw
+112	"viewerAccountID"	variable.parameter.pw
+112	":"	punctuation.separator.type.pw
+112	"string"	support.type.pw
+112	")"	punctuation.definition.parameters.end.pw
+112	":"	punctuation.separator.type.pw
+112	"sql.many"	support.type.output.pw
+112	"<"	punctuation.definition.typeparameters.begin.pw
+112	"LobbyRoom"	entity.name.type.pw
+112	">"	punctuation.definition.typeparameters.end.pw
+112	"{"	punctuation.definition.block.begin.pw
+113	"  SELECT"	meta.embedded.block.sql
+114	"    room.id,"	meta.embedded.block.sql
+115	"    room.creator_account_id AS creatorAccountID,"	meta.embedded.block.sql
+116	"    creator.display_name AS creatorDisplayName,"	meta.embedded.block.sql
+117	"    room.title,"	meta.embedded.block.sql
+118	"    room.subject,"	meta.embedded.block.sql
+119	"    room.subject_description AS subjectDescription,"	meta.embedded.block.sql
+120	"    room.status,"	meta.embedded.block.sql
+121	"    room.starting_amount AS startingAmount,"	meta.embedded.block.sql
+122	"    room.created_at AS createdAt,"	meta.embedded.block.sql
+123	"    COUNT(participant.account_id) AS participantCount,"	meta.embedded.block.sql
+124	"    room.creator_account_id = "	meta.embedded.block.sql
+124	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+124	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+124	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+124	" AS isCreator,"	meta.embedded.block.sql
+125	"    EXISTS ("	meta.embedded.block.sql
+126	"      SELECT 1"	meta.embedded.block.sql
+127	"      FROM room_participants AS viewer_participation"	meta.embedded.block.sql
+128	"      WHERE"	meta.embedded.block.sql
+129	"        viewer_participation.room_id = room.id"	meta.embedded.block.sql
+130	"        AND viewer_participation.account_id = "	meta.embedded.block.sql
+130	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+130	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+130	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+131	"    ) AS isParticipant"	meta.embedded.block.sql
+132	"  FROM rooms AS room"	meta.embedded.block.sql
+133	"  JOIN accounts AS creator"	meta.embedded.block.sql
+134	"    ON creator.id = room.creator_account_id"	meta.embedded.block.sql
+135	"  LEFT JOIN room_participants AS participant"	meta.embedded.block.sql
+136	"    ON participant.room_id = room.id"	meta.embedded.block.sql
+137	"  WHERE room.status = "	meta.embedded.block.sql
+137	"'"	meta.embedded.block.sql string.quoted.single.sql
+137	"open"	meta.embedded.block.sql string.quoted.single.sql
+137	"'"	meta.embedded.block.sql string.quoted.single.sql
+138	"  GROUP BY"	meta.embedded.block.sql
+139	"    room.id,"	meta.embedded.block.sql
+140	"    room.creator_account_id,"	meta.embedded.block.sql
+141	"    creator.display_name,"	meta.embedded.block.sql
+142	"    room.title,"	meta.embedded.block.sql
+143	"    room.subject,"	meta.embedded.block.sql
+144	"    room.subject_description,"	meta.embedded.block.sql
+145	"    room.status,"	meta.embedded.block.sql
+146	"    room.starting_amount,"	meta.embedded.block.sql
+147	"    room.created_at"	meta.embedded.block.sql
+148	"  ORDER BY room.created_at DESC, room.id DESC"	meta.embedded.block.sql
+149	"}"	punctuation.definition.block.end.pw
+151	"export"	storage.modifier.pw
+151	"statement"	keyword.declaration.pw
+151	"GetAuctionRoom"	entity.name.function.pw
+151	"("	punctuation.definition.parameters.begin.pw
+151	"roomID"	variable.parameter.pw
+151	":"	punctuation.separator.type.pw
+151	"int"	support.type.pw
+151	","	punctuation.separator.parameter.pw
+151	"viewerAccountID"	variable.parameter.pw
+151	":"	punctuation.separator.type.pw
+151	"string"	support.type.pw
+151	")"	punctuation.definition.parameters.end.pw
+151	":"	punctuation.separator.type.pw
+151	"sql.optional"	support.type.output.pw
+151	"<"	punctuation.definition.typeparameters.begin.pw
+151	"AuctionRoom"	entity.name.type.pw
+151	">"	punctuation.definition.typeparameters.end.pw
+151	"{"	punctuation.definition.block.begin.pw
+152	"  SELECT"	meta.embedded.block.sql
+153	"    room.id,"	meta.embedded.block.sql
+154	"    room.creator_account_id AS creatorAccountID,"	meta.embedded.block.sql
+155	"    creator.display_name AS creatorName,"	meta.embedded.block.sql
+156	"    room.title,"	meta.embedded.block.sql
+157	"    room.subject,"	meta.embedded.block.sql
+158	"    room.subject_description AS subjectDescription,"	meta.embedded.block.sql
+159	"    room.status,"	meta.embedded.block.sql
+160	"    room.starting_amount AS startingAmount,"	meta.embedded.block.sql
+161	"    COALESCE("	meta.embedded.block.sql
+162	"      ("	meta.embedded.block.sql
+163	"        SELECT MAX(history.current_amount)"	meta.embedded.block.sql
+164	"        FROM auction_history AS history"	meta.embedded.block.sql
+165	"        WHERE history.room_id = room.id AND history.event_type = "	meta.embedded.block.sql
+165	"'"	meta.embedded.block.sql string.quoted.single.sql
+165	"bid"	meta.embedded.block.sql string.quoted.single.sql
+165	"'"	meta.embedded.block.sql string.quoted.single.sql
+166	"      ), room.starting_amount"	meta.embedded.block.sql
+167	"    ) AS currentAmount,"	meta.embedded.block.sql
+168	"    EXISTS ("	meta.embedded.block.sql
+169	"      SELECT 1"	meta.embedded.block.sql
+170	"      FROM auction_history AS winning_bid"	meta.embedded.block.sql
+171	"      WHERE winning_bid.room_id = room.id AND winning_bid.event_type = "	meta.embedded.block.sql
+171	"'"	meta.embedded.block.sql string.quoted.single.sql
+171	"bid"	meta.embedded.block.sql string.quoted.single.sql
+171	"'"	meta.embedded.block.sql string.quoted.single.sql
+172	"    ) AS hasWinningBid,"	meta.embedded.block.sql
+173	"    COALESCE("	meta.embedded.block.sql
+174	"      ("	meta.embedded.block.sql
+175	"        SELECT winning_bidder.display_name"	meta.embedded.block.sql
+176	"        FROM auction_history AS winning_bid"	meta.embedded.block.sql
+177	"        JOIN accounts AS winning_bidder"	meta.embedded.block.sql
+178	"          ON winning_bidder.id = winning_bid.bidder_account_id"	meta.embedded.block.sql
+179	"        WHERE winning_bid.room_id = room.id AND winning_bid.event_type = "	meta.embedded.block.sql
+179	"'"	meta.embedded.block.sql string.quoted.single.sql
+179	"bid"	meta.embedded.block.sql string.quoted.single.sql
+179	"'"	meta.embedded.block.sql string.quoted.single.sql
+180	"        ORDER BY winning_bid.current_amount DESC, winning_bid.id DESC"	meta.embedded.block.sql
+181	"        LIMIT 1"	meta.embedded.block.sql
+182	"      ), "	meta.embedded.block.sql
+182	"'"	meta.embedded.block.sql string.quoted.single.sql
+182	"'"	meta.embedded.block.sql string.quoted.single.sql
+183	"    ) AS winningBidderName,"	meta.embedded.block.sql
+184	"    room.created_at AS createdAt,"	meta.embedded.block.sql
+185	"    ("	meta.embedded.block.sql
+186	"      SELECT COUNT(*)"	meta.embedded.block.sql
+187	"      FROM room_participants AS participant_count"	meta.embedded.block.sql
+188	"      WHERE participant_count.room_id = room.id"	meta.embedded.block.sql
+189	"    ) AS participantCount,"	meta.embedded.block.sql
+190	"    room.creator_account_id = "	meta.embedded.block.sql
+190	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+190	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+190	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+190	" AS viewerIsCreator,"	meta.embedded.block.sql
+191	"    EXISTS ("	meta.embedded.block.sql
+192	"      SELECT 1"	meta.embedded.block.sql
+193	"      FROM room_participants AS viewer_participation"	meta.embedded.block.sql
+194	"      WHERE"	meta.embedded.block.sql
+195	"        viewer_participation.room_id = room.id"	meta.embedded.block.sql
+196	"        AND viewer_participation.account_id = "	meta.embedded.block.sql
+196	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+196	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+196	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+197	"    ) AS viewerIsParticipant"	meta.embedded.block.sql
+198	"  FROM rooms AS room"	meta.embedded.block.sql
+199	"  JOIN accounts AS creator"	meta.embedded.block.sql
+200	"    ON creator.id = room.creator_account_id"	meta.embedded.block.sql
+201	"  WHERE room.id = "	meta.embedded.block.sql
+201	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+201	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+201	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+202	"}"	punctuation.definition.block.end.pw
+204	"export"	storage.modifier.pw
+204	"statement"	keyword.declaration.pw
+204	"ListAuctionHistory"	entity.name.function.pw
+204	"("	punctuation.definition.parameters.begin.pw
+204	"roomID"	variable.parameter.pw
+204	":"	punctuation.separator.type.pw
+204	"int"	support.type.pw
+204	")"	punctuation.definition.parameters.end.pw
+204	":"	punctuation.separator.type.pw
+204	"sql.many"	support.type.output.pw
+204	"<"	punctuation.definition.typeparameters.begin.pw
+204	"AuctionEvent"	entity.name.type.pw
+204	">"	punctuation.definition.typeparameters.end.pw
+204	"{"	punctuation.definition.block.begin.pw
+205	"  SELECT"	meta.embedded.block.sql
+206	"    history.id,"	meta.embedded.block.sql
+207	"    history.event_type AS eventType,"	meta.embedded.block.sql
+208	"    COALESCE(history.current_amount, 0) AS amount,"	meta.embedded.block.sql
+209	"    author.display_name AS authorName,"	meta.embedded.block.sql
+210	"    COALESCE(history.message, "	meta.embedded.block.sql
+210	"'"	meta.embedded.block.sql string.quoted.single.sql
+210	"'"	meta.embedded.block.sql string.quoted.single.sql
+210	") AS message,"	meta.embedded.block.sql
+211	"    history.created_at AS createdAt"	meta.embedded.block.sql
+212	"  FROM auction_history AS history"	meta.embedded.block.sql
+213	"  JOIN accounts AS author"	meta.embedded.block.sql
+214	"    ON author.id = COALESCE(history.bidder_account_id, history.host_account_id)"	meta.embedded.block.sql
+215	"  WHERE history.room_id = "	meta.embedded.block.sql
+215	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+215	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+215	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+216	"  ORDER BY history.id ASC"	meta.embedded.block.sql
+217	"}"	punctuation.definition.block.end.pw
+219	"export"	storage.modifier.pw
+219	"statement"	keyword.declaration.pw
+219	"PlaceBid"	entity.name.function.pw
+219	"("	punctuation.definition.parameters.begin.pw
+219	"roomID"	variable.parameter.pw
+219	":"	punctuation.separator.type.pw
+219	"int"	support.type.pw
+219	","	punctuation.separator.parameter.pw
+219	"bidderAccountID"	variable.parameter.pw
+219	":"	punctuation.separator.type.pw
+219	"string"	support.type.pw
+219	","	punctuation.separator.parameter.pw
+219	"amount"	variable.parameter.pw
+219	":"	punctuation.separator.type.pw
+219	"int"	support.type.pw
+219	")"	punctuation.definition.parameters.end.pw
+219	":"	punctuation.separator.type.pw
+219	"sql.exec"	support.type.output.pw
+219	"{"	punctuation.definition.block.begin.pw
+220	"  INSERT INTO auction_history (room_id, event_type, current_amount, bidder_account_id)"	meta.embedded.block.sql
+221	"  VALUES ("	meta.embedded.block.sql
+221	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+221	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+221	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+221	", "	meta.embedded.block.sql
+221	"'"	meta.embedded.block.sql string.quoted.single.sql
+221	"bid"	meta.embedded.block.sql string.quoted.single.sql
+221	"'"	meta.embedded.block.sql string.quoted.single.sql
+221	", "	meta.embedded.block.sql
+221	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+221	"amount"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+221	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+221	", "	meta.embedded.block.sql
+221	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+221	"bidderAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+221	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+221	")"	meta.embedded.block.sql
+222	"}"	punctuation.definition.block.end.pw
+224	"export"	storage.modifier.pw
+224	"statement"	keyword.declaration.pw
+224	"PostHostMessage"	entity.name.function.pw
+224	"("	punctuation.definition.parameters.begin.pw
+224	"roomID"	variable.parameter.pw
+224	":"	punctuation.separator.type.pw
+224	"int"	support.type.pw
+224	","	punctuation.separator.parameter.pw
+224	"hostAccountID"	variable.parameter.pw
+224	":"	punctuation.separator.type.pw
+224	"string"	support.type.pw
+224	","	punctuation.separator.parameter.pw
+224	"message"	variable.parameter.pw
+224	":"	punctuation.separator.type.pw
+224	"string"	support.type.pw
+224	")"	punctuation.definition.parameters.end.pw
+224	":"	punctuation.separator.type.pw
+224	"sql.exec"	support.type.output.pw
+224	"{"	punctuation.definition.block.begin.pw
+225	"  INSERT INTO auction_history (room_id, event_type, host_account_id, message)"	meta.embedded.block.sql
+226	"  VALUES ("	meta.embedded.block.sql
+226	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+226	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+226	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+226	", "	meta.embedded.block.sql
+226	"'"	meta.embedded.block.sql string.quoted.single.sql
+226	"host_message"	meta.embedded.block.sql string.quoted.single.sql
+226	"'"	meta.embedded.block.sql string.quoted.single.sql
+226	", "	meta.embedded.block.sql
+226	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+226	"hostAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+226	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+226	", "	meta.embedded.block.sql
+226	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+226	"message"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+226	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+226	")"	meta.embedded.block.sql
+227	"}"	punctuation.definition.block.end.pw
+229	"export"	storage.modifier.pw
+229	"statement"	keyword.declaration.pw
+229	"CloseAuctionRoom"	entity.name.function.pw
+229	"("	punctuation.definition.parameters.begin.pw
+229	"roomID"	variable.parameter.pw
+229	":"	punctuation.separator.type.pw
+229	"int"	support.type.pw
+229	","	punctuation.separator.parameter.pw
+229	"hostAccountID"	variable.parameter.pw
+229	":"	punctuation.separator.type.pw
+229	"string"	support.type.pw
+229	")"	punctuation.definition.parameters.end.pw
+229	":"	punctuation.separator.type.pw
+229	"sql.exec"	support.type.output.pw
+229	"{"	punctuation.definition.block.begin.pw
+230	"  UPDATE rooms"	meta.embedded.block.sql
+231	"  SET status = "	meta.embedded.block.sql
+231	"'"	meta.embedded.block.sql string.quoted.single.sql
+231	"closed"	meta.embedded.block.sql string.quoted.single.sql
+231	"'"	meta.embedded.block.sql string.quoted.single.sql
+231	", closed_at = CURRENT_TIMESTAMP"	meta.embedded.block.sql
+232	"  WHERE id = "	meta.embedded.block.sql
+232	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+232	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+232	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+232	" AND creator_account_id = "	meta.embedded.block.sql
+232	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+232	"hostAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+232	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+232	" AND status = "	meta.embedded.block.sql
+232	"'"	meta.embedded.block.sql string.quoted.single.sql
+232	"open"	meta.embedded.block.sql string.quoted.single.sql
+232	"'"	meta.embedded.block.sql string.quoted.single.sql
+233	"}"	punctuation.definition.block.end.pw
 
 ## examples/auction/queries/users.pw.sql [source.pw.sql]
 1	"package"	keyword.control.import.pw
