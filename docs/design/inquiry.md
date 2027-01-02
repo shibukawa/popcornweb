@@ -1,6 +1,6 @@
 # 設計: 操作の中から人に尋ねる (pw.Confirm / pw.Choose / pw.Ask / pw.Visit)
 
-Status: Draft (2027-01-02)
+Status: Accepted (2027-01-02。§5 の確認のページと §6 の `ConfirmInBrowser` は推奨のとおりに決めた)
 関連: [設計 §4 (A)](./mcp-first-architecture.md)、[仕様の基準線 §1.4・§1.6](./mcp-spec-baseline.md)、[ページのサインイン要否](./page-access.md)、[ガイド: Personal Agents](../../website/src/content/docs/guides/mcp/personal-agents.md)
 
 ## 1. きっかけ
