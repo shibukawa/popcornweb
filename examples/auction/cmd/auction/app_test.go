@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -181,6 +182,29 @@ func (b *browser) submit(path, operation string, fields url.Values) (int, string
 	return b.read(b.client.Do(request))
 }
 
+var inquiryForm = regexp.MustCompile(`<form method="post" action="(/_inquiry/[^"]+)"><input type="hidden" name="key" value="([^"]+)">`)
+
+// answer answers the confirmation page a tool sent the browser to, which a
+// person reads before a bid or closing a room, and follows where it leads.
+func (b *browser) answer(page, answer string) (int, string) {
+	b.t.Helper()
+	match := inquiryForm.FindStringSubmatch(page)
+	if match == nil {
+		b.t.Fatalf("not a confirmation page:\n%s", page)
+	}
+	fields := url.Values{"key": {match[2]}, "answer": {answer}}
+	request, err := http.NewRequest(http.MethodPost, b.base+match[1], strings.NewReader(fields.Encode()))
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	request.Header.Set("Accept", "text/html")
+	request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	// The page checks the answer came from the site's configured origin,
+	// which the test server runs beside rather than on.
+	request.Header.Set("Origin", origin)
+	return b.read(b.client.Do(request))
+}
+
 // A host opens a room, a bidder joins and bids, and the host closes it. Every
 // step is a form on a page that runs a tool and redirects back, and the page
 // that comes back is a fresh load of the Resources.
@@ -250,9 +274,19 @@ func TestAuctionInTheBrowser(t *testing.T) {
 		!strings.Contains(page, "bid above the current amount of $10.50") {
 		t.Errorf("a bid at the current amount: %d\n%s", status, page)
 	}
+	// A bid is money, so the form sends bob to the site's confirmation page
+	// first. Declining it places nothing and returns him to the room.
+	status, page = bob.submit("/rooms/1", "rooms.bid", url.Values{"room_id": {"1"}, "amount": {"12"}})
+	if status != http.StatusOK || !strings.Contains(page, "Bid $12.00 on") || !strings.Contains(page, "A bid cannot be withdrawn.") {
+		t.Fatalf("the bid's confirmation page: %d\n%s", status, page)
+	}
+	if status, page := bob.answer(page, "decline"); status != http.StatusOK || strings.Contains(page, "Bid by Bob") || !strings.Contains(page, `value="rooms.bid"`) {
+		t.Fatalf("after declining the bid: %d\n%s", status, page)
+	}
 	// The room's activity is a live feed, which a document request renders in
-	// full: the bid is in the page that comes back.
-	if status, page := bob.submit("/rooms/1", "rooms.bid", url.Values{"room_id": {"1"}, "amount": {"12"}}); status != http.StatusOK ||
+	// full: the bid is in the page that comes back once bob confirms.
+	_, page = bob.submit("/rooms/1", "rooms.bid", url.Values{"room_id": {"1"}, "amount": {"12"}})
+	if status, page := bob.answer(page, "accept"); status != http.StatusOK ||
 		!strings.Contains(page, "Bid by Bob") || !strings.Contains(page, `$12<span class="text-2xl sm:text-3xl">.00</span>`) {
 		t.Fatalf("after rooms.bid: %d\n%s", status, page)
 	}
@@ -274,7 +308,12 @@ func TestAuctionInTheBrowser(t *testing.T) {
 	if status, page := alice.submit("/rooms/1", "rooms.message", url.Values{"room_id": {"1"}, "message": {"Going once"}}); status != http.StatusOK {
 		t.Fatalf("after rooms.message: %d\n%s", status, page)
 	}
+	// Closing cannot be undone, so alice confirms it, told who wins.
 	status, page = alice.submit("/rooms/1", "rooms.close", url.Values{"room_id": {"1"}})
+	if status != http.StatusOK || !strings.Contains(page, "Bob wins at $12.00.") {
+		t.Fatalf("the close's confirmation page: %d\n%s", status, page)
+	}
+	status, page = alice.answer(page, "accept")
 	if status != http.StatusOK || !strings.Contains(page, "Bob won the lot") || !strings.Contains(page, "Going once") ||
 		!strings.Contains(page, `data-room-status="closed"`) || strings.Contains(page, `value="rooms.close"`) {
 		t.Fatalf("after rooms.close: %d\n%s", status, page)
@@ -447,6 +486,32 @@ func TestAgentOverMCP(t *testing.T) {
 		t.Errorf("the host bidding in their own room: %+v", refused)
 	}
 
+	// A bid is money, so an agent cannot agree to one: it is sent back with
+	// the page where the person confirms, and its repeat of the same call
+	// goes through once they have.
+	bob := signIn(t, server, "bob")
+	bob.submit("/rooms/1", "rooms.join", url.Values{"room_id": {"1"}})
+	bobsAgent := pwtest.NewAgent(t, signedInAgent{bob}, "/mcp")
+	asked := callOperation(t, bobsAgent, tools, "rooms.bid", `{"room_id":1,"amount":"6"}`)
+	var inquiry struct {
+		Inquiry struct{ URL, Summary string }
+	}
+	if err := json.Unmarshal(asked.Structured, &inquiry); err != nil || !asked.IsError ||
+		!strings.HasPrefix(inquiry.Inquiry.URL, origin+"/_inquiry/") || inquiry.Inquiry.Summary != "Bid $6.00 on Lamp" {
+		t.Fatalf("the agent's bid: %+v", asked)
+	}
+	_, page := bob.get(strings.TrimPrefix(inquiry.Inquiry.URL, origin))
+	if status, page := bob.answer(page, "accept"); status != http.StatusOK || !strings.Contains(page, "Confirmed") {
+		t.Fatalf("bob confirming the agent's bid: %d\n%s", status, page)
+	}
+	if placed := callOperation(t, bobsAgent, tools, "rooms.bid", `{"room_id":1,"amount":"6"}`); placed.IsError || placed.Text != "Bid $6.00 in auction room 1." {
+		t.Fatalf("the agent's bid once confirmed: %+v", placed)
+	}
+	// The confirmation was for that one call.
+	if again := callOperation(t, bobsAgent, tools, "rooms.bid", `{"room_id":1,"amount":"7"}`); !again.IsError || !strings.Contains(string(again.Structured), "/_inquiry/") {
+		t.Errorf("a second bid without asking: %+v", again)
+	}
+
 	if read := agent.Read(origin + "/_r/rooms"); !strings.Contains(string(read.Data), `"title":"From an agent"`) ||
 		!strings.Contains(string(read.Data), `"viewerIsCreator":true`) {
 		t.Errorf("resources/read rooms: %+v %s", read, read.Data)
@@ -472,7 +537,8 @@ func TestYourBids(t *testing.T) {
 	if status, page := bob.submit("/rooms/1", "rooms.join", url.Values{"room_id": {"1"}}); status != http.StatusOK {
 		t.Fatalf("join: %d\n%s", status, page)
 	}
-	if status, page := bob.submit("/rooms/1", "rooms.bid", url.Values{"room_id": {"1"}, "amount": {"5"}}); status != http.StatusOK {
+	_, page := bob.submit("/rooms/1", "rooms.bid", url.Values{"room_id": {"1"}, "amount": {"5"}})
+	if status, page := bob.answer(page, "accept"); status != http.StatusOK {
 		t.Fatalf("bid: %d\n%s", status, page)
 	}
 	if _, page := bob.get("/"); !strings.Contains(page, `href="/me/bids"`) {

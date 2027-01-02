@@ -168,6 +168,10 @@ func TestScanCapabilitiesRefusesWhatBreaksTheTreeRules(t *testing.T) {
 			"types.go":  toolTypes,
 			"retire.go": signature("func Retire(ctx context.Context, in RetireInput) (UserDetail, error) { return UserDetail{}, nil }\nvar RetireOptions = pw.ToolOptions{Page: \"users/{id}\"}"),
 		}, "RetireOptions.Page must be a path of this site's page tree"},
+		{"a resource that asks the person", KindResource, map[string]string{
+			"types.go": toolTypes,
+			"get.go":   signature("const GetURI = \"users/{id}\"\nfunc Get(ctx context.Context, in RetireInput) (UserDetail, error) { return UserDetail{}, pw.Confirm(ctx, pw.Confirmation{}) }"),
+		}, "a Resource cannot call pw.Confirm"},
 		{"a resource option on a tool", KindTool, map[string]string{
 			"types.go":  toolTypes,
 			"retire.go": signature("func Retire(ctx context.Context, in RetireInput) (UserDetail, error) { return UserDetail{}, nil }\nvar RetireOptions = pw.ToolOptions{Public: true}"),
@@ -177,6 +181,32 @@ func TestScanCapabilitiesRefusesWhatBreaksTheTreeRules(t *testing.T) {
 			_, err := ScanCapabilities(writeTree(t, testCase.files), testCase.kind, "users")
 			if err == nil || !strings.Contains(err.Error(), testCase.wantErr) {
 				t.Errorf("error %v, want one containing %q", err, testCase.wantErr)
+			}
+		})
+	}
+}
+
+// A tool that calls pw.Confirm in its file asks the person, under whatever
+// name the file imports pw, and one that only mentions another Confirm does
+// not.
+func TestScanCapabilitiesSeesConfirm(t *testing.T) {
+	for _, testCase := range []struct {
+		name string
+		body string
+		asks bool
+	}{
+		{"pw.Confirm", "import (\n\t\"context\"\n\n\t\"github.com/shibukawa/popcornweb/pw\"\n)\n\nfunc Retire(ctx context.Context, in RetireInput) (UserDetail, error) {\n\treturn UserDetail{}, pw.Confirm(ctx, pw.Confirmation{Summary: \"Retire\"})\n}\n", true},
+		{"a renamed import, from a helper", "import (\n\t\"context\"\n\n\tweb \"github.com/shibukawa/popcornweb/pw\"\n)\n\nfunc Retire(ctx context.Context, in RetireInput) (UserDetail, error) { return UserDetail{}, ask(ctx) }\n\nfunc ask(ctx context.Context) error { return web.Confirm(ctx, web.Confirmation{}) }\n", true},
+		{"another package's Confirm", "import (\n\t\"context\"\n\n\tpw \"example.com/other\"\n)\n\nfunc Retire(ctx context.Context, in RetireInput) (UserDetail, error) { return UserDetail{}, pw.Confirm(ctx) }\n", false},
+	} {
+		t.Run(testCase.name, func(t *testing.T) {
+			dir := writeTree(t, map[string]string{"types.go": toolTypes, "retire.go": "package users\n\n" + testCase.body})
+			capabilities, err := ScanCapabilities(dir, KindTool, "users")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if capabilities[0].Asks != testCase.asks {
+				t.Errorf("Asks %t, want %t", capabilities[0].Asks, testCase.asks)
 			}
 		})
 	}

@@ -40,7 +40,8 @@ func DispatchOperations(w http.ResponseWriter, r *http.Request, operations ...st
 		WriteProblem(w, r, BadRequest(Problem{Code: "invalid_form", Message: "the form could not be read"}, err))
 		return
 	}
-	next, err := pwruntime.CallFormOperation(r.Context(), operations, ActionSelector(r, ActionSelectorField), r.PostForm)
+	ctx := pwruntime.WithFormInquiry(r.Context(), r.URL.RequestURI())
+	next, err := pwruntime.CallFormOperation(ctx, operations, ActionSelector(r, ActionSelectorField), r.PostForm)
 	if err != nil {
 		WriteProblem(w, r, err)
 		return

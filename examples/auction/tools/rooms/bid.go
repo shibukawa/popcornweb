@@ -22,9 +22,9 @@ type BidInput struct {
 
 // BidOptions: a bid adds to the room's history and loses nothing, but it
 // commits the caller, so it is not idempotent. It cannot be taken back
-// either, so a personal agent asks the person to approve each one, and its
-// own scope keeps it out of the bundle the other room tools share.
-var BidOptions = pw.ToolOptions{Title: "Bid in an auction room", Scope: "rooms:bid", Approval: true, Effect: pw.EffectAdditive, ClosedWorld: true, Authorize: viewer.SignedIn, Page: "/rooms/{roomId}"}
+// either, so Bid asks the person to confirm each one, and its own scope keeps
+// it out of the bundle the other room tools share.
+var BidOptions = pw.ToolOptions{Title: "Bid in an auction room", Scope: "rooms:bid", Effect: pw.EffectAdditive, ClosedWorld: true, Authorize: viewer.SignedIn, Page: "/rooms/{roomId}"}
 
 // Bid places a bid in an open room the caller joined. The bid has to exceed
 // the room's current amount, which rooms.get reports.
@@ -42,6 +42,15 @@ func Bid(ctx context.Context, in BidInput) (pw.ToolResult[Changed], error) {
 	}
 	if amount <= room.CurrentAmount {
 		return pw.ToolResult[Changed]{}, pw.ToolFailure("bid above the current amount of " + formatCents(room.CurrentAmount))
+	}
+	// A bid is money the person owes if they win, so only they may agree to
+	// it, on the site's own page, and only once the bid is one the room takes.
+	if err := pw.Confirm(ctx, pw.Confirmation{
+		Summary:   "Bid " + formatCents(amount) + " on " + room.Subject,
+		Detail:    "In auction room " + strconv.Itoa(in.RoomID) + ", " + room.Title + ". The current amount is " + formatCents(room.CurrentAmount) + ". A bid cannot be withdrawn.",
+		InBrowser: true,
+	}); err != nil {
+		return pw.ToolResult[Changed]{}, err
 	}
 	if _, err := queries.PlaceBid(ctx, in.RoomID, user.AccountID, amount); err != nil {
 		if isAuctionConflict(err) {

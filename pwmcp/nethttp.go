@@ -74,6 +74,9 @@ func WriteHTTP(w http.ResponseWriter, response Response) {
 	if response.SessionID != "" {
 		w.Header().Set(HeaderSessionID, response.SessionID)
 	}
+	if response.Location != "" {
+		w.Header().Set("Location", response.Location)
+	}
 	if len(response.Body) > 0 {
 		w.Header().Set("Content-Length", strconv.Itoa(len(response.Body)))
 	}
