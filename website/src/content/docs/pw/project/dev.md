@@ -130,7 +130,10 @@ auto = false
 
 `pw dev` starts a local OpenID Provider when `dev.idp.enabled` is true, injects
 its issuer and credentials into the application process, and stops it with the
-loop. Editing the roster reloads it without a restart.
+loop. The provider listens on loopback, but the application serves it on its own
+origin at `/_pw/idp`, so a browser that can reach the application can sign in —
+through a tunnel too, once `server.origin` names it. Editing the roster reloads
+it without a restart.
 
 ```toml
 [dev.idp]

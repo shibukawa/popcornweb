@@ -386,7 +386,7 @@ func init() {
 			Title:    "operations that need sign-in name no scope",
 			Severity: Warning, DevSeverity: Warning, Scope: Every,
 			Inputs: Config | ProjectFiles, Phase: Doctor,
-			Remedy: "give each Tool, and each Resource that is not Public, a Scope in its Options, so an agent's grant names what it may do",
+			Remedy: "give each Tool and Resource that names an Authorize a Scope in its Options, so an agent's grant names what it may do; one with neither is open to anyone by design and is not reported",
 		},
 	)
 }

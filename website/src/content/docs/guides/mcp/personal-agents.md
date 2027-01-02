@@ -93,8 +93,10 @@ descriptions, yet any token for the site may call it, whatever scopes the person
 granted. The consent page says so in a line of its own, the startup log lists
 such operations when sign-in is on, and `pw check` reports
 them as [PW0439](/appendix/diagnostics/#pw0439-operations-that-need-sign-in-name-no-scope).
-Give every Tool, and every Resource that is not `Public`, a `Scope`, so what an
-agent is granted is what the person was shown.
+Give every operation that names an `Authorize` a `Scope`, so what an agent is
+granted is what the person was shown. An operation with neither is open to
+anyone by design — a Resource read without signing in that is not `Public` only
+because its answer differs per caller, say — and is not reported.
 
 ## Sign-in
 

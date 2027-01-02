@@ -5,8 +5,11 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/shibukawa/popcornweb/internal/devidpmount"
 )
 
 func writeProject(t *testing.T, files map[string]string) string {
@@ -92,7 +95,7 @@ func TestStartDevIdentityProviderInjectsIssuerAndCredentials(t *testing.T) {
 	defer idp.close()
 
 	environ := idp.environ(nil)
-	if len(environ) != 3 {
+	if len(environ) != 4 {
 		t.Fatalf("environ = %v", environ)
 	}
 	var issuer string
@@ -101,7 +104,8 @@ func TestStartDevIdentityProviderInjectsIssuerAndCredentials(t *testing.T) {
 			issuer = value
 		}
 	}
-	if !strings.HasPrefix(issuer, "http://127.0.0.1:") {
+	// With no server.origin, the origin the application resolves in dev.
+	if issuer != "http://localhost:8080/_pw/idp" {
 		t.Fatalf("%s = %q", envIdPIssuer, issuer)
 	}
 	if issuer != idp.server.Issuer() {
@@ -196,39 +200,47 @@ func TestRejectDevelopmentImportsIgnoresAnUnlistableGraph(t *testing.T) {
 	}
 }
 
-// Behind a tunnel the provider names the tunnel's URL, while it listens on
-// loopback at the fixed port the tunnel forwards to.
-func TestDevIdentityProviderNamesAnIssuerBehindATunnel(t *testing.T) {
-	root := writeProject(t, map[string]string{
-		"popcornweb.toml": idpProject + "port = 18391\nissuer = \"https://dev.example.ts.net:8443/\"\n",
-		"devidp.toml":     idpRoster,
-	})
-	config, err := loadProjectConfig(root)
-	if err != nil {
-		t.Fatalf("load: %v", err)
-	}
-	if config.IdP.Issuer != "https://dev.example.ts.net:8443" {
-		t.Fatalf("issuer = %q", config.IdP.Issuer)
-	}
-	idp, err := startDevIdentityProvider(t.Context(), root, config, &bytes.Buffer{})
-	if err != nil {
-		t.Fatalf("start: %v", err)
-	}
-	defer idp.close()
-	if idp.server.Issuer() != "https://dev.example.ts.net:8443" {
-		t.Errorf("provider issuer = %q", idp.server.Issuer())
+// The provider's issuer is the application's origin plus /_pw/idp, which the
+// application forwards to the loopback listener pw dev names. With no
+// server.origin it is the origin the application resolves in dev.
+func TestDevIdentityProviderIsServedOnTheApplicationOrigin(t *testing.T) {
+	for name, tc := range map[string]struct{ configDev, issuer string }{
+		"a tunnel origin": {"[server]\norigin = \"https://dev.example.ts.net/\"\n", "https://dev.example.ts.net/_pw/idp"},
+		"no origin":       {"[server]\nport = 8092\n", "http://localhost:8092/_pw/idp"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := writeProject(t, map[string]string{
+				"popcornweb.toml": idpProject,
+				"config.dev.toml": tc.configDev,
+				"devidp.toml":     idpRoster,
+			})
+			config, err := loadProjectConfig(root)
+			if err != nil {
+				t.Fatalf("load: %v", err)
+			}
+			idp, err := startDevIdentityProvider(t.Context(), root, config, &bytes.Buffer{})
+			if err != nil {
+				t.Fatalf("start: %v", err)
+			}
+			defer idp.close()
+			if idp.server.Issuer() != tc.issuer {
+				t.Errorf("provider issuer = %q, want %q", idp.server.Issuer(), tc.issuer)
+			}
+			want := []string{envIdPIssuer + "=" + tc.issuer, devidpmount.UpstreamVar + "=http://" + idp.server.Addr()}
+			for _, entry := range want {
+				if !slices.Contains(idp.env, entry) {
+					t.Errorf("the application is not handed %s: %v", entry, idp.env)
+				}
+			}
+		})
 	}
 }
 
-func TestLoadProjectConfigRejectsAnIdPIssuerItCannotServe(t *testing.T) {
-	for name, extra := range map[string]string{
-		"a path":        "port = 18391\nissuer = \"https://dev.example.ts.net/idp\"\n",
-		"no scheme":     "port = 18391\nissuer = \"dev.example.ts.net\"\n",
-		"no fixed port": "issuer = \"https://dev.example.ts.net\"\n",
-	} {
-		root := writeProject(t, map[string]string{"popcornweb.toml": idpProject + extra})
-		if _, err := loadProjectConfig(root); err == nil || !strings.Contains(err.Error(), "dev.idp.issuer") {
-			t.Errorf("%s: err = %v", name, err)
-		}
+// dev.idp.issuer named a second URL for a tunnel. The provider is on the
+// application's origin now, so the key is refused with what to set instead.
+func TestLoadProjectConfigRefusesTheRemovedIdPIssuer(t *testing.T) {
+	root := writeProject(t, map[string]string{"popcornweb.toml": idpProject + "port = 18391\nissuer = \"https://dev.example.ts.net:8443\"\n"})
+	if _, err := loadProjectConfig(root); err == nil || !strings.Contains(err.Error(), "dev.idp.issuer was removed") || !strings.Contains(err.Error(), "server.origin") {
+		t.Errorf("err = %v", err)
 	}
 }

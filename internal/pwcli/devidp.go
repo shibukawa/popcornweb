@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	"github.com/shibukawa/popcornweb/contrib/devidp"
+	"github.com/shibukawa/popcornweb/internal/devidpmount"
+	"github.com/shibukawa/popcornweb/internal/pwenv"
 )
 
 // Environment variables the development identity provider injects into the
@@ -32,7 +34,17 @@ type devIdentityProvider struct {
 
 // startDevIdentityProvider runs the development provider and registers one
 // ephemeral client for this pw dev session.
+//
+// The provider listens on loopback, but its issuer is the application's own
+// origin plus /_pw/idp, which the application forwards to the listener in the
+// pwdev build mode. So a browser that reaches the application signs in
+// through the same origin, a tunnel needs one port, and the account identity
+// the issuer is part of does not depend on which port the listener got.
 func startDevIdentityProvider(ctx context.Context, root string, config projectConfig, stdout io.Writer) (*devIdentityProvider, error) {
+	origin, err := developmentOrigin(root)
+	if err != nil {
+		return nil, err
+	}
 	path := filepath.Join(root, filepath.FromSlash(config.IdP.Config))
 	roster, err := devidp.LoadConfig(path)
 	if err != nil {
@@ -42,18 +54,14 @@ func startDevIdentityProvider(ctx context.Context, root string, config projectCo
 		return nil, err
 	}
 	address := "127.0.0.1:" + strconv.Itoa(config.IdP.Port)
-	// Behind a tunnel the provider still listens on loopback, and names the
-	// URL the browser and the application reach it at.
-	if config.IdP.Issuer != "" {
-		roster.Issuer = config.IdP.Issuer
-	}
+	roster.Issuer = origin + devidpmount.Prefix
 	server, err := devidp.Start(ctx, address, roster, devidp.Options{
 		Logf: func(format string, args ...any) { fmt.Fprintf(stdout, format+"\n", args...) },
 	})
 	if err != nil {
 		return nil, err
 	}
-	credentials, err := server.RegisterClient(devidp.ClientSpec{LoopbackRedirects: true})
+	credentials, err := server.RegisterClient(devidp.ClientSpec{LoopbackRedirects: true, RedirectOrigin: origin})
 	if err != nil {
 		_ = server.Close()
 		return nil, err
@@ -65,6 +73,7 @@ func startDevIdentityProvider(ctx context.Context, root string, config projectCo
 			envIdPIssuer + "=" + server.Issuer(),
 			envIdPClientID + "=" + credentials.ID,
 			envIdPClientSecret + "=" + credentials.Secret,
+			devidpmount.UpstreamVar + "=http://" + server.Addr(),
 		},
 	}
 	provider.report(stdout)
@@ -141,6 +150,24 @@ func (p *devIdentityProvider) environ(base []string) []string {
 		base = append(base, entry)
 	}
 	return base
+}
+
+// developmentOrigin is the application's origin in dev, as the application
+// resolves it: server.origin, or http://localhost:<server.port> when that is
+// empty (pwconfig.ServerConfig.ResolvedOrigin).
+func developmentOrigin(root string) (string, error) {
+	loaded, err := loadEnvironmentConfig(root, pwenv.Development, "", nil)
+	if err != nil {
+		return "", fmt.Errorf("reading server.origin for the issuer: %w", err)
+	}
+	if origin := strings.TrimSuffix(strings.TrimSpace(loaded.raw("server.origin")), "/"); origin != "" {
+		return origin, nil
+	}
+	port := strings.TrimSpace(loaded.raw("server.port"))
+	if port == "" {
+		port = "8080"
+	}
+	return "http://localhost:" + port, nil
 }
 
 func idpRosterSample(name string) string {

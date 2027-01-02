@@ -500,7 +500,7 @@ Three things go wrong here: wiring the binary does not actually carry, values th
 - **Severity**: warning
 - **Applies to**: every environment
 - **Reads**: merged configuration, project files
-- **Fix**: give each Tool, and each Resource that is not Public, a Scope in its Options, so an agent's grant names what it may do
+- **Fix**: give each Tool and Resource that names an Authorize a Scope in its Options, so an agent's grant names what it may do; one with neither is open to anyone by design and is not reported
 
 ### PW0440: server.origin is unset outside dev
 

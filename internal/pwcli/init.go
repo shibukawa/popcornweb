@@ -2402,12 +2402,11 @@ func devIdPProjectConfig(options initOptions) string {
 [dev.idp]
 enabled = true
 config = "` + defaultIdPConfig + `"
-# A fixed port keeps the issuer URL stable across restarts, and the issuer is
-# half of what identifies an account: the scaffolded resolver builds an account
-# ID out of the issuer and the subject. On an automatically reserved port every
-# pw dev would hand the same person a new account, and everything stored against
-# the old one would be gone. Change it if something else here already listens.
-port = ` + strconv.Itoa(defaultIdPPort) + `
+# The provider is served on the application's origin at /_pw/idp, and that URL
+# is its issuer, so the account IDs the scaffolded resolver builds out of the
+# issuer stay the same across runs. It listens on a free loopback port the
+# application forwards to; set port only if something outside this project has
+# to reach the listener itself.
 `
 }
 

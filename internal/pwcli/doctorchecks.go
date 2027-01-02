@@ -524,7 +524,11 @@ func (r *checkRun) checkPoppyScopes() {
 			continue
 		}
 		for _, c := range capabilities {
-			if c.Scope == "" && !(c.Kind == pwgen.KindResource && c.Public) {
+			// Only an operation that needs sign-in, by naming an Authorize, is
+			// one a scope would narrow. One with neither is open to anyone by
+			// design, such as a Resource read without signing in that is not
+			// Public only because its answer differs per caller.
+			if c.Scope == "" && c.Authorize && !(c.Kind == pwgen.KindResource && c.Public) {
 				unscoped = append(unscoped, c.ID)
 			}
 		}
@@ -534,7 +538,7 @@ func (r *checkRun) checkPoppyScopes() {
 	}
 	sortStrings(unscoped)
 	r.report(pwcheck.PoppyUnscopedOperation,
-		fmt.Sprintf("%d operations need sign-in and name no scope, so any agent's token may call them: %s",
+		fmt.Sprintf("%d operations need sign-in (they name an Authorize) but no scope, so any agent's signed-in token may call them: %s",
 			len(unscoped), strings.Join(unscoped, ", ")),
 		"server.mcp_authorization_servers")
 }

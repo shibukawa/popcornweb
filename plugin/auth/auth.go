@@ -377,6 +377,9 @@ func Setup(ctx context.Context) (Step, error) {
 			return nil, err
 		}
 	}
+	if config.Server.Enabled || config.usesPasskey() {
+		warnWithoutAccountLookup(ctx)
+	}
 	if instance.poppy != nil {
 		// Operations a Personal Agent Protocol agent is asked to approve
 		// are kept in the same shared backend, so an approval may come back

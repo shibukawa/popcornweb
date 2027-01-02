@@ -235,7 +235,10 @@ type ClientSpec struct {
 	// LoopbackRedirects accepts any loopback callback, which lets a tool
 	// register before it knows the application port or callback path.
 	LoopbackRedirects bool
-	ValidScopes       []string
+	// RedirectOrigin accepts any callback on this origin: the one the
+	// application is reached at, when that is not loopback, such as a tunnel.
+	RedirectOrigin string
+	ValidScopes    []string
 }
 
 type PublicDeviceClientSpec struct {
@@ -278,6 +281,7 @@ func (p *Provider) RegisterClient(spec ClientSpec) (Credentials, error) {
 		RedirectURIs:      append([]string(nil), spec.RedirectURIs...),
 		ValidScopes:       append([]string(nil), spec.ValidScopes...),
 		LoopbackRedirects: spec.LoopbackRedirects,
+		RedirectOrigin:    strings.TrimSuffix(spec.RedirectOrigin, "/"),
 		GrantTypes:        []string{GrantAuthorizationCode},
 	}
 	if err := validateClient(client); err != nil {
@@ -443,6 +447,10 @@ func Start(ctx context.Context, addr string, config Config, options Options) (*S
 	return server, nil
 }
 
+// Addr is the loopback address the server listens on, which differs from the
+// issuer's host when the issuer names a URL something forwards to it.
+func (s *Server) Addr() string { return s.listener.Addr().String() }
+
 // Close stops the listener and destroys provider state.
 func (s *Server) Close() error {
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -518,6 +526,26 @@ func validateRedirectURI(redirect string) error {
 		return errors.New("must not carry a fragment")
 	}
 	return nil
+}
+
+// parseOrigin accepts a scheme and a host, with no path beyond "/".
+func parseOrigin(origin string) (*url.URL, error) {
+	parsed, err := url.Parse(origin)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" ||
+		(parsed.Path != "" && parsed.Path != "/") || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return nil, errors.New("must be a scheme and a host, such as https://dev.example.ts.net")
+	}
+	return parsed, nil
+}
+
+// onOrigin reports whether a redirect target is on the client's registered
+// origin, compared as scheme and host.
+func onOrigin(client *Client, parsed *url.URL) bool {
+	if client.RedirectOrigin == "" {
+		return false
+	}
+	origin, err := url.Parse(client.RedirectOrigin)
+	return err == nil && strings.EqualFold(origin.Scheme, parsed.Scheme) && strings.EqualFold(origin.Host, parsed.Host)
 }
 
 // isLoopbackURL reports whether a redirect target stays on this machine.

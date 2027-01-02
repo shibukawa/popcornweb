@@ -2,12 +2,13 @@ package pwcli
 
 import (
 	"fmt"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+
+	"github.com/shibukawa/popcornweb/internal/devidpmount"
 
 	"github.com/shibukawa/tinybind-go/minitoml"
 )
@@ -18,14 +19,8 @@ const (
 	defaultMigrationDir   = "migrations"
 	defaultIdPConfig      = "devidp.toml"
 	defaultDevLogDir      = ".log"
-	// defaultIdPPort is what the scaffold pins the development provider to. A
-	// reserved port would move on every run, and the issuer it appears in is
-	// part of the account identity the scaffolded resolver derives.
-	defaultIdPPort = 18080
-	// defaultConsolePort sits beside the identity provider's, for the opposite
-	// reason: not because anything derives an identity from it, but because a
-	// console is bookmarked, and a reserved port would hand out a new address
-	// every run.
+	// defaultConsolePort is fixed because a console is bookmarked, and a
+	// reserved port would hand out a new address every run.
 	defaultConsolePort = 18081
 	// defaultImageQuality is libwebp's own default, so a project that sets
 	// nothing gets what the encoder considers reasonable rather than a number
@@ -90,10 +85,6 @@ type idpConfig struct {
 	Enabled bool
 	Config  string
 	Port    int
-	// Issuer is the URL the provider is reached at when that is not its own
-	// listener, such as a tunnel that lets a browser on another machine sign
-	// in. Empty is the listener's address.
-	Issuer string
 }
 
 // otelConfig selects the telemetry viewer `pw dev` runs beside the application.
@@ -536,20 +527,10 @@ func loadProjectConfig(root string) (projectConfig, error) {
 		}
 		config.IdP.Port = int(port)
 	}
-	if config.IdP.Issuer, err = optionalScalar(document, "dev.idp.issuer"); err != nil {
-		return projectConfig{}, err
-	}
-	if config.IdP.Issuer != "" {
-		issuer, parseErr := url.Parse(config.IdP.Issuer)
-		if parseErr != nil || (issuer.Scheme != "https" && issuer.Scheme != "http") || issuer.Host == "" ||
-			(issuer.Path != "" && issuer.Path != "/") || issuer.RawQuery != "" || issuer.Fragment != "" {
-			return projectConfig{}, fmt.Errorf("popcornweb.toml: dev.idp.issuer must be a scheme and a host, such as https://dev.example.ts.net:8443")
-		}
-		config.IdP.Issuer = strings.TrimSuffix(config.IdP.Issuer, "/")
-		if config.IdP.Port == 0 {
-			// A tunnel forwards to a port it was told; a free port would move.
-			return projectConfig{}, fmt.Errorf("popcornweb.toml: dev.idp.issuer needs a fixed dev.idp.port for the tunnel to forward to")
-		}
+	if _, ok := document.Get("dev.idp.issuer"); ok {
+		// The provider is served on the application's origin now, at
+		// server.origin plus /_pw/idp, so a tunnel needs no second URL.
+		return projectConfig{}, fmt.Errorf("popcornweb.toml: dev.idp.issuer was removed; the provider is served at server.origin + %s, so set server.origin to the tunnel URL instead", devidpmount.Prefix)
 	}
 	config.Otel.Enabled = true
 	if value, ok := document.Get("dev.otel.enabled"); ok {

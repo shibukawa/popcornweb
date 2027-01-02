@@ -159,8 +159,9 @@ func buildMiddlewares(handler http.Handler, option ...Option) (http.Handler, err
 	}
 	// The seed and assert endpoints wrap the finished chain rather than joining
 	// it, so they exist only on the served application — the test bridge builds
-	// its chain without them — and only in the pwdev build mode.
-	return developmentTestEndpoints(wrapped, middleware, resources), nil
+	// its chain without them — and only in the pwdev build mode. The
+	// development identity provider's forwarding wraps them on the same terms.
+	return developmentIdentityProvider(developmentTestEndpoints(wrapped, middleware, resources)), nil
 }
 
 // Run owns parsing, framework initialization, serving, graceful shutdown, and

@@ -179,14 +179,13 @@ Resource と Tool にも書くのはそのためです。
 [dev.idp]
 enabled = true
 config = "devidp.toml"
-port = 18080
 ```
 
-`port` が入っているのは意図的です。これがなければプロバイダは空きポートを取り、
-`pw dev` のたびに issuer の URL が変わります。issuer はアカウントを識別する要素の
-半分で、`resolveAccount` はアカウント ID を `issuer + "|" + subject` から作ります。
-ポートが動けば、再起動のたびに同じ人に新しいアカウントが渡り、メモの一覧も空になります。
-すでに 18080 で何かが待ち受けているなら、ここを変えてください。
+固定する `port` はありません。プロバイダは空いているループバックポートで待ち受けますが、
+アプリケーションが自分のオリジンの `/_pw/idp` でそれを配信し、その URL が issuer になります。
+これが効いてくるのは、issuer がアカウントを識別する要素の半分だからです。`resolveAccount` は
+アカウント ID を `issuer + "|" + subject` から作ります。issuer がポートと一緒に動けば、
+再起動のたびに同じ人に新しいアカウントが渡り、メモの一覧も空になります。
 
 ### コードを書く前にログインする
 
@@ -200,9 +199,9 @@ pw dev
 報告されます。
 
 ```
-devidp: development identity provider on http://127.0.0.1:18080; no password is checked
-pw dev: identity provider http://127.0.0.1:18080
-pw dev:   login screen http://127.0.0.1:18080/login
+devidp: development identity provider on http://localhost:8080/_pw/idp; no password is checked
+pw dev: identity provider http://localhost:8080/_pw/idp
+pw dev:   login screen http://localhost:8080/_pw/idp/login
 pw dev:   client pw-dev-xCD4SA98_as (secret injected as AUTH_OIDC_CLIENT_SECRET)
 pw dev:   users admin, member
 ```

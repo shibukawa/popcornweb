@@ -12,6 +12,7 @@ import (
 
 	"github.com/shibukawa/popcornweb/contrib/jwt"
 	"github.com/shibukawa/popcornweb/contrib/oauthprofile"
+	"github.com/shibukawa/popcornweb/pwruntime"
 )
 
 var (
@@ -194,6 +195,24 @@ func SetAccountLookup(lookup AccountLookup) {
 	lookupState.Lock()
 	defer lookupState.Unlock()
 	lookupState.lookup = lookup
+}
+
+// warnWithoutAccountLookup says, once at startup, that a caller with no
+// session carries its account ID alone. An agent's token and a passkey session
+// name the account and nothing else, so without a lookup User returns an empty
+// display name and email to them while a browser signed in through OIDC sees
+// both, and the two disagree with nothing to say so.
+func warnWithoutAccountLookup(ctx context.Context) {
+	lookupState.RLock()
+	installed := lookupState.lookup != nil
+	lookupState.RUnlock()
+	if installed {
+		return
+	}
+	pwruntime.ReadLogger(ctx).Log(ctx, pwruntime.LevelWarn, "an agent's token carries no display name or email",
+		pwruntime.String("setting", "auth.SetAccountLookup"),
+		pwruntime.String("consequence", "auth.User returns the account ID alone to a bearer caller or a passkey session, so a Resource such as me.get answers an agent with an empty name"),
+		pwruntime.String("fix", "install an AccountLookup that reads the stored account, next to auth.SetAccountResolver"))
 }
 
 func lookupAccount(ctx context.Context, accountID string) (Account, error) {
