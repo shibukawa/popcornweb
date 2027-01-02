@@ -4288,535 +4288,569 @@
 3	"int"	support.type.pw
 3	"}"	punctuation.definition.block.end.pw
 5	"type"	storage.type.pw
-5	"LobbyRoom"	entity.name.type.pw
+5	"StoredAccount"	entity.name.type.pw
 5	"{"	punctuation.definition.block.begin.pw
-6	"id"	variable.other.property.pw
+6	"accountID"	variable.other.property.pw
 6	":"	punctuation.separator.type.pw
-6	"int"	support.type.pw
-7	"creatorAccountID"	variable.other.property.pw
+6	"string"	support.type.pw
+7	"displayName"	variable.other.property.pw
 7	":"	punctuation.separator.type.pw
 7	"string"	support.type.pw
-8	"creatorDisplayName"	variable.other.property.pw
+8	"email"	variable.other.property.pw
 8	":"	punctuation.separator.type.pw
 8	"string"	support.type.pw
-9	"title"	variable.other.property.pw
-9	":"	punctuation.separator.type.pw
-9	"string"	support.type.pw
-10	"subject"	variable.other.property.pw
-10	":"	punctuation.separator.type.pw
-10	"string"	support.type.pw
-11	"subjectDescription"	variable.other.property.pw
-11	":"	punctuation.separator.type.pw
-11	"string"	support.type.pw
-12	"status"	variable.other.property.pw
+9	"}"	punctuation.definition.block.end.pw
+11	"type"	storage.type.pw
+11	"LobbyRoom"	entity.name.type.pw
+11	"{"	punctuation.definition.block.begin.pw
+12	"id"	variable.other.property.pw
 12	":"	punctuation.separator.type.pw
-12	"string"	support.type.pw
-13	"startingAmount"	variable.other.property.pw
+12	"int"	support.type.pw
+13	"creatorAccountID"	variable.other.property.pw
 13	":"	punctuation.separator.type.pw
-13	"int"	support.type.pw
-14	"createdAt"	variable.other.property.pw
+13	"string"	support.type.pw
+14	"creatorDisplayName"	variable.other.property.pw
 14	":"	punctuation.separator.type.pw
-14	"datetime"	support.type.pw
-15	"participantCount"	variable.other.property.pw
+14	"string"	support.type.pw
+15	"title"	variable.other.property.pw
 15	":"	punctuation.separator.type.pw
-15	"int"	support.type.pw
-16	"isCreator"	variable.other.property.pw
+15	"string"	support.type.pw
+16	"subject"	variable.other.property.pw
 16	":"	punctuation.separator.type.pw
-16	"bool"	support.type.pw
-17	"isParticipant"	variable.other.property.pw
+16	"string"	support.type.pw
+17	"subjectDescription"	variable.other.property.pw
 17	":"	punctuation.separator.type.pw
-17	"bool"	support.type.pw
-18	"}"	punctuation.definition.block.end.pw
-20	"type"	storage.type.pw
-20	"AuctionRoom"	entity.name.type.pw
-20	"{"	punctuation.definition.block.begin.pw
-21	"id"	variable.other.property.pw
+17	"string"	support.type.pw
+18	"status"	variable.other.property.pw
+18	":"	punctuation.separator.type.pw
+18	"string"	support.type.pw
+19	"startingAmount"	variable.other.property.pw
+19	":"	punctuation.separator.type.pw
+19	"int"	support.type.pw
+20	"createdAt"	variable.other.property.pw
+20	":"	punctuation.separator.type.pw
+20	"datetime"	support.type.pw
+21	"participantCount"	variable.other.property.pw
 21	":"	punctuation.separator.type.pw
 21	"int"	support.type.pw
-22	"creatorAccountID"	variable.other.property.pw
+22	"isCreator"	variable.other.property.pw
 22	":"	punctuation.separator.type.pw
-22	"string"	support.type.pw
-23	"creatorName"	variable.other.property.pw
+22	"bool"	support.type.pw
+23	"isParticipant"	variable.other.property.pw
 23	":"	punctuation.separator.type.pw
-23	"string"	support.type.pw
-24	"title"	variable.other.property.pw
-24	":"	punctuation.separator.type.pw
-24	"string"	support.type.pw
-25	"subject"	variable.other.property.pw
-25	":"	punctuation.separator.type.pw
-25	"string"	support.type.pw
-26	"subjectDescription"	variable.other.property.pw
-26	":"	punctuation.separator.type.pw
-26	"string"	support.type.pw
-27	"status"	variable.other.property.pw
+23	"bool"	support.type.pw
+24	"}"	punctuation.definition.block.end.pw
+26	"type"	storage.type.pw
+26	"AuctionRoom"	entity.name.type.pw
+26	"{"	punctuation.definition.block.begin.pw
+27	"id"	variable.other.property.pw
 27	":"	punctuation.separator.type.pw
-27	"string"	support.type.pw
-28	"startingAmount"	variable.other.property.pw
+27	"int"	support.type.pw
+28	"creatorAccountID"	variable.other.property.pw
 28	":"	punctuation.separator.type.pw
-28	"int"	support.type.pw
-29	"currentAmount"	variable.other.property.pw
+28	"string"	support.type.pw
+29	"creatorName"	variable.other.property.pw
 29	":"	punctuation.separator.type.pw
-29	"int"	support.type.pw
-30	"hasWinningBid"	variable.other.property.pw
+29	"string"	support.type.pw
+30	"title"	variable.other.property.pw
 30	":"	punctuation.separator.type.pw
-30	"bool"	support.type.pw
-31	"winningBidderName"	variable.other.property.pw
+30	"string"	support.type.pw
+31	"subject"	variable.other.property.pw
 31	":"	punctuation.separator.type.pw
 31	"string"	support.type.pw
-32	"createdAt"	variable.other.property.pw
+32	"subjectDescription"	variable.other.property.pw
 32	":"	punctuation.separator.type.pw
-32	"datetime"	support.type.pw
-33	"participantCount"	variable.other.property.pw
+32	"string"	support.type.pw
+33	"status"	variable.other.property.pw
 33	":"	punctuation.separator.type.pw
-33	"int"	support.type.pw
-34	"viewerIsCreator"	variable.other.property.pw
+33	"string"	support.type.pw
+34	"startingAmount"	variable.other.property.pw
 34	":"	punctuation.separator.type.pw
-34	"bool"	support.type.pw
-35	"viewerIsParticipant"	variable.other.property.pw
+34	"int"	support.type.pw
+35	"currentAmount"	variable.other.property.pw
 35	":"	punctuation.separator.type.pw
-35	"bool"	support.type.pw
-36	"}"	punctuation.definition.block.end.pw
-38	"type"	storage.type.pw
-38	"AuctionEvent"	entity.name.type.pw
-38	"{"	punctuation.definition.block.begin.pw
-39	"id"	variable.other.property.pw
+35	"int"	support.type.pw
+36	"hasWinningBid"	variable.other.property.pw
+36	":"	punctuation.separator.type.pw
+36	"bool"	support.type.pw
+37	"winningBidderName"	variable.other.property.pw
+37	":"	punctuation.separator.type.pw
+37	"string"	support.type.pw
+38	"createdAt"	variable.other.property.pw
+38	":"	punctuation.separator.type.pw
+38	"datetime"	support.type.pw
+39	"participantCount"	variable.other.property.pw
 39	":"	punctuation.separator.type.pw
 39	"int"	support.type.pw
-40	"eventType"	variable.other.property.pw
+40	"viewerIsCreator"	variable.other.property.pw
 40	":"	punctuation.separator.type.pw
-40	"string"	support.type.pw
-41	"amount"	variable.other.property.pw
+40	"bool"	support.type.pw
+41	"viewerIsParticipant"	variable.other.property.pw
 41	":"	punctuation.separator.type.pw
-41	"int"	support.type.pw
-42	"authorName"	variable.other.property.pw
-42	":"	punctuation.separator.type.pw
-42	"string"	support.type.pw
-43	"message"	variable.other.property.pw
-43	":"	punctuation.separator.type.pw
-43	"string"	support.type.pw
-44	"createdAt"	variable.other.property.pw
-44	":"	punctuation.separator.type.pw
-44	"datetime"	support.type.pw
-45	"}"	punctuation.definition.block.end.pw
-47	"export"	storage.modifier.pw
-47	"statement"	keyword.declaration.pw
-47	"UpsertAccount"	entity.name.function.pw
-47	"("	punctuation.definition.parameters.begin.pw
-47	"id"	variable.parameter.pw
+41	"bool"	support.type.pw
+42	"}"	punctuation.definition.block.end.pw
+44	"type"	storage.type.pw
+44	"AuctionEvent"	entity.name.type.pw
+44	"{"	punctuation.definition.block.begin.pw
+45	"id"	variable.other.property.pw
+45	":"	punctuation.separator.type.pw
+45	"int"	support.type.pw
+46	"eventType"	variable.other.property.pw
+46	":"	punctuation.separator.type.pw
+46	"string"	support.type.pw
+47	"amount"	variable.other.property.pw
 47	":"	punctuation.separator.type.pw
-47	"string"	support.type.pw
-47	","	punctuation.separator.parameter.pw
-47	"displayName"	variable.parameter.pw
-47	":"	punctuation.separator.type.pw
-47	"string"	support.type.pw
-47	","	punctuation.separator.parameter.pw
-47	"email"	variable.parameter.pw
-47	":"	punctuation.separator.type.pw
-47	"string"	support.type.pw
-47	")"	punctuation.definition.parameters.end.pw
-47	":"	punctuation.separator.type.pw
-47	"sql.exec"	support.type.output.pw
-47	"{"	punctuation.definition.block.begin.pw
-48	"  INSERT INTO accounts (id, display_name, email)"	meta.embedded.block.sql
-49	"  VALUES ("	meta.embedded.block.sql
-49	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-49	"id"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-49	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-49	", "	meta.embedded.block.sql
-49	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-49	"displayName"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-49	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-49	", "	meta.embedded.block.sql
-49	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-49	"email"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-49	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-49	")"	meta.embedded.block.sql
-50	"  ON CONFLICT"	meta.embedded.block.sql
-51	"    (id) DO UPDATE SET display_name = excluded.display_name, email = excluded.email, updated_at = CURRENT_TIMESTAMP"	meta.embedded.block.sql
-52	"}"	punctuation.definition.block.end.pw
-54	"export"	storage.modifier.pw
-54	"statement"	keyword.declaration.pw
-54	"CreateRoom"	entity.name.function.pw
-54	"("	punctuation.definition.parameters.begin.pw
-54	"creatorAccountID"	variable.parameter.pw
-54	":"	punctuation.separator.type.pw
-54	"string"	support.type.pw
-54	","	punctuation.separator.parameter.pw
-54	"title"	variable.parameter.pw
-54	":"	punctuation.separator.type.pw
-54	"string"	support.type.pw
-54	","	punctuation.separator.parameter.pw
-54	"subject"	variable.parameter.pw
-54	":"	punctuation.separator.type.pw
-54	"string"	support.type.pw
-54	","	punctuation.separator.parameter.pw
-54	"subjectDescription"	variable.parameter.pw
-54	":"	punctuation.separator.type.pw
-54	"string"	support.type.pw
-54	","	punctuation.separator.parameter.pw
-54	"startingAmount"	variable.parameter.pw
-54	":"	punctuation.separator.type.pw
-54	"int"	support.type.pw
-54	")"	punctuation.definition.parameters.end.pw
-54	":"	punctuation.separator.type.pw
-54	"sql.one"	support.type.output.pw
-54	"<"	punctuation.definition.typeparameters.begin.pw
-54	"CreatedRoom"	entity.name.type.pw
-54	">"	punctuation.definition.typeparameters.end.pw
-54	"{"	punctuation.definition.block.begin.pw
-55	"  INSERT INTO rooms (creator_account_id, title, subject, subject_description, starting_amount)"	meta.embedded.block.sql
-56	"  VALUES ("	meta.embedded.block.sql
-56	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-56	"creatorAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-56	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-56	", "	meta.embedded.block.sql
-56	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-56	"title"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-56	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-56	", "	meta.embedded.block.sql
-56	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-56	"subject"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-56	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-56	", "	meta.embedded.block.sql
-56	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-56	"subjectDescription"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-56	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-56	", "	meta.embedded.block.sql
-56	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-56	"startingAmount"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-56	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-56	")"	meta.embedded.block.sql
-57	"  RETURNING id"	meta.embedded.block.sql
+47	"int"	support.type.pw
+48	"authorName"	variable.other.property.pw
+48	":"	punctuation.separator.type.pw
+48	"string"	support.type.pw
+49	"message"	variable.other.property.pw
+49	":"	punctuation.separator.type.pw
+49	"string"	support.type.pw
+50	"createdAt"	variable.other.property.pw
+50	":"	punctuation.separator.type.pw
+50	"datetime"	support.type.pw
+51	"}"	punctuation.definition.block.end.pw
+53	"export"	storage.modifier.pw
+53	"statement"	keyword.declaration.pw
+53	"UpsertAccount"	entity.name.function.pw
+53	"("	punctuation.definition.parameters.begin.pw
+53	"id"	variable.parameter.pw
+53	":"	punctuation.separator.type.pw
+53	"string"	support.type.pw
+53	","	punctuation.separator.parameter.pw
+53	"displayName"	variable.parameter.pw
+53	":"	punctuation.separator.type.pw
+53	"string"	support.type.pw
+53	","	punctuation.separator.parameter.pw
+53	"email"	variable.parameter.pw
+53	":"	punctuation.separator.type.pw
+53	"string"	support.type.pw
+53	")"	punctuation.definition.parameters.end.pw
+53	":"	punctuation.separator.type.pw
+53	"sql.exec"	support.type.output.pw
+53	"{"	punctuation.definition.block.begin.pw
+54	"  INSERT INTO accounts (id, display_name, email)"	meta.embedded.block.sql
+55	"  VALUES ("	meta.embedded.block.sql
+55	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+55	"id"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+55	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+55	", "	meta.embedded.block.sql
+55	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+55	"displayName"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+55	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+55	", "	meta.embedded.block.sql
+55	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+55	"email"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+55	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+55	")"	meta.embedded.block.sql
+56	"  ON CONFLICT"	meta.embedded.block.sql
+57	"    (id) DO UPDATE SET display_name = excluded.display_name, email = excluded.email, updated_at = CURRENT_TIMESTAMP"	meta.embedded.block.sql
 58	"}"	punctuation.definition.block.end.pw
 60	"export"	storage.modifier.pw
 60	"statement"	keyword.declaration.pw
-60	"JoinRoom"	entity.name.function.pw
+60	"GetAccount"	entity.name.function.pw
 60	"("	punctuation.definition.parameters.begin.pw
-60	"roomID"	variable.parameter.pw
-60	":"	punctuation.separator.type.pw
-60	"int"	support.type.pw
-60	","	punctuation.separator.parameter.pw
-60	"accountID"	variable.parameter.pw
+60	"id"	variable.parameter.pw
 60	":"	punctuation.separator.type.pw
 60	"string"	support.type.pw
 60	")"	punctuation.definition.parameters.end.pw
 60	":"	punctuation.separator.type.pw
-60	"sql.exec"	support.type.output.pw
+60	"sql.one"	support.type.output.pw
+60	"<"	punctuation.definition.typeparameters.begin.pw
+60	"StoredAccount"	entity.name.type.pw
+60	">"	punctuation.definition.typeparameters.end.pw
 60	"{"	punctuation.definition.block.begin.pw
-61	"  INSERT INTO room_participants (room_id, account_id)"	meta.embedded.block.sql
-62	"  SELECT id, "	meta.embedded.block.sql
-62	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-62	"accountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-62	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-63	"  FROM rooms"	meta.embedded.block.sql
-64	"  WHERE id = "	meta.embedded.block.sql
-64	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-64	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-64	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-64	" AND status = "	meta.embedded.block.sql
-64	"'"	meta.embedded.block.sql string.quoted.single.sql
-64	"open"	meta.embedded.block.sql string.quoted.single.sql
-64	"'"	meta.embedded.block.sql string.quoted.single.sql
-64	" AND creator_account_id <> "	meta.embedded.block.sql
-64	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-64	"accountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-64	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-65	"  ON CONFLICT (room_id, account_id) DO NOTHING"	meta.embedded.block.sql
-66	"}"	punctuation.definition.block.end.pw
-68	"export"	storage.modifier.pw
-68	"statement"	keyword.declaration.pw
-68	"ListOpenRooms"	entity.name.function.pw
-68	"("	punctuation.definition.parameters.begin.pw
-68	"viewerAccountID"	variable.parameter.pw
-68	":"	punctuation.separator.type.pw
-68	"string"	support.type.pw
-68	")"	punctuation.definition.parameters.end.pw
-68	":"	punctuation.separator.type.pw
-68	"sql.many"	support.type.output.pw
-68	"<"	punctuation.definition.typeparameters.begin.pw
-68	"LobbyRoom"	entity.name.type.pw
-68	">"	punctuation.definition.typeparameters.end.pw
-68	"{"	punctuation.definition.block.begin.pw
-69	"  SELECT"	meta.embedded.block.sql
-70	"    room.id,"	meta.embedded.block.sql
-71	"    room.creator_account_id AS creatorAccountID,"	meta.embedded.block.sql
-72	"    creator.display_name AS creatorDisplayName,"	meta.embedded.block.sql
-73	"    room.title,"	meta.embedded.block.sql
-74	"    room.subject,"	meta.embedded.block.sql
-75	"    room.subject_description AS subjectDescription,"	meta.embedded.block.sql
-76	"    room.status,"	meta.embedded.block.sql
-77	"    room.starting_amount AS startingAmount,"	meta.embedded.block.sql
-78	"    room.created_at AS createdAt,"	meta.embedded.block.sql
-79	"    COUNT(participant.account_id) AS participantCount,"	meta.embedded.block.sql
-80	"    room.creator_account_id = "	meta.embedded.block.sql
-80	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-80	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-80	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-80	" AS isCreator,"	meta.embedded.block.sql
-81	"    EXISTS ("	meta.embedded.block.sql
-82	"      SELECT 1"	meta.embedded.block.sql
-83	"      FROM room_participants AS viewer_participation"	meta.embedded.block.sql
-84	"      WHERE"	meta.embedded.block.sql
-85	"        viewer_participation.room_id = room.id"	meta.embedded.block.sql
-86	"        AND viewer_participation.account_id = "	meta.embedded.block.sql
-86	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-86	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-86	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-87	"    ) AS isParticipant"	meta.embedded.block.sql
-88	"  FROM rooms AS room"	meta.embedded.block.sql
-89	"  JOIN accounts AS creator"	meta.embedded.block.sql
-90	"    ON creator.id = room.creator_account_id"	meta.embedded.block.sql
-91	"  LEFT JOIN room_participants AS participant"	meta.embedded.block.sql
-92	"    ON participant.room_id = room.id"	meta.embedded.block.sql
-93	"  WHERE room.status = "	meta.embedded.block.sql
-93	"'"	meta.embedded.block.sql string.quoted.single.sql
-93	"open"	meta.embedded.block.sql string.quoted.single.sql
-93	"'"	meta.embedded.block.sql string.quoted.single.sql
-94	"  GROUP BY"	meta.embedded.block.sql
-95	"    room.id,"	meta.embedded.block.sql
-96	"    room.creator_account_id,"	meta.embedded.block.sql
-97	"    creator.display_name,"	meta.embedded.block.sql
-98	"    room.title,"	meta.embedded.block.sql
-99	"    room.subject,"	meta.embedded.block.sql
-100	"    room.subject_description,"	meta.embedded.block.sql
-101	"    room.status,"	meta.embedded.block.sql
-102	"    room.starting_amount,"	meta.embedded.block.sql
-103	"    room.created_at"	meta.embedded.block.sql
-104	"  ORDER BY room.created_at DESC, room.id DESC"	meta.embedded.block.sql
-105	"}"	punctuation.definition.block.end.pw
-107	"export"	storage.modifier.pw
-107	"statement"	keyword.declaration.pw
-107	"GetAuctionRoom"	entity.name.function.pw
-107	"("	punctuation.definition.parameters.begin.pw
-107	"roomID"	variable.parameter.pw
-107	":"	punctuation.separator.type.pw
-107	"int"	support.type.pw
-107	","	punctuation.separator.parameter.pw
-107	"viewerAccountID"	variable.parameter.pw
-107	":"	punctuation.separator.type.pw
-107	"string"	support.type.pw
-107	")"	punctuation.definition.parameters.end.pw
-107	":"	punctuation.separator.type.pw
-107	"sql.optional"	support.type.output.pw
-107	"<"	punctuation.definition.typeparameters.begin.pw
-107	"AuctionRoom"	entity.name.type.pw
-107	">"	punctuation.definition.typeparameters.end.pw
-107	"{"	punctuation.definition.block.begin.pw
-108	"  SELECT"	meta.embedded.block.sql
-109	"    room.id,"	meta.embedded.block.sql
-110	"    room.creator_account_id AS creatorAccountID,"	meta.embedded.block.sql
-111	"    creator.display_name AS creatorName,"	meta.embedded.block.sql
-112	"    room.title,"	meta.embedded.block.sql
-113	"    room.subject,"	meta.embedded.block.sql
-114	"    room.subject_description AS subjectDescription,"	meta.embedded.block.sql
-115	"    room.status,"	meta.embedded.block.sql
-116	"    room.starting_amount AS startingAmount,"	meta.embedded.block.sql
-117	"    COALESCE("	meta.embedded.block.sql
-118	"      ("	meta.embedded.block.sql
-119	"        SELECT MAX(history.current_amount)"	meta.embedded.block.sql
-120	"        FROM auction_history AS history"	meta.embedded.block.sql
-121	"        WHERE history.room_id = room.id AND history.event_type = "	meta.embedded.block.sql
-121	"'"	meta.embedded.block.sql string.quoted.single.sql
-121	"bid"	meta.embedded.block.sql string.quoted.single.sql
-121	"'"	meta.embedded.block.sql string.quoted.single.sql
-122	"      ), room.starting_amount"	meta.embedded.block.sql
-123	"    ) AS currentAmount,"	meta.embedded.block.sql
-124	"    EXISTS ("	meta.embedded.block.sql
-125	"      SELECT 1"	meta.embedded.block.sql
-126	"      FROM auction_history AS winning_bid"	meta.embedded.block.sql
-127	"      WHERE winning_bid.room_id = room.id AND winning_bid.event_type = "	meta.embedded.block.sql
-127	"'"	meta.embedded.block.sql string.quoted.single.sql
-127	"bid"	meta.embedded.block.sql string.quoted.single.sql
-127	"'"	meta.embedded.block.sql string.quoted.single.sql
-128	"    ) AS hasWinningBid,"	meta.embedded.block.sql
+61	"  SELECT id AS accountID, display_name AS displayName, email"	meta.embedded.block.sql
+62	"  FROM accounts"	meta.embedded.block.sql
+63	"  WHERE id = "	meta.embedded.block.sql
+63	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+63	"id"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+63	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+64	"}"	punctuation.definition.block.end.pw
+66	"export"	storage.modifier.pw
+66	"statement"	keyword.declaration.pw
+66	"CreateRoom"	entity.name.function.pw
+66	"("	punctuation.definition.parameters.begin.pw
+66	"creatorAccountID"	variable.parameter.pw
+66	":"	punctuation.separator.type.pw
+66	"string"	support.type.pw
+66	","	punctuation.separator.parameter.pw
+66	"title"	variable.parameter.pw
+66	":"	punctuation.separator.type.pw
+66	"string"	support.type.pw
+66	","	punctuation.separator.parameter.pw
+66	"subject"	variable.parameter.pw
+66	":"	punctuation.separator.type.pw
+66	"string"	support.type.pw
+66	","	punctuation.separator.parameter.pw
+66	"subjectDescription"	variable.parameter.pw
+66	":"	punctuation.separator.type.pw
+66	"string"	support.type.pw
+66	","	punctuation.separator.parameter.pw
+66	"startingAmount"	variable.parameter.pw
+66	":"	punctuation.separator.type.pw
+66	"int"	support.type.pw
+66	")"	punctuation.definition.parameters.end.pw
+66	":"	punctuation.separator.type.pw
+66	"sql.one"	support.type.output.pw
+66	"<"	punctuation.definition.typeparameters.begin.pw
+66	"CreatedRoom"	entity.name.type.pw
+66	">"	punctuation.definition.typeparameters.end.pw
+66	"{"	punctuation.definition.block.begin.pw
+67	"  INSERT INTO rooms (creator_account_id, title, subject, subject_description, starting_amount)"	meta.embedded.block.sql
+68	"  VALUES ("	meta.embedded.block.sql
+68	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+68	"creatorAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+68	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+68	", "	meta.embedded.block.sql
+68	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+68	"title"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+68	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+68	", "	meta.embedded.block.sql
+68	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+68	"subject"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+68	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+68	", "	meta.embedded.block.sql
+68	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+68	"subjectDescription"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+68	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+68	", "	meta.embedded.block.sql
+68	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+68	"startingAmount"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+68	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+68	")"	meta.embedded.block.sql
+69	"  RETURNING id"	meta.embedded.block.sql
+70	"}"	punctuation.definition.block.end.pw
+72	"export"	storage.modifier.pw
+72	"statement"	keyword.declaration.pw
+72	"JoinRoom"	entity.name.function.pw
+72	"("	punctuation.definition.parameters.begin.pw
+72	"roomID"	variable.parameter.pw
+72	":"	punctuation.separator.type.pw
+72	"int"	support.type.pw
+72	","	punctuation.separator.parameter.pw
+72	"accountID"	variable.parameter.pw
+72	":"	punctuation.separator.type.pw
+72	"string"	support.type.pw
+72	")"	punctuation.definition.parameters.end.pw
+72	":"	punctuation.separator.type.pw
+72	"sql.exec"	support.type.output.pw
+72	"{"	punctuation.definition.block.begin.pw
+73	"  INSERT INTO room_participants (room_id, account_id)"	meta.embedded.block.sql
+74	"  SELECT id, "	meta.embedded.block.sql
+74	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+74	"accountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+74	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+75	"  FROM rooms"	meta.embedded.block.sql
+76	"  WHERE id = "	meta.embedded.block.sql
+76	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+76	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+76	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+76	" AND status = "	meta.embedded.block.sql
+76	"'"	meta.embedded.block.sql string.quoted.single.sql
+76	"open"	meta.embedded.block.sql string.quoted.single.sql
+76	"'"	meta.embedded.block.sql string.quoted.single.sql
+76	" AND creator_account_id <> "	meta.embedded.block.sql
+76	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+76	"accountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+76	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+77	"  ON CONFLICT (room_id, account_id) DO NOTHING"	meta.embedded.block.sql
+78	"}"	punctuation.definition.block.end.pw
+80	"export"	storage.modifier.pw
+80	"statement"	keyword.declaration.pw
+80	"ListOpenRooms"	entity.name.function.pw
+80	"("	punctuation.definition.parameters.begin.pw
+80	"viewerAccountID"	variable.parameter.pw
+80	":"	punctuation.separator.type.pw
+80	"string"	support.type.pw
+80	")"	punctuation.definition.parameters.end.pw
+80	":"	punctuation.separator.type.pw
+80	"sql.many"	support.type.output.pw
+80	"<"	punctuation.definition.typeparameters.begin.pw
+80	"LobbyRoom"	entity.name.type.pw
+80	">"	punctuation.definition.typeparameters.end.pw
+80	"{"	punctuation.definition.block.begin.pw
+81	"  SELECT"	meta.embedded.block.sql
+82	"    room.id,"	meta.embedded.block.sql
+83	"    room.creator_account_id AS creatorAccountID,"	meta.embedded.block.sql
+84	"    creator.display_name AS creatorDisplayName,"	meta.embedded.block.sql
+85	"    room.title,"	meta.embedded.block.sql
+86	"    room.subject,"	meta.embedded.block.sql
+87	"    room.subject_description AS subjectDescription,"	meta.embedded.block.sql
+88	"    room.status,"	meta.embedded.block.sql
+89	"    room.starting_amount AS startingAmount,"	meta.embedded.block.sql
+90	"    room.created_at AS createdAt,"	meta.embedded.block.sql
+91	"    COUNT(participant.account_id) AS participantCount,"	meta.embedded.block.sql
+92	"    room.creator_account_id = "	meta.embedded.block.sql
+92	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+92	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+92	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+92	" AS isCreator,"	meta.embedded.block.sql
+93	"    EXISTS ("	meta.embedded.block.sql
+94	"      SELECT 1"	meta.embedded.block.sql
+95	"      FROM room_participants AS viewer_participation"	meta.embedded.block.sql
+96	"      WHERE"	meta.embedded.block.sql
+97	"        viewer_participation.room_id = room.id"	meta.embedded.block.sql
+98	"        AND viewer_participation.account_id = "	meta.embedded.block.sql
+98	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+98	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+98	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+99	"    ) AS isParticipant"	meta.embedded.block.sql
+100	"  FROM rooms AS room"	meta.embedded.block.sql
+101	"  JOIN accounts AS creator"	meta.embedded.block.sql
+102	"    ON creator.id = room.creator_account_id"	meta.embedded.block.sql
+103	"  LEFT JOIN room_participants AS participant"	meta.embedded.block.sql
+104	"    ON participant.room_id = room.id"	meta.embedded.block.sql
+105	"  WHERE room.status = "	meta.embedded.block.sql
+105	"'"	meta.embedded.block.sql string.quoted.single.sql
+105	"open"	meta.embedded.block.sql string.quoted.single.sql
+105	"'"	meta.embedded.block.sql string.quoted.single.sql
+106	"  GROUP BY"	meta.embedded.block.sql
+107	"    room.id,"	meta.embedded.block.sql
+108	"    room.creator_account_id,"	meta.embedded.block.sql
+109	"    creator.display_name,"	meta.embedded.block.sql
+110	"    room.title,"	meta.embedded.block.sql
+111	"    room.subject,"	meta.embedded.block.sql
+112	"    room.subject_description,"	meta.embedded.block.sql
+113	"    room.status,"	meta.embedded.block.sql
+114	"    room.starting_amount,"	meta.embedded.block.sql
+115	"    room.created_at"	meta.embedded.block.sql
+116	"  ORDER BY room.created_at DESC, room.id DESC"	meta.embedded.block.sql
+117	"}"	punctuation.definition.block.end.pw
+119	"export"	storage.modifier.pw
+119	"statement"	keyword.declaration.pw
+119	"GetAuctionRoom"	entity.name.function.pw
+119	"("	punctuation.definition.parameters.begin.pw
+119	"roomID"	variable.parameter.pw
+119	":"	punctuation.separator.type.pw
+119	"int"	support.type.pw
+119	","	punctuation.separator.parameter.pw
+119	"viewerAccountID"	variable.parameter.pw
+119	":"	punctuation.separator.type.pw
+119	"string"	support.type.pw
+119	")"	punctuation.definition.parameters.end.pw
+119	":"	punctuation.separator.type.pw
+119	"sql.optional"	support.type.output.pw
+119	"<"	punctuation.definition.typeparameters.begin.pw
+119	"AuctionRoom"	entity.name.type.pw
+119	">"	punctuation.definition.typeparameters.end.pw
+119	"{"	punctuation.definition.block.begin.pw
+120	"  SELECT"	meta.embedded.block.sql
+121	"    room.id,"	meta.embedded.block.sql
+122	"    room.creator_account_id AS creatorAccountID,"	meta.embedded.block.sql
+123	"    creator.display_name AS creatorName,"	meta.embedded.block.sql
+124	"    room.title,"	meta.embedded.block.sql
+125	"    room.subject,"	meta.embedded.block.sql
+126	"    room.subject_description AS subjectDescription,"	meta.embedded.block.sql
+127	"    room.status,"	meta.embedded.block.sql
+128	"    room.starting_amount AS startingAmount,"	meta.embedded.block.sql
 129	"    COALESCE("	meta.embedded.block.sql
 130	"      ("	meta.embedded.block.sql
-131	"        SELECT winning_bidder.display_name"	meta.embedded.block.sql
-132	"        FROM auction_history AS winning_bid"	meta.embedded.block.sql
-133	"        JOIN accounts AS winning_bidder"	meta.embedded.block.sql
-134	"          ON winning_bidder.id = winning_bid.bidder_account_id"	meta.embedded.block.sql
-135	"        WHERE winning_bid.room_id = room.id AND winning_bid.event_type = "	meta.embedded.block.sql
-135	"'"	meta.embedded.block.sql string.quoted.single.sql
-135	"bid"	meta.embedded.block.sql string.quoted.single.sql
-135	"'"	meta.embedded.block.sql string.quoted.single.sql
-136	"        ORDER BY winning_bid.current_amount DESC, winning_bid.id DESC"	meta.embedded.block.sql
-137	"        LIMIT 1"	meta.embedded.block.sql
-138	"      ), "	meta.embedded.block.sql
-138	"'"	meta.embedded.block.sql string.quoted.single.sql
-138	"'"	meta.embedded.block.sql string.quoted.single.sql
-139	"    ) AS winningBidderName,"	meta.embedded.block.sql
-140	"    room.created_at AS createdAt,"	meta.embedded.block.sql
-141	"    ("	meta.embedded.block.sql
-142	"      SELECT COUNT(*)"	meta.embedded.block.sql
-143	"      FROM room_participants AS participant_count"	meta.embedded.block.sql
-144	"      WHERE participant_count.room_id = room.id"	meta.embedded.block.sql
-145	"    ) AS participantCount,"	meta.embedded.block.sql
-146	"    room.creator_account_id = "	meta.embedded.block.sql
-146	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-146	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-146	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-146	" AS viewerIsCreator,"	meta.embedded.block.sql
-147	"    EXISTS ("	meta.embedded.block.sql
-148	"      SELECT 1"	meta.embedded.block.sql
-149	"      FROM room_participants AS viewer_participation"	meta.embedded.block.sql
-150	"      WHERE"	meta.embedded.block.sql
-151	"        viewer_participation.room_id = room.id"	meta.embedded.block.sql
-152	"        AND viewer_participation.account_id = "	meta.embedded.block.sql
-152	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-152	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-152	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-153	"    ) AS viewerIsParticipant"	meta.embedded.block.sql
-154	"  FROM rooms AS room"	meta.embedded.block.sql
-155	"  JOIN accounts AS creator"	meta.embedded.block.sql
-156	"    ON creator.id = room.creator_account_id"	meta.embedded.block.sql
-157	"  WHERE room.id = "	meta.embedded.block.sql
-157	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-157	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-157	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-158	"}"	punctuation.definition.block.end.pw
-160	"export"	storage.modifier.pw
-160	"statement"	keyword.declaration.pw
-160	"ListAuctionHistory"	entity.name.function.pw
-160	"("	punctuation.definition.parameters.begin.pw
-160	"roomID"	variable.parameter.pw
-160	":"	punctuation.separator.type.pw
-160	"int"	support.type.pw
-160	")"	punctuation.definition.parameters.end.pw
-160	":"	punctuation.separator.type.pw
-160	"sql.many"	support.type.output.pw
-160	"<"	punctuation.definition.typeparameters.begin.pw
-160	"AuctionEvent"	entity.name.type.pw
-160	">"	punctuation.definition.typeparameters.end.pw
-160	"{"	punctuation.definition.block.begin.pw
-161	"  SELECT"	meta.embedded.block.sql
-162	"    history.id,"	meta.embedded.block.sql
-163	"    history.event_type AS eventType,"	meta.embedded.block.sql
-164	"    COALESCE(history.current_amount, 0) AS amount,"	meta.embedded.block.sql
-165	"    author.display_name AS authorName,"	meta.embedded.block.sql
-166	"    COALESCE(history.message, "	meta.embedded.block.sql
-166	"'"	meta.embedded.block.sql string.quoted.single.sql
-166	"'"	meta.embedded.block.sql string.quoted.single.sql
-166	") AS message,"	meta.embedded.block.sql
-167	"    history.created_at AS createdAt"	meta.embedded.block.sql
-168	"  FROM auction_history AS history"	meta.embedded.block.sql
-169	"  JOIN accounts AS author"	meta.embedded.block.sql
-170	"    ON author.id = COALESCE(history.bidder_account_id, history.host_account_id)"	meta.embedded.block.sql
-171	"  WHERE history.room_id = "	meta.embedded.block.sql
-171	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-171	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-171	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-172	"  ORDER BY history.id ASC"	meta.embedded.block.sql
-173	"}"	punctuation.definition.block.end.pw
-175	"export"	storage.modifier.pw
-175	"statement"	keyword.declaration.pw
-175	"PlaceBid"	entity.name.function.pw
-175	"("	punctuation.definition.parameters.begin.pw
-175	"roomID"	variable.parameter.pw
-175	":"	punctuation.separator.type.pw
-175	"int"	support.type.pw
-175	","	punctuation.separator.parameter.pw
-175	"bidderAccountID"	variable.parameter.pw
-175	":"	punctuation.separator.type.pw
-175	"string"	support.type.pw
-175	","	punctuation.separator.parameter.pw
-175	"amount"	variable.parameter.pw
-175	":"	punctuation.separator.type.pw
-175	"int"	support.type.pw
-175	")"	punctuation.definition.parameters.end.pw
-175	":"	punctuation.separator.type.pw
-175	"sql.exec"	support.type.output.pw
-175	"{"	punctuation.definition.block.begin.pw
-176	"  INSERT INTO auction_history (room_id, event_type, current_amount, bidder_account_id)"	meta.embedded.block.sql
-177	"  VALUES ("	meta.embedded.block.sql
-177	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-177	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-177	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-177	", "	meta.embedded.block.sql
-177	"'"	meta.embedded.block.sql string.quoted.single.sql
-177	"bid"	meta.embedded.block.sql string.quoted.single.sql
-177	"'"	meta.embedded.block.sql string.quoted.single.sql
-177	", "	meta.embedded.block.sql
-177	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-177	"amount"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-177	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-177	", "	meta.embedded.block.sql
-177	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-177	"bidderAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-177	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-177	")"	meta.embedded.block.sql
-178	"}"	punctuation.definition.block.end.pw
-180	"export"	storage.modifier.pw
-180	"statement"	keyword.declaration.pw
-180	"PostHostMessage"	entity.name.function.pw
-180	"("	punctuation.definition.parameters.begin.pw
-180	"roomID"	variable.parameter.pw
-180	":"	punctuation.separator.type.pw
-180	"int"	support.type.pw
-180	","	punctuation.separator.parameter.pw
-180	"hostAccountID"	variable.parameter.pw
-180	":"	punctuation.separator.type.pw
-180	"string"	support.type.pw
-180	","	punctuation.separator.parameter.pw
-180	"message"	variable.parameter.pw
-180	":"	punctuation.separator.type.pw
-180	"string"	support.type.pw
-180	")"	punctuation.definition.parameters.end.pw
-180	":"	punctuation.separator.type.pw
-180	"sql.exec"	support.type.output.pw
-180	"{"	punctuation.definition.block.begin.pw
-181	"  INSERT INTO auction_history (room_id, event_type, host_account_id, message)"	meta.embedded.block.sql
-182	"  VALUES ("	meta.embedded.block.sql
-182	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-182	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-182	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-182	", "	meta.embedded.block.sql
-182	"'"	meta.embedded.block.sql string.quoted.single.sql
-182	"host_message"	meta.embedded.block.sql string.quoted.single.sql
-182	"'"	meta.embedded.block.sql string.quoted.single.sql
-182	", "	meta.embedded.block.sql
-182	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-182	"hostAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-182	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-182	", "	meta.embedded.block.sql
-182	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-182	"message"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-182	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-182	")"	meta.embedded.block.sql
-183	"}"	punctuation.definition.block.end.pw
-185	"export"	storage.modifier.pw
-185	"statement"	keyword.declaration.pw
-185	"CloseAuctionRoom"	entity.name.function.pw
-185	"("	punctuation.definition.parameters.begin.pw
-185	"roomID"	variable.parameter.pw
-185	":"	punctuation.separator.type.pw
-185	"int"	support.type.pw
-185	","	punctuation.separator.parameter.pw
-185	"hostAccountID"	variable.parameter.pw
-185	":"	punctuation.separator.type.pw
-185	"string"	support.type.pw
-185	")"	punctuation.definition.parameters.end.pw
-185	":"	punctuation.separator.type.pw
-185	"sql.exec"	support.type.output.pw
-185	"{"	punctuation.definition.block.begin.pw
-186	"  UPDATE rooms"	meta.embedded.block.sql
-187	"  SET status = "	meta.embedded.block.sql
-187	"'"	meta.embedded.block.sql string.quoted.single.sql
-187	"closed"	meta.embedded.block.sql string.quoted.single.sql
-187	"'"	meta.embedded.block.sql string.quoted.single.sql
-187	", closed_at = CURRENT_TIMESTAMP"	meta.embedded.block.sql
-188	"  WHERE id = "	meta.embedded.block.sql
-188	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-188	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-188	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-188	" AND creator_account_id = "	meta.embedded.block.sql
-188	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
-188	"hostAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
-188	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
-188	" AND status = "	meta.embedded.block.sql
-188	"'"	meta.embedded.block.sql string.quoted.single.sql
-188	"open"	meta.embedded.block.sql string.quoted.single.sql
-188	"'"	meta.embedded.block.sql string.quoted.single.sql
-189	"}"	punctuation.definition.block.end.pw
+131	"        SELECT MAX(history.current_amount)"	meta.embedded.block.sql
+132	"        FROM auction_history AS history"	meta.embedded.block.sql
+133	"        WHERE history.room_id = room.id AND history.event_type = "	meta.embedded.block.sql
+133	"'"	meta.embedded.block.sql string.quoted.single.sql
+133	"bid"	meta.embedded.block.sql string.quoted.single.sql
+133	"'"	meta.embedded.block.sql string.quoted.single.sql
+134	"      ), room.starting_amount"	meta.embedded.block.sql
+135	"    ) AS currentAmount,"	meta.embedded.block.sql
+136	"    EXISTS ("	meta.embedded.block.sql
+137	"      SELECT 1"	meta.embedded.block.sql
+138	"      FROM auction_history AS winning_bid"	meta.embedded.block.sql
+139	"      WHERE winning_bid.room_id = room.id AND winning_bid.event_type = "	meta.embedded.block.sql
+139	"'"	meta.embedded.block.sql string.quoted.single.sql
+139	"bid"	meta.embedded.block.sql string.quoted.single.sql
+139	"'"	meta.embedded.block.sql string.quoted.single.sql
+140	"    ) AS hasWinningBid,"	meta.embedded.block.sql
+141	"    COALESCE("	meta.embedded.block.sql
+142	"      ("	meta.embedded.block.sql
+143	"        SELECT winning_bidder.display_name"	meta.embedded.block.sql
+144	"        FROM auction_history AS winning_bid"	meta.embedded.block.sql
+145	"        JOIN accounts AS winning_bidder"	meta.embedded.block.sql
+146	"          ON winning_bidder.id = winning_bid.bidder_account_id"	meta.embedded.block.sql
+147	"        WHERE winning_bid.room_id = room.id AND winning_bid.event_type = "	meta.embedded.block.sql
+147	"'"	meta.embedded.block.sql string.quoted.single.sql
+147	"bid"	meta.embedded.block.sql string.quoted.single.sql
+147	"'"	meta.embedded.block.sql string.quoted.single.sql
+148	"        ORDER BY winning_bid.current_amount DESC, winning_bid.id DESC"	meta.embedded.block.sql
+149	"        LIMIT 1"	meta.embedded.block.sql
+150	"      ), "	meta.embedded.block.sql
+150	"'"	meta.embedded.block.sql string.quoted.single.sql
+150	"'"	meta.embedded.block.sql string.quoted.single.sql
+151	"    ) AS winningBidderName,"	meta.embedded.block.sql
+152	"    room.created_at AS createdAt,"	meta.embedded.block.sql
+153	"    ("	meta.embedded.block.sql
+154	"      SELECT COUNT(*)"	meta.embedded.block.sql
+155	"      FROM room_participants AS participant_count"	meta.embedded.block.sql
+156	"      WHERE participant_count.room_id = room.id"	meta.embedded.block.sql
+157	"    ) AS participantCount,"	meta.embedded.block.sql
+158	"    room.creator_account_id = "	meta.embedded.block.sql
+158	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+158	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+158	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+158	" AS viewerIsCreator,"	meta.embedded.block.sql
+159	"    EXISTS ("	meta.embedded.block.sql
+160	"      SELECT 1"	meta.embedded.block.sql
+161	"      FROM room_participants AS viewer_participation"	meta.embedded.block.sql
+162	"      WHERE"	meta.embedded.block.sql
+163	"        viewer_participation.room_id = room.id"	meta.embedded.block.sql
+164	"        AND viewer_participation.account_id = "	meta.embedded.block.sql
+164	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+164	"viewerAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+164	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+165	"    ) AS viewerIsParticipant"	meta.embedded.block.sql
+166	"  FROM rooms AS room"	meta.embedded.block.sql
+167	"  JOIN accounts AS creator"	meta.embedded.block.sql
+168	"    ON creator.id = room.creator_account_id"	meta.embedded.block.sql
+169	"  WHERE room.id = "	meta.embedded.block.sql
+169	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+169	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+169	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+170	"}"	punctuation.definition.block.end.pw
+172	"export"	storage.modifier.pw
+172	"statement"	keyword.declaration.pw
+172	"ListAuctionHistory"	entity.name.function.pw
+172	"("	punctuation.definition.parameters.begin.pw
+172	"roomID"	variable.parameter.pw
+172	":"	punctuation.separator.type.pw
+172	"int"	support.type.pw
+172	")"	punctuation.definition.parameters.end.pw
+172	":"	punctuation.separator.type.pw
+172	"sql.many"	support.type.output.pw
+172	"<"	punctuation.definition.typeparameters.begin.pw
+172	"AuctionEvent"	entity.name.type.pw
+172	">"	punctuation.definition.typeparameters.end.pw
+172	"{"	punctuation.definition.block.begin.pw
+173	"  SELECT"	meta.embedded.block.sql
+174	"    history.id,"	meta.embedded.block.sql
+175	"    history.event_type AS eventType,"	meta.embedded.block.sql
+176	"    COALESCE(history.current_amount, 0) AS amount,"	meta.embedded.block.sql
+177	"    author.display_name AS authorName,"	meta.embedded.block.sql
+178	"    COALESCE(history.message, "	meta.embedded.block.sql
+178	"'"	meta.embedded.block.sql string.quoted.single.sql
+178	"'"	meta.embedded.block.sql string.quoted.single.sql
+178	") AS message,"	meta.embedded.block.sql
+179	"    history.created_at AS createdAt"	meta.embedded.block.sql
+180	"  FROM auction_history AS history"	meta.embedded.block.sql
+181	"  JOIN accounts AS author"	meta.embedded.block.sql
+182	"    ON author.id = COALESCE(history.bidder_account_id, history.host_account_id)"	meta.embedded.block.sql
+183	"  WHERE history.room_id = "	meta.embedded.block.sql
+183	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+183	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+183	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+184	"  ORDER BY history.id ASC"	meta.embedded.block.sql
+185	"}"	punctuation.definition.block.end.pw
+187	"export"	storage.modifier.pw
+187	"statement"	keyword.declaration.pw
+187	"PlaceBid"	entity.name.function.pw
+187	"("	punctuation.definition.parameters.begin.pw
+187	"roomID"	variable.parameter.pw
+187	":"	punctuation.separator.type.pw
+187	"int"	support.type.pw
+187	","	punctuation.separator.parameter.pw
+187	"bidderAccountID"	variable.parameter.pw
+187	":"	punctuation.separator.type.pw
+187	"string"	support.type.pw
+187	","	punctuation.separator.parameter.pw
+187	"amount"	variable.parameter.pw
+187	":"	punctuation.separator.type.pw
+187	"int"	support.type.pw
+187	")"	punctuation.definition.parameters.end.pw
+187	":"	punctuation.separator.type.pw
+187	"sql.exec"	support.type.output.pw
+187	"{"	punctuation.definition.block.begin.pw
+188	"  INSERT INTO auction_history (room_id, event_type, current_amount, bidder_account_id)"	meta.embedded.block.sql
+189	"  VALUES ("	meta.embedded.block.sql
+189	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+189	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+189	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+189	", "	meta.embedded.block.sql
+189	"'"	meta.embedded.block.sql string.quoted.single.sql
+189	"bid"	meta.embedded.block.sql string.quoted.single.sql
+189	"'"	meta.embedded.block.sql string.quoted.single.sql
+189	", "	meta.embedded.block.sql
+189	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+189	"amount"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+189	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+189	", "	meta.embedded.block.sql
+189	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+189	"bidderAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+189	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+189	")"	meta.embedded.block.sql
+190	"}"	punctuation.definition.block.end.pw
+192	"export"	storage.modifier.pw
+192	"statement"	keyword.declaration.pw
+192	"PostHostMessage"	entity.name.function.pw
+192	"("	punctuation.definition.parameters.begin.pw
+192	"roomID"	variable.parameter.pw
+192	":"	punctuation.separator.type.pw
+192	"int"	support.type.pw
+192	","	punctuation.separator.parameter.pw
+192	"hostAccountID"	variable.parameter.pw
+192	":"	punctuation.separator.type.pw
+192	"string"	support.type.pw
+192	","	punctuation.separator.parameter.pw
+192	"message"	variable.parameter.pw
+192	":"	punctuation.separator.type.pw
+192	"string"	support.type.pw
+192	")"	punctuation.definition.parameters.end.pw
+192	":"	punctuation.separator.type.pw
+192	"sql.exec"	support.type.output.pw
+192	"{"	punctuation.definition.block.begin.pw
+193	"  INSERT INTO auction_history (room_id, event_type, host_account_id, message)"	meta.embedded.block.sql
+194	"  VALUES ("	meta.embedded.block.sql
+194	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+194	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+194	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+194	", "	meta.embedded.block.sql
+194	"'"	meta.embedded.block.sql string.quoted.single.sql
+194	"host_message"	meta.embedded.block.sql string.quoted.single.sql
+194	"'"	meta.embedded.block.sql string.quoted.single.sql
+194	", "	meta.embedded.block.sql
+194	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+194	"hostAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+194	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+194	", "	meta.embedded.block.sql
+194	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+194	"message"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+194	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+194	")"	meta.embedded.block.sql
+195	"}"	punctuation.definition.block.end.pw
+197	"export"	storage.modifier.pw
+197	"statement"	keyword.declaration.pw
+197	"CloseAuctionRoom"	entity.name.function.pw
+197	"("	punctuation.definition.parameters.begin.pw
+197	"roomID"	variable.parameter.pw
+197	":"	punctuation.separator.type.pw
+197	"int"	support.type.pw
+197	","	punctuation.separator.parameter.pw
+197	"hostAccountID"	variable.parameter.pw
+197	":"	punctuation.separator.type.pw
+197	"string"	support.type.pw
+197	")"	punctuation.definition.parameters.end.pw
+197	":"	punctuation.separator.type.pw
+197	"sql.exec"	support.type.output.pw
+197	"{"	punctuation.definition.block.begin.pw
+198	"  UPDATE rooms"	meta.embedded.block.sql
+199	"  SET status = "	meta.embedded.block.sql
+199	"'"	meta.embedded.block.sql string.quoted.single.sql
+199	"closed"	meta.embedded.block.sql string.quoted.single.sql
+199	"'"	meta.embedded.block.sql string.quoted.single.sql
+199	", closed_at = CURRENT_TIMESTAMP"	meta.embedded.block.sql
+200	"  WHERE id = "	meta.embedded.block.sql
+200	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+200	"roomID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+200	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+200	" AND creator_account_id = "	meta.embedded.block.sql
+200	"{"	meta.embedded.block.sql punctuation.section.embedded.pw
+200	"hostAccountID"	meta.embedded.block.sql meta.embedded.expression.pw variable.other.pw
+200	"}"	meta.embedded.block.sql punctuation.section.embedded.pw
+200	" AND status = "	meta.embedded.block.sql
+200	"'"	meta.embedded.block.sql string.quoted.single.sql
+200	"open"	meta.embedded.block.sql string.quoted.single.sql
+200	"'"	meta.embedded.block.sql string.quoted.single.sql
+201	"}"	punctuation.definition.block.end.pw
 
 ## examples/auction/queries/users.pw.sql [source.pw.sql]
 1	"package"	keyword.control.import.pw
