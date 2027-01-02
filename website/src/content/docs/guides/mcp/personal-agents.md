@@ -175,10 +175,14 @@ may come back to any instance.
 
 `poppy.json` declares the Operations extension when any tool asks for approval,
 and an agent that does not declare it in `Poppy-Extensions` is refused with
-`extension_required`. Callers that are not Personal Agent Protocol agents are not
-asked: a browser of the person's own and an MCP host already ask a person in
-their own way. A browser the agent joined to its Session is asked, on the
-website, as the next sections describe.
+`extension_required`. Every other caller is asked too, by the site rather than
+by the agent: a browser of the person's own is shown the site's confirmation
+page, and an MCP client is sent the question or the page, as
+[Tools](/guides/mcp/tools/#asking-the-person-before-a-change) describes. A
+browser the agent joined to its Session is asked through the agent, as the next
+sections describe. A tool that asks with `pw.Confirm` instead of declaring
+`Approval` is asked of a Personal Agent Protocol agent the same way as of any
+other caller, not through the Operations extension.
 
 ## Sharing the person's browser
 
