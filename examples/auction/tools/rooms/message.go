@@ -20,8 +20,9 @@ type MessageInput struct {
 	Message string `input:"message" check:"required,maxlen=500"`
 }
 
-// MessageOptions: a comment adds to the room's history and loses nothing.
-var MessageOptions = pw.ToolOptions{Title: "Comment in an auction room", Scope: "rooms:bid", Effect: pw.EffectAdditive, ClosedWorld: true, Authorize: viewer.SignedIn, Page: "/rooms/{roomId}"}
+// MessageOptions: a comment adds to the room's history and loses nothing. It
+// is the host's, so it needs rooms:host as opening and closing a room do.
+var MessageOptions = pw.ToolOptions{Title: "Comment as the host of an auction room", Scope: "rooms:host", Effect: pw.EffectAdditive, ClosedWorld: true, Authorize: viewer.SignedIn, Page: "/rooms/{roomId}"}
 
 // Message posts the host's comment to everyone in an open room. Only the
 // room's host may comment.

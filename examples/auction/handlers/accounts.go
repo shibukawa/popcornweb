@@ -12,6 +12,19 @@ import (
 // pw.Run.
 func RegisterAccounts() {
 	auth.SetAccountResolver(resolveAccount)
+	auth.SetAccountLookup(lookupAccount)
+}
+
+// lookupAccount answers with the stored account behind an account ID. A token
+// an agent holds carries the account ID alone, so this is where its display
+// name and email come from: me.get answers an agent with the same name the
+// rooms show, not an empty one.
+func lookupAccount(ctx context.Context, accountID string) (auth.Account, error) {
+	row, err := queries.GetAccount(ctx, accountID)
+	if err != nil {
+		return auth.Account{}, err
+	}
+	return auth.Account{ID: row.AccountID, DisplayName: row.DisplayName, Email: row.Email}, nil
 }
 
 // resolveAccount answers with the account behind a verified identity, and is

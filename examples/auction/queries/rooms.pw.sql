@@ -2,6 +2,12 @@ package queries
 
 type CreatedRoom { id: int }
 
+type StoredAccount {
+  accountID: string
+  displayName: string
+  email: string
+}
+
 type LobbyRoom {
   id: int
   creatorAccountID: string
@@ -49,6 +55,12 @@ export statement UpsertAccount(id: string, displayName: string, email: string): 
   VALUES ({id}, {displayName}, {email})
   ON CONFLICT
     (id) DO UPDATE SET display_name = excluded.display_name, email = excluded.email, updated_at = CURRENT_TIMESTAMP
+}
+
+export statement GetAccount(id: string): sql.one<StoredAccount> {
+  SELECT id AS accountID, display_name AS displayName, email
+  FROM accounts
+  WHERE id = {id}
 }
 
 export statement CreateRoom(creatorAccountID: string, title: string, subject: string, subjectDescription: string, startingAmount: int): sql.one<CreatedRoom> {

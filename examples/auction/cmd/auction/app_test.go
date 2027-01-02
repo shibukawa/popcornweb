@@ -19,9 +19,11 @@ import (
 	"auction/handlers"
 	"auction/internal/lobby"
 	"auction/pages"
+	"auction/resources/me"
 
 	"github.com/shibukawa/popcornweb/plugin/auth"
 	"github.com/shibukawa/popcornweb/pw"
+	"github.com/shibukawa/popcornweb/pwruntime"
 	"github.com/shibukawa/popcornweb/pwtest"
 	"github.com/shibukawa/popcornweb/testutil"
 	"github.com/shibukawa/tinybind-go/configbind"
@@ -456,6 +458,22 @@ func TestAgentOverMCP(t *testing.T) {
 	// The page shows the same data.
 	if _, page := alice.get("/"); !strings.Contains(page, "From an agent") {
 		t.Errorf("the lobby does not show the agent's room:\n%s", page)
+	}
+}
+
+// An agent's token carries the account ID alone, so me.get names the account
+// from what sign-in stored: the same name the rooms show the person.
+func TestAgentTokenReadsTheStoredName(t *testing.T) {
+	server := app(t)
+	signIn(t, server, "alice")
+	ctx := pwruntime.WithAuthentication(server.Context(), pwruntime.Authentication{
+		Authenticated: true,
+		Subject:       server.IdPInfo().Issuer + "|alice",
+		Method:        auth.MethodBearer,
+	})
+	viewer, err := me.Get(ctx, me.GetInput{})
+	if err != nil || viewer.DisplayName != "Alice" || viewer.Email != "alice@example.com" {
+		t.Fatalf("me.get for a bearer caller: %+v, %v", viewer, err)
 	}
 }
 
