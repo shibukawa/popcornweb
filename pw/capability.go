@@ -48,8 +48,11 @@ type ToolOptions struct {
 	// Protocol agent runs the tool: the call is refused with what it would do
 	// and its exact arguments, the agent shows that to the person, and calls
 	// again with their approval. It then runs at most once, and a repeat gets
-	// the first outcome. Other callers are unaffected: a browser and an MCP
-	// host ask a person in their own way.
+	// the first outcome. Every other caller is asked as if the tool began
+	// with Confirm on its title and arguments: a browser is shown the site's
+	// confirmation page, an MCP client that can ask is sent the question, and
+	// one that cannot is given the page to send the person to. Call Confirm
+	// yourself instead when the tool should check what can fail first.
 	Approval bool
 	// PersonalData says the operation shows or changes the person's own
 	// data: their account, contact details, orders, messages. Agents are told
@@ -136,3 +139,23 @@ var ErrNotFound = pwruntime.ErrResourceNotFound
 // user is already retired". Every other error a Tool returns is logged and
 // replaced by a fixed message, because its text may name a table or a secret.
 func ToolFailure(message string) error { return pwruntime.ToolFailure(message) }
+
+// Confirmation is what Confirm asks the person to agree to: a one-line
+// Summary, an optional Detail, and InBrowser for money and for what cannot be
+// undone, which only the site's own confirmation page may answer.
+type Confirmation = pwruntime.Confirmation
+
+// Confirm asks the person calling the Tool, or the person behind the agent
+// calling it, to agree before the Tool goes on. It returns nil once they
+// have, and an error the Tool returns unchanged otherwise: the question
+// itself, which the framework delivers and answers by calling the Tool again
+// from the start, or ErrDeclined.
+//
+// Check what can fail first and change nothing before Confirm, because an
+// answered call runs the function again. A confirmation is good for one call.
+func Confirm(ctx context.Context, confirmation Confirmation) error {
+	return pwruntime.Confirm(ctx, confirmation)
+}
+
+// ErrDeclined is what the error of a Confirm the person declined matches.
+var ErrDeclined = pwruntime.ErrDeclined

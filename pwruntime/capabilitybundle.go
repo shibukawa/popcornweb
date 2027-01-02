@@ -24,7 +24,8 @@ import (
 //     only some of the time. Operations share a tool only with the same scope.
 //   - Approval. An agent that lets the person approve per tool would approve
 //     a bundle once and then make every member's call unasked, so an
-//     operation that asks for approval is always its own tool.
+//     operation that asks for approval, or asks the person itself with
+//     Confirm, is always its own tool.
 //
 // The rule lives here, below its two readers: the MCP endpoint builds the
 // list from it per request, and pw generate counts the budget from it. They
@@ -62,7 +63,8 @@ type OperationRef struct {
 	// Scope is the OAuth scope the operation needs, empty for none.
 	Scope string
 	// Approval says the operation asks for the person's approval, which
-	// keeps it out of every bundle.
+	// keeps it out of every bundle. An operation that calls Confirm itself
+	// sets it too.
 	Approval bool
 }
 
@@ -172,7 +174,7 @@ func ResourceTwinRef(resource Resource) OperationRef {
 // ToolRef is the OperationRef of a Tool.
 func ToolRef(tool Tool) OperationRef {
 	return OperationRef{Name: tool.Name, Tier: TierOf(tool.Annotations), AppOnly: tool.Visibility == VisibleToAppOnly,
-		Scope: tool.Scope, Approval: tool.Approval}
+		Scope: tool.Scope, Approval: tool.Approval || tool.Asks}
 }
 
 // ExposureConflict reports an operation whose name is also a bundle name or a

@@ -126,8 +126,9 @@ MCP では、これはあなたのメッセージを載せた `isError` のツ�
 フォーム、ブラウザだけで、モデルのツールの予算を消費しません。並べ替えや下書きの
 保存のような、画面のための細かい操作に使います。
 
-`Approval: true` は、Personal Agent Protocol のエージェントに、ツールを実行する前に人の承認を
-求めさせ、承認後は最大 1 回だけ実行します。詳しくは
+`Approval: true` は、ツールを実行する前に、その Title と引数を見せて人に確認します。関数の
+最初で `pw.Confirm` を呼ぶのと同じ意味で、人への届き方は次の節で説明します。Personal Agent
+Protocol のエージェントには、代わりにその Operations の流れで承認を求めます。こちらは
 [個人のエージェント](/ja/guides/mcp/personal-agents/#人に承認を求める)で説明します。
 
 `Page` は、ツールの結果を見せるサイトのページを `"/rooms/{roomId}"` のように指定します。
@@ -152,9 +153,70 @@ func Close(ctx context.Context, in CloseInput) (pw.ToolResult[Changed], error) {
 	if !room.ViewerIsCreator {
 		return pw.ToolResult[Changed]{}, pw.ToolFailure("only the host of auction room " + strconv.Itoa(in.RoomID) + " can close it")
 	}
-	// …user として部屋を閉じ、結果を返す…
+	// …次の節のとおり主催者に確認してから、user として部屋を閉じ、結果を返す…
 }
 ```
+
+## 変更の前に人に確認する
+
+破壊的というアノテーションは、ホストに「人に確かめてほしい」と伝えるだけで、確かめさせる
+仕組みはありません。確かめないホストもあります。オークションを終わらせる、お金を使う、
+取り消せない、といった理由で黙って実行されては困るツールは、`pw.Confirm` で自分から人に
+尋ねます。尋ね方は一つ書くだけで、呼び出し元に合わせて届けるのはフレームワークです。
+ただし、ほとんどのツールは尋ねるべきではありません。問いのたびに人は手を止めるので、人が
+止めたいと思う操作だけに使います。
+
+オークションの `rooms.close` の続きです。呼び出しを断りうる検査を先に全部済ませるので、
+どうせ失敗する操作に主催者が同意を求められることはありません。
+
+```go
+	outcome := "There are no bids, so nobody wins."
+	if room.HasWinningBid {
+		outcome = room.WinningBidderName + " wins at " + formatCents(room.CurrentAmount) + "."
+	}
+	if err := pw.Confirm(ctx, pw.Confirmation{
+		Summary: "Close auction room " + strconv.Itoa(in.RoomID) + ", " + room.Title,
+		Detail:  outcome + " No further bids or comments are accepted.",
+	}); err != nil {
+		return pw.ToolResult[Changed]{}, err
+	}
+	result, err := queries.CloseAuctionRoom(ctx, in.RoomID, user.AccountID)
+```
+
+人が同意すると、`Confirm` は nil を返します。そうでなければ、ツールはそのエラーをそのまま
+返し、フレームワークが呼び出し元の答えられる形に変えます。2026-07-28 で form の
+elicitation を宣言した MCP クライアントには問いを送り、その場で答えてもらいます。尋ねられない
+クライアント (2025 系の接続はすべてこちら) には、`/_inquiry/<id>` の確認のページを書いた
+エラーを返します。人がサイトにサインインしたままそのページを開いて答え、エージェントは同じ
+呼び出しを繰り返します。ページのフォームは、ブラウザをそのページへ送ります。そこでの答えが
+呼び出しを実行し、フォームのあったページへ戻します。直接の `POST /_tool/` には、ページの
+URL を入れた `428 confirmation_required` を返します。断られたときは、そう書いた `isError`
+の結果になり、エラーは `pw.ErrDeclined` を包んでいます。
+
+届け方がなければ実行しません。答える人がサインインしていない呼び出しは、先にサインインする
+よう伝えて断ります。問いと答えを置く状態の保存先がない配備では、尋ねるツールはすべて
+断られます。
+
+`Confirm` と `Approval: true` のどちらを使うかは、ツールが何を検査するかで決めます。呼び出しが
+まだ断られうるなら、`rooms.close` のように検査の後で `Confirm` を自分で呼びます。
+`Approval` は関数より前に尋ねるので、参加していない部屋への入札についても人に尋ねてしまう
+からです。先に検査することがなければ、`Approval: true` で足ります。
+
+お金と取り消せない操作には、確認に `InBrowser: true` を付けます。elicitation に答えたのが
+人か、クライアントが代わりに答えたのかを、サイトは確かめられません。そのため、この問いは
+サイト自身のページでの答えしか受けません。オークションの `rooms.bid` はこれを使います。
+入札は、落札すれば払うお金だからです。
+
+尋ねるときに間違えやすいことが三つあります。
+
+- 答えが来ると、関数は最初からもう一度動きます。だから `Confirm` より前では何も変えません。
+  読むのは構いませんが、問いより上の書き込みは二度起こります。
+- 確認が効くのは、その引数のままの呼び出し一回だけで、期限は 10 分です。次の入札は、
+  同じ金額でも、もう一度尋ねます。
+- `pw generate` は、ツール自身のファイルにある `pw.Confirm` を見つけて、そのツールを束に
+  入れません。別のファイルの補助関数からではなく、そこで呼びます。Resource は尋ねられ
+  ません。読むだけで何も変えないからで、`Confirm` を呼ぶ Resource は `pw generate` が
+  断ります。
 
 ## リスクの段階と束ね方
 
@@ -185,8 +247,8 @@ todo の例には三つの場合が全部あります。`todos.list` は `read` 
 ほかに二つあり、これも束を分けます。エージェントはスコープを与えられるので、操作が
 ツールを共有するのは同じスコープを要るときだけです。同じグループで同じ段階の操作が
 別々のスコープを要るなら、スコープごとに束ができ、名前の段階の後ろにスコープが付き
-ます (`rooms:bid` なら `rooms.write.rooms_bid`)。また `Approval: true` の操作は必ず
-単独のツールになります。人がツールごとに承認するエージェントでは、束を一度承認すると
+ます (`rooms:bid` なら `rooms.write.rooms_bid`)。また `Approval: true` の操作と `pw.Confirm`
+を呼ぶ操作は、必ず単独のツールになります。人がツールごとに承認するエージェントでは、束を一度承認すると
 どのメンバーの呼び出しも尋ねずに通ってしまうからです。束ねたツールの他の
 ヒントは、いちばん慎重なメンバーに合わせます。冪等なのは全員が冪等なときだけで、
 一人でも開いた世界に触れれば開いた世界です。束ねたツールの説明には、各 action が

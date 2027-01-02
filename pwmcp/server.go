@@ -135,7 +135,10 @@ type Response struct {
 	SessionID string
 	// RetryAfter, when set, is written as Retry-After.
 	RetryAfter string
-	Body       []byte
+	// Location, when set, is written as Location: where a 303 sends the
+	// browser.
+	Location string
+	Body     []byte
 }
 
 // Serve answers one POST to the MCP endpoint.

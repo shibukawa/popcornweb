@@ -257,6 +257,10 @@ func (m *mounted) submitPageOperation() *operation {
 			}
 			route, _ := pwruntime.MatchPageRoute(in.Path)
 			next, err := m.set.CallFormOperation(ctx, route.Operations, in.Operation, values)
+			if errors.Is(err, pwruntime.ErrInquiryPending) {
+				// Asked of the host's person as a tool call would be.
+				return pwruntime.ToolOutcome{}, err
+			}
 			if err != nil {
 				return pwruntime.ToolOutcome{}, &formProblem{problem: pwruntime.MapProblem(err)}
 			}

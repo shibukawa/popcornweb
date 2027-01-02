@@ -77,6 +77,9 @@ type Tool struct {
 	// Approval asks a Personal Agent Protocol agent for the person's
 	// approval before the tool runs (RunWithApproval).
 	Approval bool
+	// Asks says the tool calls Confirm itself, which pw generate finds in
+	// its file. Like Approval, it keeps the tool out of every bundle.
+	Asks bool
 	// Call runs the tool on a JSON arguments object. The returned error is
 	// one of these:
 	//   - nil on success

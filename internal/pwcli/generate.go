@@ -2012,7 +2012,7 @@ func reportToolBudget(root string, scope generationScope, directories []string, 
 			if c.Kind == pwgen.KindTool {
 				tier = pwruntime.TierOf(pwruntime.Annotations{Destructive: c.Destructive})
 			}
-			refs = append(refs, pwruntime.OperationRef{Name: c.ID, Tier: tier, AppOnly: c.AppOnly, Scope: c.Scope, Approval: c.Approval})
+			refs = append(refs, pwruntime.OperationRef{Name: c.ID, Tier: tier, AppOnly: c.AppOnly, Scope: c.Scope, Approval: c.Approval || c.Asks})
 		}
 	}
 	exposed := pwruntime.ExposeTools(refs, true)

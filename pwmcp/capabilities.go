@@ -23,6 +23,10 @@ type MountOptions struct {
 	// to, such as "https://app.example.com/_r/". It is required, because a
 	// resource URI is only meaningful as an absolute one.
 	ResourceBase string
+	// InquiryBase is the absolute URL of the confirmation pages, such as
+	// "https://app.example.com/_inquiry/". A question a client cannot answer
+	// in its reply names its page there for the person to open.
+	InquiryBase string
 	// Authorize reports whether the caller of this request holds a scope. An
 	// empty scope is always allowed. A nil Authorize allows everything, which
 	// is the development arrangement until the resource server is built
@@ -495,11 +499,27 @@ func (m *mounted) callTool(ctx context.Context, call *Call) (json.RawMessage, er
 	var params struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
+		// A retry of a call that asked the person (MRTR) carries their
+		// answers and the state the earlier reply named.
+		InputResponses map[string]struct {
+			Action string `json:"action"`
+		} `json:"inputResponses"`
+		RequestState string `json:"requestState"`
 	}
 	if err := call.DecodeParams(&params); err != nil {
 		return nil, err
 	}
 	ctx = withHost(ctx, isHost(call))
+	responses := make(map[string]string, len(params.InputResponses))
+	for key, response := range params.InputResponses {
+		responses[key] = response.Action
+	}
+	// A 2025 client has no MRTR, so only the confirmation page reaches its
+	// person, whatever elicitation it declared at initialize.
+	inline := call.Meta.ClientCapabilities.ElicitsForm() && !slices.Contains(legacyVersions, call.Meta.ProtocolVersion)
+	ctx = pwruntime.WithInquiry(ctx, pwruntime.InquiryInput{
+		State: params.RequestState, Responses: responses, Via: pwruntime.InquiryViaElicitation, Form: inline,
+	})
 	if approval, ok := approvalFromMeta(call.Params); ok {
 		ctx = pwruntime.WithApproval(ctx, approval)
 	}
@@ -628,6 +648,10 @@ func (m *mounted) runOperation(ctx context.Context, op *operation, arguments jso
 		switch {
 		case errors.As(err, &form):
 			return m.formProblemResult(ctx, op, form)
+		case errors.As(err, new(*pwruntime.InquiryPendingError)):
+			var pending *pwruntime.InquiryPendingError
+			errors.As(err, &pending)
+			return m.inquiryResult(ctx, pending.Inquiry)
 		case errors.As(err, &approval):
 			return approvalRequiredResult(approval.Operation)
 		case errors.As(err, &extension):

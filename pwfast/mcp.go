@@ -44,6 +44,9 @@ func writeMCPResponse(r *fasthttp.RequestCtx, response pwmcp.Response) {
 	if response.SessionID != "" {
 		r.Response.Header.Set(pwmcp.HeaderSessionID, response.SessionID)
 	}
+	if response.Location != "" {
+		r.Response.Header.Set("Location", response.Location)
+	}
 	r.SetStatusCode(response.Status)
 	if len(response.Body) > 0 {
 		r.SetBody(response.Body)

@@ -18,7 +18,7 @@ type CloseInput struct {
 }
 
 // CloseOptions leaves Effect at its destructive default: closing ends the
-// auction for good, so a host asks a person before an agent does it.
+// auction for good, so Close asks the host to confirm it.
 var CloseOptions = pw.ToolOptions{Title: "Close an auction room", Scope: "rooms:host", ClosedWorld: true, Authorize: viewer.SignedIn, Page: "/rooms/{roomId}"}
 
 // Close ends the auction in an open room: no further bids or comments are
@@ -30,6 +30,16 @@ func Close(ctx context.Context, in CloseInput) (pw.ToolResult[Changed], error) {
 	}
 	if !room.ViewerIsCreator {
 		return pw.ToolResult[Changed]{}, pw.ToolFailure("only the host of auction room " + strconv.Itoa(in.RoomID) + " can close it")
+	}
+	outcome := "There are no bids, so nobody wins."
+	if room.HasWinningBid {
+		outcome = room.WinningBidderName + " wins at " + formatCents(room.CurrentAmount) + "."
+	}
+	if err := pw.Confirm(ctx, pw.Confirmation{
+		Summary: "Close auction room " + strconv.Itoa(in.RoomID) + ", " + room.Title,
+		Detail:  outcome + " No further bids or comments are accepted.",
+	}); err != nil {
+		return pw.ToolResult[Changed]{}, err
 	}
 	result, err := queries.CloseAuctionRoom(ctx, in.RoomID, user.AccountID)
 	if err != nil {

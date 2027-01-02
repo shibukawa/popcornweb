@@ -172,8 +172,23 @@ type performedRecord struct {
 func RunWithApproval(ctx context.Context, tool Tool, arguments []byte, call func() (ToolOutcome, error)) (ToolOutcome, error) {
 	authentication := RequestAuthentication(ctx)
 	if !tool.Approval || authentication.Poppy == nil {
-		return call()
+		if tool.Approval {
+			// Every caller the Operations extension does not reach is asked
+			// through Confirm, before the function, so an operation that
+			// declares Approval never runs unconfirmed.
+			function := call
+			call = func() (ToolOutcome, error) {
+				if err := Confirm(ctx, approvalConfirmation(tool, arguments)); err != nil {
+					return ToolOutcome{}, err
+				}
+				return function()
+			}
+		}
+		return runInquiring(ctx, tool, arguments, call)
 	}
+	// A Confirm inside the function still reaches the agent's person.
+	function := call
+	call = func() (ToolOutcome, error) { return runInquiring(ctx, tool, arguments, function) }
 	poppy := authentication.Poppy
 	if poppy.Extensions[OperationsExtension] != OperationsExtensionVersion {
 		return ToolOutcome{}, &ExtensionRequiredError{Extension: OperationsExtension}

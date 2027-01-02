@@ -63,7 +63,9 @@ them while you write the list. A Tool says what it does to the world with its
 `Effect`: additive, idempotent, or destructive, which is the default. An AI host
 reads that to decide whether to ask the person first. A Tool that commits the
 person to something that cannot be taken back, such as a payment or a bid, also
-sets `Approval: true`, so a personal agent asks the person every time.
+asks the person every time, whoever is calling: with `Approval: true`, or with
+[`pw.Confirm`](/guides/mcp/tools/#asking-the-person-before-a-change) after the
+checks that could refuse it.
 
 ## Who is asking
 
@@ -144,8 +146,8 @@ An auction, a booking system, a marketplace. Anyone may watch, and an account
 acts. The pages are `SignInOptional`, and the screens change while they are
 open, so the lists and the current state are read by
 [live rendering](/guides/cross-layer/live-rendering/) that redraw when a Tool reports a
-change. Every Tool that commits the person, a bid or a booking, carries
-`Approval: true`. The [auction example](https://github.com/shibukawa/popcornweb/tree/main/examples/auction)
+change. Every Tool that commits the person, a bid or a booking, asks them to
+confirm it on the site's own page (`pw.Confirm` with `InBrowser: true`). The [auction example](https://github.com/shibukawa/popcornweb/tree/main/examples/auction)
 is this shape end to end.
 
 If your application fits none of these, pick the closest one for the pages and

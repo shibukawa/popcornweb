@@ -127,10 +127,12 @@ charges a card is open-world, and the default already says so.
 form or the browser calls it, and it costs nothing from the model's tool budget.
 Use it for fine-grained UI operations such as reordering or saving a draft.
 
-`Approval: true` asks a Personal Agent Protocol agent for the person's approval
-before the tool runs, and runs it at most once after;
+`Approval: true` asks the person before the tool runs, showing its title and
+arguments, as if the function began with `pw.Confirm`; the next section covers
+how that reaches them. A Personal Agent Protocol agent is asked through its own
+Operations flow instead, which
 [Personal agents](/guides/mcp/personal-agents/#asking-the-person-to-approve)
-covers it.
+covers.
 
 `Page` names the page of the site that shows the tool's result, such as
 `"/rooms/{roomId}"`. A host that supports MCP Apps then shows that page beside
@@ -156,9 +158,76 @@ func Close(ctx context.Context, in CloseInput) (pw.ToolResult[Changed], error) {
 	if !room.ViewerIsCreator {
 		return pw.ToolResult[Changed]{}, pw.ToolFailure("only the host of auction room " + strconv.Itoa(in.RoomID) + " can close it")
 	}
-	// …close the room as user, and report it…
+	// …ask the host to confirm, as the next section shows, then close the
+	// room as user and report it…
 }
 ```
+
+## Asking the person before a change
+
+A destructive annotation asks a host to check with the person, and nothing
+makes it do so. Some hosts never ask. A tool that must not run unasked, because
+it ends an auction, spends money or cannot be undone, asks the person itself
+with `pw.Confirm`, and the framework delivers the question to whoever is
+calling. Most tools should not ask: every question is a stop the person has to
+deal with, so keep it for what a person would want to stop.
+
+This is the rest of the auction's `rooms.close`. It checks everything that can
+refuse the call first, so the host is never asked to agree to something that
+would fail anyway:
+
+```go
+	outcome := "There are no bids, so nobody wins."
+	if room.HasWinningBid {
+		outcome = room.WinningBidderName + " wins at " + formatCents(room.CurrentAmount) + "."
+	}
+	if err := pw.Confirm(ctx, pw.Confirmation{
+		Summary: "Close auction room " + strconv.Itoa(in.RoomID) + ", " + room.Title,
+		Detail:  outcome + " No further bids or comments are accepted.",
+	}); err != nil {
+		return pw.ToolResult[Changed]{}, err
+	}
+	result, err := queries.CloseAuctionRoom(ctx, in.RoomID, user.AccountID)
+```
+
+`Confirm` returns nil once the person has agreed. Otherwise the tool returns its
+error unchanged and the framework turns it into what the caller can answer. An
+MCP client that declared form elicitation under 2026-07-28 is sent the question
+and answers it inline. A client that cannot ask, which includes every 2025
+connection, gets an error naming a confirmation page at `/_inquiry/<id>`. The
+person opens it while signed in to the site and answers, and the agent then
+repeats the same call. A page's form sends the browser to that page, and its
+answer performs the call and returns to the page the form was on. A direct
+`POST /_tool/` is answered `428 confirmation_required` with the page's URL. A
+declined question is an `isError` result saying so, wrapping `pw.ErrDeclined`.
+
+The framework fails closed. A call with nobody signed in to answer is refused
+and asked to sign in first. A deployment without a state store, which is where
+questions and answers are kept, refuses every tool that asks.
+
+Choose between `Confirm` and `Approval: true` by what the tool checks. Call
+`Confirm` yourself after the checks, as `rooms.close` does, when the call can
+still be refused: `Approval` asks before the function runs, so it would ask the
+person about a bid in a room they never joined. `Approval: true` is enough when
+there is nothing to check first.
+
+Set `InBrowser: true` on the confirmation for money and for what cannot be
+undone. The site cannot tell whether a person answered an elicitation or the
+client answered it for them, so this question is only taken on the site's own
+page. The auction's `rooms.bid` uses it, since a bid is money the bidder owes if
+they win.
+
+Three things about asking are easy to get wrong:
+
+- An answered call runs the function again from the start, so change nothing
+  before `Confirm`. Reading is fine. A write above the question would happen
+  twice.
+- A confirmation is good for one call with those exact arguments, for ten
+  minutes. Another bid, even a second identical one, asks again.
+- `pw generate` finds `pw.Confirm` in the tool's own file and keeps the tool out
+  of every bundle, so call it there rather than from a helper in another file.
+  A Resource cannot ask at all, because reading changes nothing, and
+  `pw generate` refuses one that calls `Confirm`.
 
 ## Risk tiers and bundling
 
@@ -191,7 +260,8 @@ Two more things are decided per tool, so they split a bundle as well. An agent
 is granted scopes, so operations share a tool only when they need the same
 scope. When a group's operations of one tier need different scopes, each scope
 gets its own bundle, named with the scope after the tier (`rooms.write.rooms_bid`
-for `rooms:bid`). And an operation with `Approval: true` is always its own tool:
+for `rooms:bid`). And an operation with `Approval: true`, or one that calls `pw.Confirm`, is
+always its own tool:
 an agent that lets the person approve per tool would otherwise approve a bundle
 once and make every member's call unasked. A
 bundle's other hints are its most cautious member's: it is idempotent only if

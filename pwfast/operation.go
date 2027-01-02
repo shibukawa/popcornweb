@@ -22,7 +22,7 @@ func DispatchOperations(r *fasthttp.RequestCtx, operations ...string) {
 			values[string(key)] = append(values[string(key)], string(value))
 		})
 	}
-	next, err := pwruntime.CallFormOperation(r, operations, ActionSelector(r, ActionSelectorField), values)
+	next, err := pwruntime.CallFormOperation(pwruntime.WithFormInquiry(r, string(r.RequestURI())), operations, ActionSelector(r, ActionSelectorField), values)
 	if err != nil {
 		WriteProblem(r, err)
 		return

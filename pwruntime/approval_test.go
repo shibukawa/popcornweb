@@ -70,8 +70,11 @@ func TestApproval(t *testing.T) {
 	args := []byte(`{"order":7,"reason":"late"}`)
 	agent := agentCaller("https://agent.example/a.json", declared)
 
-	if _, err := RunWithApproval(context.Background(), tool, args, call); err != nil || runs != 1 {
-		t.Fatalf("a caller that is no agent runs without approval: %v %d", err, runs)
+	// A caller the Operations extension does not reach is asked through
+	// Confirm, and never runs unconfirmed: outside a tool call there is no
+	// one to ask, so it is refused.
+	if _, err := RunWithApproval(context.Background(), tool, args, call); err == nil || runs != 0 {
+		t.Fatalf("a caller that is no agent ran unconfirmed: %v %d", err, runs)
 	}
 	var extension *ExtensionRequiredError
 	if _, err := RunWithApproval(agentCaller("https://agent.example/a.json", nil), tool, args, call); !errors.As(err, &extension) {
@@ -81,7 +84,7 @@ func TestApproval(t *testing.T) {
 	// The first call is refused with the operation, and nothing runs.
 	var required *ApprovalRequiredError
 	_, err := RunWithApproval(agent, tool, args, call)
-	if !errors.As(err, &required) || runs != 1 {
+	if !errors.As(err, &required) || runs != 0 {
 		t.Fatalf("no approval: %v %d", err, runs)
 	}
 	operation := required.Operation
@@ -94,14 +97,14 @@ func TestApproval(t *testing.T) {
 
 	// Another agent cannot use this approval: it is a new operation.
 	other := agentCaller("https://other.example/b.json", declared)
-	if _, err := RunWithApproval(approve(other, operation.Revision), tool, args, call); !errors.As(err, &required) || required.Operation.OperationID == operation.OperationID || runs != 1 {
+	if _, err := RunWithApproval(approve(other, operation.Revision), tool, args, call); !errors.As(err, &required) || required.Operation.OperationID == operation.OperationID || runs != 0 {
 		t.Errorf("another agent's approval: %v %d", err, runs)
 	}
 	// Different arguments are not what was approved: the same operation
 	// with a new revision, describing what this request asks for, and
 	// nothing runs.
 	if _, err := RunWithApproval(approve(agent, operation.Revision), tool, []byte(`{"order":8,"reason":"late"}`), call); !errors.As(err, &required) ||
-		required.Operation.OperationID != operation.OperationID || required.Operation.Revision == operation.Revision || runs != 1 {
+		required.Operation.OperationID != operation.OperationID || required.Operation.Revision == operation.Revision || runs != 0 {
 		t.Fatalf("other arguments: %v %+v %d", err, required, runs)
 	}
 	operation = required.Operation
@@ -111,12 +114,12 @@ func TestApproval(t *testing.T) {
 	}
 	// Approved, with the arguments in another order: it runs, once.
 	outcome, err := RunWithApproval(approve(agent, operation.Revision), tool, []byte(`{"reason":"late","order":8}`), call)
-	if err != nil || runs != 2 || string(outcome.Structured) != `{"cancelled":true}` {
+	if err != nil || runs != 1 || string(outcome.Structured) != `{"cancelled":true}` {
 		t.Fatalf("approved: %v %d", err, runs)
 	}
 	// A repeat gets the first outcome and runs nothing.
 	outcome, err = RunWithApproval(approve(agent, operation.Revision), tool, []byte(`{"order":8,"reason":"late"}`), call)
-	if err != nil || runs != 2 || outcome.Text != "Cancelled." {
+	if err != nil || runs != 1 || outcome.Text != "Cancelled." {
 		t.Errorf("a repeat: %v %d %+v", err, runs, outcome)
 	}
 }

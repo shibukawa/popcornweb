@@ -140,6 +140,12 @@ func (s *CapabilitySet) CallFormOperation(ctx context.Context, operations []stri
 	// A browser an agent joined to a Personal Agent Protocol session asks
 	// for approval as the agent itself would.
 	outcome, err := RunWithApproval(ctx, tool, arguments, func() (ToolOutcome, error) { return tool.Call(ctx, arguments) })
+	// A question sends the browser to the page it is answered on, which
+	// performs the operation and returns to this page.
+	var pending *InquiryPendingError
+	if errors.As(err, &pending) && pending.Inquiry.ID != "" && inquiryReturn(ctx) != "" {
+		return InquiryPath + pending.Inquiry.ID, nil
+	}
 	if err != nil {
 		return "", err
 	}

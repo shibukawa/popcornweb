@@ -80,6 +80,9 @@ type Capability struct {
 	PersonalData bool
 	// Approval is <Func>Options.Approval.
 	Approval bool
+	// Asks is set when the file calls pw.Confirm: the tool asks the person
+	// from inside, so it is never bundled with others.
+	Asks bool
 	// Page is <Func>Options.Page, a page-tree path pattern.
 	Page string
 	// Authorize is set when <Func>Options names an Authorize function, which
@@ -172,6 +175,12 @@ func ScanCapabilities(directory string, kind CapabilityKind, prefix string) ([]C
 		}
 		if err := readDeclarations(path, f.file, kind, &capability); err != nil {
 			return nil, err
+		}
+		if callsConfirm(f.file) {
+			if kind != KindTool {
+				return nil, fmt.Errorf("%s: a Resource cannot call pw.Confirm. Reading changes nothing, so there is nothing to agree to, and a read an agent cannot finish alone would not be a read; ask in the Tool that changes something", path)
+			}
+			capability.Asks = true
 		}
 		capabilities = append(capabilities, capability)
 	}
@@ -449,7 +458,7 @@ func CapabilityRegistration(packageName, importPath string, capabilities []Capab
 		Page:         %q,
 		Visibility:   %s,
 		PersonalData: %t,
-		Approval:     %t,
+		Approval:     %t,%s
 		Call: func(ctx context.Context, arguments []byte) (pwruntime.ToolOutcome, error) {
 			in, err := %s(arguments)
 			if err != nil {
@@ -467,7 +476,7 @@ func CapabilityRegistration(packageName, importPath string, capabilities []Capab
 		},
 	})
 `, c.ID, c.Title, c.Description, inputSchema, outputSchema, c.Destructive, c.Idempotent, c.OpenWorld,
-				c.Scope, authorizeField(c), c.Page, visibility, c.PersonalData, c.Approval, input, c.Func, c.Output, c.Output, structured, text, next)
+				c.Scope, authorizeField(c), c.Page, visibility, c.PersonalData, c.Approval, asksField(c), input, c.Func, c.Output, c.Output, structured, text, next)
 		case KindResource:
 			fmt.Fprintf(&b, `	pwruntime.RegisterResource(pwruntime.Resource{
 		Name:         %q,
@@ -507,6 +516,52 @@ func CapabilityRegistration(packageName, importPath string, capabilities []Capab
 
 // authorizeField is the registration's Authorize line, which refers to the
 // author's <Func>Options.Authorize.
+// callsConfirm reports whether the file calls Confirm from the pw package,
+// under whatever name it imports it. A call from a helper in another file is
+// not seen, so keep the question in the tool's own file.
+func callsConfirm(file *ast.File) bool {
+	names := map[string]bool{}
+	for _, spec := range file.Imports {
+		if strings.Trim(spec.Path.Value, "`\"") != "github.com/shibukawa/popcornweb/pw" {
+			continue
+		}
+		name := "pw"
+		if spec.Name != nil {
+			name = spec.Name.Name
+		}
+		names[name] = true
+	}
+	if len(names) == 0 {
+		return false
+	}
+	found := false
+	ast.Inspect(file, func(node ast.Node) bool {
+		if found {
+			return false
+		}
+		call, ok := node.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		selector, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || selector.Sel.Name != "Confirm" {
+			return true
+		}
+		if ident, ok := selector.X.(*ast.Ident); ok && names[ident.Name] {
+			found = true
+		}
+		return true
+	})
+	return found
+}
+
+func asksField(c Capability) string {
+	if !c.Asks {
+		return ""
+	}
+	return "\n\t\tAsks:         true,"
+}
+
 func authorizeField(c Capability) string {
 	if !c.Authorize {
 		return ""

@@ -180,8 +180,11 @@ func (e *Endpoint) resourceOperation(resource pwruntime.Resource, path string, q
 
 func (e *Endpoint) toolOperation(tool pwruntime.Tool) (map[string]any, bool) {
 	note := ""
-	if tool.Approval {
-		note = "Asks for the person's approval before it runs. A Personal Agent Protocol agent is answered 403 approval_required with the operation to approve, and retries with Poppy-Approval."
+	switch {
+	case tool.Approval:
+		note = "Asks for the person's approval before it runs. A Personal Agent Protocol agent is answered 403 approval_required with the operation to approve, and retries with Poppy-Approval. Any other caller is answered 428 confirmation_required with a page the signed-in person answers, and repeats the same call once they have."
+	case tool.Asks:
+		note = "May ask for the person's confirmation before it changes anything: the call is answered 428 confirmation_required with a page the signed-in person answers, and repeated with the same arguments once they have."
 	}
 	output := tool.OutputSchema
 	if output == "" {
@@ -206,7 +209,7 @@ func (e *Endpoint) toolOperation(tool pwruntime.Tool) (map[string]any, bool) {
 			"openWorldHint":   tool.Annotations.OpenWorld,
 		},
 	}
-	if tool.Approval {
+	if tool.Approval || tool.Asks {
 		operation["x-popcornweb-approval"] = true
 	}
 	describe(operation, tool.Title, tool.Description, note)

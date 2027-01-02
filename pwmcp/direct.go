@@ -45,11 +45,16 @@ type DirectRequest struct {
 
 // IsDirectPath reports whether path is one of the direct entries.
 func IsDirectPath(path string) bool {
-	return strings.HasPrefix(path, ResourcePathPrefix) || strings.HasPrefix(path, ToolPathPrefix)
+	return strings.HasPrefix(path, ResourcePathPrefix) || strings.HasPrefix(path, ToolPathPrefix) || IsInquiryPath(path)
 }
 
 // ServeDirect answers a request to a direct entry.
 func (e *Endpoint) ServeDirect(ctx context.Context, request DirectRequest) Response {
+	// The confirmation page is a page the person opens, not an entry a page
+	// calls; its answer checks its own Origin.
+	if IsInquiryPath(request.Path) {
+		return e.serveInquiry(ctx, request)
+	}
 	if request.Header != nil {
 		if origin := request.Header("Origin"); origin != "" && !sameOrigin(origin, e.origin) {
 			return problemResponse(pwruntime.Forbidden(pwruntime.Problem{Code: "cross_origin", Message: "this endpoint answers only the deployment's own pages"}))
@@ -143,11 +148,18 @@ func (e *Endpoint) callDirect(ctx context.Context, request DirectRequest) Respon
 			ctx = pwruntime.WithApproval(ctx, approval)
 		}
 	}
+	// A script cannot answer for the person; a question sends it to the page
+	// they answer on, and its next identical call continues.
+	ctx = pwruntime.WithInquiry(ctx, pwruntime.InquiryInput{Via: pwruntime.InquiryViaPage})
 	outcome, err := pwruntime.RunWithApproval(ctx, tool, arguments, func() (pwruntime.ToolOutcome, error) {
 		return tool.Call(ctx, arguments)
 	})
 	if response, ok := approvalResponse(err); ok {
 		return response
+	}
+	var pending *pwruntime.InquiryPendingError
+	if errors.As(err, &pending) {
+		return e.inquiryRequired(pending.Inquiry)
 	}
 	if err != nil {
 		return problemResponse(err)
