@@ -22,7 +22,6 @@ excludes = []
 [dev.idp]
 enabled = true
 config = "devidp.toml"
-# A fixed port keeps the issuer URL stable across restarts. The issuer is part
-# of the account link, so an ephemeral port would provision a new account for
-# the same person on every pw dev run.
-port = 18080
+# The provider is served on the application's origin at /_pw/idp, and that URL
+# is its issuer, so account IDs built out of the issuer stay the same across
+# runs. It listens on a free loopback port the application forwards to.

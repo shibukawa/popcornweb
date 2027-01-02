@@ -530,6 +530,11 @@ Base64url と WebAuthn API が要求する ArrayBuffer を変換する小さな�
 どのアカウントか」に答えます。パスキーのアサーションが必要とするのは後者の向きです。
 クレデンシャル自体がアカウントを名指しするので、結びつける外部 ID が存在しません。
 
+パスキーを使うとき、または `auth.server` を有効にするときは、必ずこのルックアップを設置して
+ください。パスキーのセッションとベアラートークンが運ぶのはアカウント ID だけです。ルックアップが
+なければ `auth.User` はそれらに空の `DisplayName` と `Email` を返し、起動時に
+*an agent's token carries no display name or email* という警告がログに出ます。
+
 ### パスキー構成にはアドレスではなく名前で到達する
 
 WebAuthn の Relying Party は**ドメイン**にスコープされ、IP リテラルは RP ID になれません。
@@ -705,7 +710,9 @@ enabled = true
 [開発用の認証プロバイダ](/ja/productivity/dev-identity-provider/)を起動し、その実行
 専用のクライアントを登録し、`AUTH_OIDC_ISSUER`、`AUTH_OIDC_CLIENT_ID`、
 `AUTH_OIDC_CLIENT_SECRET` を注入します。この方式でスキャフォールドしたプロジェクトの
-コミット対象ファイルには、プロバイダの値が一切現れません。ログインは一覧から
+コミット対象ファイルには、プロバイダの値が一切現れません。プロバイダはアプリケーション
+自身のオリジンの `/_pw/idp` で配信されるので、トンネル越しにログインするときも
+`server.origin` をトンネルの URL にするだけで済みます。ログインは一覧から
 ユーザーを選ぶだけで、パスワードは検証しません。だからこそ開発以外では動きません。
 
 テストでは `testutil.WithIdentityProvider` が同じプロバイダを起動し、`WithLoginUser`

@@ -516,6 +516,7 @@ func (rt *runtime) oidcClient(x Exchange) (*oidc.Client, error) {
 		rt.provider, err = oidc.Discover(discoveryCtx, rt.config.OIDC.Issuer, oidc.DiscoverOptions{
 			AllowLoopbackHTTP: rt.config.OIDC.AllowLoopbackHTTP,
 			EndpointHosts:     rt.config.OIDC.EndpointHosts,
+			HTTPClient:        devIdPHTTPClient(rt.config.OIDC.Issuer),
 		})
 		if err != nil {
 			rt.provider = nil

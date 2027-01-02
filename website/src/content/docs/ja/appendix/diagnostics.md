@@ -499,7 +499,7 @@ sidebar:
 - **深刻度**: warning
 - **対象**: すべての環境
 - **読むもの**: マージ済み設定、プロジェクトのファイル
-- **直し方**: give each Tool, and each Resource that is not Public, a Scope in its Options, so an agent's grant names what it may do
+- **直し方**: give each Tool and Resource that names an Authorize a Scope in its Options, so an agent's grant names what it may do; one with neither is open to anyone by design and is not reported
 
 ### PW0440: server.origin is unset outside dev
 

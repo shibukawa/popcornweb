@@ -661,7 +661,7 @@ func TestModesWithoutAProviderSkipTheProviderAdvisories(t *testing.T) {
 // With sign-in on, an operation without a scope is granted to
 // every agent's token, and pw check names it.
 func TestPoppyUnscopedOperationsAreReported(t *testing.T) {
-	tool := func(scope string) string {
+	tool := func(scope, authorize string) string {
 		return `package rooms
 
 import (
@@ -678,7 +678,9 @@ type Bid struct {
 	Amount int ` + "`json:\"amount\"`" + `
 }
 
-var BidOptions = pw.ToolOptions{Effect: pw.EffectAdditive, Scope: "` + scope + `"}
+var BidOptions = pw.ToolOptions{Effect: pw.EffectAdditive, Scope: "` + scope + `"` + authorize + `}
+
+func signedIn(context.Context) error { return nil }
 
 // Bid places a bid.
 func Bid(_ context.Context, in BidInput) (Bid, error) { return Bid{Amount: in.Amount}, nil }
@@ -692,13 +694,15 @@ mcp_authorization_servers = ["https://app.example.com"]
 [poppy]
 name = "Example"
 `
+	// Only an operation that needs sign-in is one a scope narrows: one with
+	// neither an Authorize nor a Scope is open to anyone by design.
 	for _, testCase := range []struct {
-		scope string
-		want  bool
-	}{{"", true}, {"rooms:bid", false}} {
+		scope, authorize string
+		want             bool
+	}{{"", ", Authorize: signedIn", true}, {"rooms:bid", ", Authorize: signedIn", false}, {"", "", false}} {
 		root := diagnosedProject(t, map[string]string{
 			"config.dev.toml":    config,
-			"tools/rooms/bid.go": tool(testCase.scope),
+			"tools/rooms/bid.go": tool(testCase.scope, testCase.authorize),
 		})
 		manifest := filepath.Join(root, "popcornweb.toml")
 		project, err := os.ReadFile(manifest)
@@ -711,7 +715,7 @@ name = "Example"
 		}
 		finding, reported := findingsFor(diagnoseFor(t, root, doctorOptions{Envs: []string{"dev"}}), "dev")[pwcheck.PoppyUnscopedOperation]
 		if reported != testCase.want {
-			t.Errorf("scope %q: reported %v (%s), want %v", testCase.scope, reported, finding.Message, testCase.want)
+			t.Errorf("scope %q%s: reported %v (%s), want %v", testCase.scope, testCase.authorize, reported, finding.Message, testCase.want)
 		}
 		if reported && !strings.Contains(finding.Message, "rooms.bid") {
 			t.Errorf("the finding does not name the operation: %s", finding.Message)

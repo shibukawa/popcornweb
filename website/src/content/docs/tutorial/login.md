@@ -187,14 +187,14 @@ In `popcornweb.toml`, what `pw add auth` wrote is already what you want:
 [dev.idp]
 enabled = true
 config = "devidp.toml"
-port = 18080
 ```
 
-The `port` is deliberate. Without it the provider takes a free port, and the
-issuer URL changes on every `pw dev`. The issuer is half of what identifies an
-account: `resolveAccount` builds an account ID out of `issuer + "|" + subject`.
-A moving port would give the same person a new account after every restart, and
-with it an empty memo list. If something already listens on 18080, change it.
+There is no `port` to pin. The provider listens on a free loopback port, but the
+application serves it on its own origin at `/_pw/idp`, and that URL is the
+issuer. This matters because the issuer is half of what identifies an account:
+`resolveAccount` builds an account ID out of `issuer + "|" + subject`. An issuer
+that moved with the port would give the same person a new account after every
+restart, and with it an empty memo list.
 
 ### Sign in before writing any code
 
@@ -208,9 +208,9 @@ It applies the two new migrations, and alongside the usual output it reports the
 provider it started:
 
 ```
-devidp: development identity provider on http://127.0.0.1:18080; no password is checked
-pw dev: identity provider http://127.0.0.1:18080
-pw dev:   login screen http://127.0.0.1:18080/login
+devidp: development identity provider on http://localhost:8080/_pw/idp; no password is checked
+pw dev: identity provider http://localhost:8080/_pw/idp
+pw dev:   login screen http://localhost:8080/_pw/idp/login
 pw dev:   client pw-dev-xCD4SA98_as (secret injected as AUTH_OIDC_CLIENT_SECRET)
 pw dev:   users admin, member
 ```

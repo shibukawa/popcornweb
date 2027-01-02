@@ -4,10 +4,12 @@ package auth
 
 import (
 	"net"
+	"net/http"
 	"strings"
 	"time"
 
 	"github.com/shibukawa/popcornweb/contrib/jwt"
+	"github.com/shibukawa/popcornweb/internal/devidpmount"
 	"github.com/shibukawa/popcornweb/pwconfig"
 	"github.com/shibukawa/popcornweb/pwruntime"
 )
@@ -162,3 +164,9 @@ func relayed(x Exchange) bool {
 	}
 	return false
 }
+
+// devIdPHTTPClient sends the OpenID Connect calls for a development identity
+// provider served on the application's origin straight to its loopback
+// listener, rather than out through a tunnel and back in. It is nil for any
+// other issuer. See internal/devidpmount.
+func devIdPHTTPClient(issuer string) *http.Client { return devidpmount.HTTPClient(issuer) }

@@ -64,6 +64,11 @@ type Client struct {
 	// RedirectURIs exactly. Only a client registered by the running tool may
 	// set it; see RegisterClient.
 	LoopbackRedirects bool
+	// RedirectOrigin accepts any redirect URI on this one origin, scheme and
+	// host, such as the tunnel URL an application is reached at. Like
+	// LoopbackRedirects it is only for a client the running tool registered,
+	// which knows the application's origin but not its callback path.
+	RedirectOrigin string
 }
 
 // Config is the resolved provider configuration.
@@ -353,11 +358,16 @@ func validateClient(client *Client) error {
 	if contains(client.GrantTypes, GrantAuthorizationCode) && client.Secret == "" {
 		return fmt.Errorf("%w: clients.%s.secret is required for authorization_code", ErrConfig, client.ID)
 	}
-	if contains(client.GrantTypes, GrantAuthorizationCode) && !client.LoopbackRedirects && len(client.RedirectURIs) == 0 {
+	if contains(client.GrantTypes, GrantAuthorizationCode) && !client.LoopbackRedirects && client.RedirectOrigin == "" && len(client.RedirectURIs) == 0 {
 		return fmt.Errorf("%w: clients.%s.redirect_uris is required", ErrConfig, client.ID)
 	}
 	if !contains(client.GrantTypes, GrantAuthorizationCode) && len(client.RedirectURIs) > 0 {
 		return fmt.Errorf("%w: clients.%s.redirect_uris requires authorization_code", ErrConfig, client.ID)
+	}
+	if client.RedirectOrigin != "" {
+		if _, err := parseOrigin(client.RedirectOrigin); err != nil {
+			return fmt.Errorf("%w: clients.%s redirect origin %q: %w", ErrConfig, client.ID, client.RedirectOrigin, err)
+		}
 	}
 	for _, redirect := range client.RedirectURIs {
 		if err := validateRedirectURI(redirect); err != nil {

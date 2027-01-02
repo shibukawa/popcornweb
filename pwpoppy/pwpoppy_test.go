@@ -249,3 +249,21 @@ func TestAWebsiteThatJoinsBrowsers(t *testing.T) {
 		t.Errorf("scopes = %v", document.Auth.Scopes)
 	}
 }
+
+// Only an operation that needs sign-in, through its Authorize, and names no
+// Scope is one any signed-in token may call. One with neither is open to
+// anyone by design, such as rooms read without signing in.
+func TestUnscopedOperationsAreTheSignedInOnesWithNoScope(t *testing.T) {
+	set := &pwruntime.CapabilitySet{}
+	read := func(context.Context, []byte) ([]byte, error) { return []byte(`{}`), nil }
+	call := func(context.Context, []byte) (pwruntime.ToolOutcome, error) { return pwruntime.ToolOutcome{}, nil }
+	signedIn := func(context.Context) error { return nil }
+	set.RegisterResource(pwruntime.Resource{Name: "rooms.list", URITemplate: "rooms", InputSchema: `{"type":"object"}`, Read: read})
+	set.RegisterResource(pwruntime.Resource{Name: "me.get", URITemplate: "me", InputSchema: `{"type":"object"}`, Authorize: signedIn, Read: read})
+	set.RegisterTool(pwruntime.Tool{Name: "watch.add", InputSchema: `{"type":"object"}`, Call: call})
+	set.RegisterTool(pwruntime.Tool{Name: "rooms.join", InputSchema: `{"type":"object"}`, Authorize: signedIn, Call: call})
+	set.RegisterTool(pwruntime.Tool{Name: "rooms.bid", InputSchema: `{"type":"object"}`, Authorize: signedIn, Scope: "rooms:bid", Call: call})
+	if got := strings.Join(UnscopedOperations(set), ","); got != "me.get,rooms.join" {
+		t.Errorf("UnscopedOperations = %s", got)
+	}
+}

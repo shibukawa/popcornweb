@@ -213,7 +213,7 @@ func New(settings Settings) (*Discovery, error) {
 	}
 	if len(settings.AuthorizationServers) > 0 {
 		if unscoped := UnscopedOperations(set); len(unscoped) > 0 {
-			slog.Default().Warn("operations need sign-in and name no scope, so any agent's token for this site may call them; give them a Scope (pw check PW0439)",
+			slog.Default().Warn("operations need sign-in (they name an Authorize) but no scope, so any agent's signed-in token for this site may call them; give them a Scope (pw check PW0439)",
 				"operations", strings.Join(unscoped, ", "))
 		}
 	}
@@ -244,18 +244,20 @@ func New(settings Settings) (*Discovery, error) {
 }
 
 // UnscopedOperations lists the operations an agent's grant covers without
-// naming them: each Tool, and each Resource that is not Public, with no
-// Scope. A token for the site may call them whatever scopes it was given,
-// which is what the consent page tells the person as well.
+// naming them: each Tool, and each Resource that is not Public, that needs
+// sign-in through its Authorize but names no Scope. A signed-in token for the
+// site may call them whatever scopes it was given, which is what the consent
+// page tells the person as well. One with neither an Authorize nor a Scope is
+// open to anyone by design, so it is not listed.
 func UnscopedOperations(set *pwruntime.CapabilitySet) []string {
 	var names []string
 	for _, tool := range set.Tools() {
-		if tool.Scope == "" {
+		if tool.Scope == "" && tool.Authorize != nil {
 			names = append(names, tool.Name)
 		}
 	}
 	for _, resource := range set.Resources() {
-		if resource.Scope == "" && !resource.Public {
+		if resource.Scope == "" && resource.Authorize != nil && !resource.Public {
 			names = append(names, resource.Name)
 		}
 	}

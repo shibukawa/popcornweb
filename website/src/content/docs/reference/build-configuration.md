@@ -175,24 +175,21 @@ the walk slower.
 enabled = false
 config = "devidp.toml"
 port = 0
-issuer = ""
 ```
 
 The [development identity provider](/productivity/dev-identity-provider/) `pw
 dev` runs beside the application. `enabled = true` requires the roster file to
-exist. `port = 0` reserves an available loopback port, which is the useful
-default because `pw dev` injects the resolved issuer into the application — a
-fixed number matters only to a client registered somewhere outside this project.
+exist. `port = 0` reserves an available loopback port for the provider's
+listener, which is the useful default: browsers reach the provider on the
+application's own origin at `/_pw/idp`, and `pw dev` injects that issuer into the
+application, so a fixed number matters only when something outside the project
+has to reach the listener itself.
 
-`issuer` names the URL the provider is reached at when that is not its own
-listener. Set it when a browser on another machine has to sign in, such as an
-agent's browser reaching the application through a tunnel:
-`issuer = "https://dev.example.ts.net:8443"` with the tunnel forwarding that port
-to `port` on loopback. It needs a fixed `port`, because a tunnel forwards to a
-number it was given, and it is a scheme and a host with no path. The provider
-still listens only on loopback; the tunnel is what exposes it, so anyone who can
-reach the URL can sign in as any user on the roster. Close the tunnel when you
-are done.
+The issuer follows `server.origin`, so to sign in from another machine — an
+agent's browser reaching the application through a tunnel, say — set
+`server.origin` to the tunnel URL; see
+[Signing in through a tunnel](/productivity/dev-identity-provider/#signing-in-through-a-tunnel).
+The old `issuer` key was removed and is now rejected.
 
 ## `[dev.otel]`
 

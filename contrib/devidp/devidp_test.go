@@ -839,3 +839,37 @@ func TestEndSessionAcceptsAnUnregisteredLocalRedirect(t *testing.T) {
 		t.Fatalf("non-local post_logout_redirect_uri status = %d", status)
 	}
 }
+
+// A client registered with the application's origin accepts a callback there,
+// such as a tunnel URL, and still refuses one anywhere else.
+func TestRedirectOriginAcceptsCallbacksOnThatOriginOnly(t *testing.T) {
+	server := startProvider(t, devidp.Options{LoginUser: "admin"})
+	credentials, err := server.RegisterClient(devidp.ClientSpec{RedirectOrigin: "https://dev.example.ts.net/"})
+	if err != nil {
+		t.Fatalf("register client: %v", err)
+	}
+	authorize := func(redirect string) *http.Response {
+		query := url.Values{
+			"response_type":         {"code"},
+			"client_id":             {credentials.ID},
+			"redirect_uri":          {redirect},
+			"scope":                 {"openid"},
+			"state":                 {"s"},
+			"code_challenge":        {strings.Repeat("a", 43)},
+			"code_challenge_method": {"S256"},
+		}
+		return browse(t, http.MethodGet, server.Issuer()+"/authorize?"+query.Encode(), nil)
+	}
+	response := authorize("https://dev.example.ts.net/auth/callback")
+	if response.StatusCode != http.StatusFound || !strings.HasPrefix(response.Header.Get("Location"), "https://dev.example.ts.net/auth/callback?") {
+		t.Fatalf("callback on the origin: %d %s", response.StatusCode, response.Header.Get("Location"))
+	}
+	for _, foreign := range []string{"https://evil.example/auth/callback", "http://dev.example.ts.net/auth/callback", "http://127.0.0.1:9/auth/callback"} {
+		if response := authorize(foreign); response.StatusCode == http.StatusFound {
+			t.Errorf("%s was accepted: %s", foreign, response.Header.Get("Location"))
+		}
+	}
+	if _, err := server.RegisterClient(devidp.ClientSpec{RedirectOrigin: "https://dev.example.ts.net/auth"}); err == nil {
+		t.Error("an origin with a path was accepted")
+	}
+}

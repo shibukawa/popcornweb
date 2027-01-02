@@ -86,8 +86,10 @@ var ListOptions = pw.ResourceOptions{Title: "Your orders", Scope: "orders:read",
 それでも、人がどのスコープを許したかにかかわらず、サイトのどのトークンでも呼べます。同意画面は
 そのことを独立した一行で伝え、サインインが有効なら起動時のログがそうした操作を
 並べ、`pw check` は [PW0439](/ja/appendix/diagnostics/#pw0439-operations-that-need-sign-in-name-no-scope)
-として報告します。すべての Tool と、`Public` でないすべての Resource に `Scope` を付けて
-ください。そうすれば、エージェントが許されるものと人に見せたものが一致します。
+として報告します。`Authorize` を名指しする操作にはすべて `Scope` を付けてください。そうすれば、
+エージェントが許されるものと人に見せたものが一致します。どちらも持たない操作は設計上だれにでも
+開いています。たとえば、サインインなしで読めるものの、呼び手ごとに答えが違うために `Public` に
+していない Resource です。これは報告されません。
 
 ## サインイン
 

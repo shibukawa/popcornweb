@@ -551,6 +551,11 @@ A passkey mode adds a second account seam. `auth.SetAccountResolver` answers
 because the credential names the account directly and there is no external
 identity to link.
 
+Install the lookup whenever passkeys are on or `auth.server` is enabled. A
+passkey session and a bearer token carry the account ID alone, so without a
+lookup `auth.User` hands them an empty `DisplayName` and `Email`, and startup
+logs the warning *an agent's token carries no display name or email* to say so.
+
 ### Reach a passkey deployment by name
 
 A WebAuthn relying party is scoped to a **domain**, and an IP literal can never
@@ -788,7 +793,9 @@ enabled = true
 It starts the [development identity provider](/productivity/dev-identity-provider/),
 registers a client for the run, and injects `AUTH_OIDC_ISSUER`,
 `AUTH_OIDC_CLIENT_ID`, and `AUTH_OIDC_CLIENT_SECRET` — so a project scaffolded
-this way has no provider values in any committed file. Signing in means picking
+this way has no provider values in any committed file. The provider is served
+on the application's own origin at `/_pw/idp`, so a login through a tunnel needs
+only `server.origin` set to the tunnel URL. Signing in means picking
 a user from a list; no password is checked, which is why it never runs outside
 development.
 

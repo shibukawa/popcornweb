@@ -228,14 +228,13 @@ func TestAddAuthWritesFrameworkMigrationsAtTheNextFreeVersion(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "migrations", "00001_init.sql")); err != nil {
 		t.Fatalf("an existing migration was renumbered: %v", err)
 	}
-	// The roster is useless to pw dev without the section that points at it, and
-	// the port has to be pinned for the same reason pw init pins it: the
-	// scaffolded resolver builds an account ID out of the issuer.
+	// The roster is useless to pw dev without the section that points at it.
+	// No port is pinned: the issuer is the application's origin at /_pw/idp.
 	project, err := os.ReadFile(filepath.Join(root, "popcornweb.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"[dev.idp]", `config = "devidp.toml"`, "port = 18080"} {
+	for _, want := range []string{"[dev.idp]", `config = "devidp.toml"`, "/_pw/idp"} {
 		if !strings.Contains(string(project), want) {
 			t.Fatalf("popcornweb.toml is missing %q:\n%s", want, project)
 		}

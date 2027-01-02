@@ -54,12 +54,9 @@ corner = "bottom-left"
 [dev.idp]
 enabled = true
 config = "devidp.toml"
-# A fixed port keeps the issuer URL stable across restarts, and the issuer is
-# half of what identifies an account: the scaffolded resolver builds an account
-# ID out of the issuer and the subject. On an automatically reserved port every
-# pw dev would hand the same person a new account, and everything stored against
-# the old one would be gone. Change it if something else here already listens.
-port = 18080
+# The provider is served on the application's origin at /_pw/idp, and that URL
+# is its issuer, so account IDs built out of the issuer stay the same across
+# runs. It listens on a free loopback port the application forwards to.
 
 [assets.tailwind]
 enabled = true

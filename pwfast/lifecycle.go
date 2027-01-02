@@ -369,7 +369,9 @@ func Middlewares(handler fasthttp.RequestHandler, options RuntimeOptions) (fasth
 	// chain Run serves; a registry only the entry point consulted would let the
 	// two differ with nothing to say so.
 	frames = append(frames, registeredMiddleware()...)
-	return Compose(handler, frames...), nil
+	// The development identity provider is forwarded above every frame, as the
+	// net/http transport does: its login form carries no CSRF token of ours.
+	return developmentIdentityProvider(Compose(handler, frames...)), nil
 }
 
 // writePanicProblem answers a recovered panic with the framework problem

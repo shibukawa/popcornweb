@@ -563,7 +563,7 @@ func (p *Provider) matchPostLogoutRedirect(client *Client, raw string) (string, 
 		}
 	}
 	parsed, err := url.Parse(raw)
-	if err != nil || !isLoopbackURL(parsed) {
+	if err != nil || (!isLoopbackURL(parsed) && !onOrigin(client, parsed)) {
 		return "", errNotRegistered
 	}
 	p.logf("devidp: accepting unregistered post-logout redirect %s for client %s", raw, client.ID)
@@ -581,12 +581,16 @@ func (p *Provider) matchRedirect(client *Client, raw string) (string, error) {
 			return raw, nil
 		}
 	}
-	if client.LoopbackRedirects {
-		parsed, err := url.Parse(raw)
-		if err != nil || !isLoopbackURL(parsed) {
-			return "", errNotRegistered
-		}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return "", errNotRegistered
+	}
+	if client.LoopbackRedirects && isLoopbackURL(parsed) {
 		p.logf("devidp: accepting loopback callback %s for ephemeral client %s", raw, client.ID)
+		return raw, nil
+	}
+	if onOrigin(client, parsed) {
+		p.logf("devidp: accepting callback %s on %s for ephemeral client %s", raw, client.RedirectOrigin, client.ID)
 		return raw, nil
 	}
 	return "", errNotRegistered
