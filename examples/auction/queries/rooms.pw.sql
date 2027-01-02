@@ -2,6 +2,17 @@ package queries
 
 type CreatedRoom { id: int }
 
+type AccountBid {
+  id: int
+  roomID: int
+  roomTitle: string
+  subject: string
+  roomStatus: string
+  amount: int
+  createdAt: datetime
+  isHighest: bool
+}
+
 type StoredAccount {
   accountID: string
   displayName: string
@@ -61,6 +72,27 @@ export statement GetAccount(id: string): sql.one<StoredAccount> {
   SELECT id AS accountID, display_name AS displayName, email
   FROM accounts
   WHERE id = {id}
+}
+
+export statement ListAccountBids(accountID: string): sql.many<AccountBid> {
+  SELECT
+    bid.id,
+    room.id AS roomID,
+    room.title AS roomTitle,
+    room.subject,
+    room.status AS roomStatus,
+    bid.current_amount AS amount,
+    bid.created_at AS createdAt,
+    bid.current_amount = (
+      SELECT MAX(other.current_amount)
+      FROM auction_history AS other
+      WHERE other.room_id = bid.room_id AND other.event_type = 'bid'
+    ) AS isHighest
+  FROM auction_history AS bid
+  JOIN rooms AS room
+    ON room.id = bid.room_id
+  WHERE bid.event_type = 'bid' AND bid.bidder_account_id = {accountID}
+  ORDER BY bid.created_at DESC, bid.id DESC
 }
 
 export statement CreateRoom(creatorAccountID: string, title: string, subject: string, subjectDescription: string, startingAmount: int): sql.one<CreatedRoom> {

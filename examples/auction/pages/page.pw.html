@@ -124,6 +124,7 @@ export component Page(): html {
         </div>
         {if viewer}
           <div class="flex items-center gap-4">
+            <a class="text-sm font-bold text-amber-700 no-underline hover:text-amber-900" href="/me/bids">Your bids</a>
             <div class="text-right">
               <p class="text-sm font-bold">{viewer.DisplayName}</p>
               <p class="max-w-52 truncate text-xs text-stone-500">{viewer.Email}</p>

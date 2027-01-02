@@ -1,0 +1,72 @@
+package bids
+
+// The page reads the Resources me.get for its header and me.bids for the list.
+// It is SignInRequired (page.go), so both loads always have a signed-in
+// account behind them and neither needs the optional form.
+import "auction/resources/me"
+
+load viewer = me.Get()
+load list = me.Bids()
+
+external RoomPath(roomID: int): url
+
+external FormatDollars(cents: int): string
+
+external FormatCents(cents: int): string
+
+external FormatCreatedAt(createdAt: datetime): string
+
+export component Page(): html {
+  <main class="min-h-screen bg-stone-50 text-stone-950">
+    <div class="mx-auto max-w-4xl px-5 py-8 sm:px-8 lg:px-10">
+      <header class="flex flex-col gap-5 border-b border-stone-200 pb-8 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-center gap-4">
+          <a
+            class="grid size-11 place-items-center rounded-2xl bg-amber-400 text-xl font-black text-stone-950 no-underline shadow-sm"
+            href="/">A</a>
+          <div>
+            <p class="text-xs font-bold tracking-[0.2em] text-amber-700 uppercase">Auction room</p>
+            <h1 class="mt-1 text-2xl font-black tracking-tight sm:text-3xl">Your bids</h1>
+          </div>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="text-right">
+            <p class="text-sm font-bold">{viewer.DisplayName}</p>
+            <p class="max-w-52 truncate text-xs text-stone-500">{viewer.Email}</p>
+          </div>
+          <form method="post" action="/auth/logout">
+            <button
+              class="rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-semibold shadow-sm transition hover:border-stone-950 hover:bg-stone-950 hover:text-white"
+              type="submit">Log out</button>
+          </form>
+        </div>
+      </header>
+      <section class="mt-8 space-y-3">
+        {if list.Count > 0}
+          {for bid in list.Bids}
+            <article class="flex items-center justify-between gap-5 rounded-3xl border border-stone-200 bg-white p-5 shadow-sm">
+              <div class="min-w-0">
+                <div class="mb-2 flex flex-wrap items-center gap-2">
+                  {if bid.RoomStatus == "open"}
+                    <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[0.68rem] font-black tracking-wider text-emerald-700 uppercase">Live</span>
+                    {if bid.IsHighest}<span class="rounded-full bg-amber-100 px-2.5 py-1 text-[0.68rem] font-black text-amber-800">Leading</span>{/if}
+                  {else}
+                    <span class="rounded-full bg-stone-100 px-2.5 py-1 text-[0.68rem] font-black tracking-wider text-stone-600 uppercase">Closed</span>
+                    {if bid.IsHighest}<span class="rounded-full bg-amber-100 px-2.5 py-1 text-[0.68rem] font-black text-amber-800">Won</span>{/if}
+                  {/if}
+                </div>
+                <h2 class="truncate text-lg font-black tracking-tight"><a
+                    class="text-inherit no-underline hover:text-amber-700"
+                    href="{RoomPath(bid.RoomID)}">{bid.RoomTitle}</a></h2>
+                <p class="mt-1 truncate text-sm text-stone-600">{bid.Subject} · {FormatCreatedAt(bid.CreatedAt)}</p>
+              </div>
+              <p class="text-xl font-black tabular-nums">${FormatDollars(bid.Amount)}<span class="text-sm">.{FormatCents(bid.Amount)}</span></p>
+            </article>
+          {/for}
+        {else}
+          <div class="rounded-3xl border border-dashed border-stone-300 bg-white p-10 text-center text-sm text-stone-500">No bids yet. <a class="font-bold text-amber-700" href="/">Find a room</a></div>
+        {/if}
+      </section>
+    </div>
+  </main>
+}
